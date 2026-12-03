@@ -1,28 +1,24 @@
 """Reglas de negocio de nómina: cálculo, ajustes y cierre de periodos."""
 import logging
 from collections import defaultdict
-from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
 from accounts.services import audit
 from attendance.models import Attendance
+from core.money import money, quantum_for
 from workers.models import PAY_DAILY
 from workers.services import rate_for
 
 from .models import STATUS_CLOSED, STATUS_OPEN, PayrollLine, PayrollPeriod
 
 logger = logging.getLogger(__name__)
-CENTS = Decimal("0.01")
 
 
 class PayrollError(Exception):
     """Operación de nómina no permitida (p. ej. periodo cerrado)."""
-
-
-def _money(value: Decimal) -> Decimal:
-    return value.quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
 def _ensure_open(period: PayrollPeriod):
@@ -82,8 +78,9 @@ def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
         line.minutes = minutes[emp_id]
         line.days = len(days[emp_id])
         line.hourly_rate = rate_for(emp, period.end_date)
-        line.currency = emp.currency or "USD"
-        line.base_amount = _money(amounts[emp_id])
+        line.currency = emp.currency or period.company.currency
+        # El redondeo depende de la moneda: en pesos no hay centavos que repartir.
+        line.base_amount = money(amounts[emp_id], line.currency)
         line.save()
 
     audit(user, "recalcular", "PayrollPeriod", period.pk, f"{len(employees)} trabajadores")
@@ -98,7 +95,7 @@ def set_adjustment(line: PayrollLine, amount, reason: str, user=None) -> Payroll
     amount = Decimal(str(amount))
     if amount != 0 and not reason.strip():
         raise PayrollError("Todo ajuste requiere un motivo.")
-    line.adjustment = _money(amount)
+    line.adjustment = money(amount, line.currency or line.period.company.currency)
     line.notes = reason.strip()
     line.save()
     audit(user, "ajuste", "PayrollLine", line.pk, f"{line.adjustment}: {line.notes}")
@@ -126,17 +123,22 @@ def _amounts_by_project(period: PayrollPeriod) -> dict:
     return result
 
 
-def _split_cents(total: Decimal, weights: dict) -> dict:
-    """Reparte `total` (centavos exactos) proporcionalmente a `weights`; la suma siempre es `total`."""
+def _split_amount(total: Decimal, weights: dict, currency: str) -> dict:
+    """Reparte `total` proporcionalmente a `weights`; la suma siempre da `total`.
+
+    El resto se asigna a quien más fracción perdió al truncar. La unidad del
+    reparto es la de la moneda: centavos en dólares, pesos enteros en COP.
+    """
+    quantum = quantum_for(currency)
     keys = sorted(weights)
     weight_sum = sum(weights.values())
     if weight_sum <= 0:
         return {keys[0]: total}
     raw = {k: total * weights[k] / weight_sum for k in keys}
-    floors = {k: raw[k].quantize(CENTS, rounding=ROUND_FLOOR) for k in keys}
-    leftover = int((total - sum(floors.values())) / CENTS)
+    floors = {k: raw[k].quantize(quantum, rounding=ROUND_FLOOR) for k in keys}
+    leftover = int((total - sum(floors.values())) / quantum)
     for k in sorted(keys, key=lambda k: raw[k] - floors[k], reverse=True)[:leftover]:
-        floors[k] += CENTS
+        floors[k] += quantum
     return floors
 
 
@@ -159,7 +161,7 @@ def payroll_by_project(period: PayrollPeriod) -> dict:
                     "no se puede cargar su pago a ningún proyecto."
                 )
             weights = {fallback: Decimal("1")}
-        parts = _split_cents(line.base_amount, weights)
+        parts = _split_amount(line.base_amount, weights, line.currency)
         main = max(weights, key=lambda k: (weights[k], -k))
         parts[main] = parts.get(main, Decimal("0")) + line.adjustment
         for project_id, amount in parts.items():
@@ -177,7 +179,8 @@ def _post_payroll_expenses(period: PayrollPeriod, user) -> int:
         if amount <= 0:
             continue
         record_movement(
-            ProjectExpense, user, project_id=project_id, date=period.end_date, amount=_money(amount),
+            ProjectExpense, user, project_id=project_id, date=period.end_date,
+            amount=money(amount, currency),
             currency=currency, category="payroll", payroll_period=period,
             description=f"Nómina {period.start_date:%d/%m/%Y} – {period.end_date:%d/%m/%Y}",
         )

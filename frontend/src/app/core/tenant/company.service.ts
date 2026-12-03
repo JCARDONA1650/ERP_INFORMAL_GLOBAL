@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AuthService } from '../auth/auth.service';
 import { Company, Role } from '../auth/auth.models';
+import { I18n } from '../i18n/i18n.service';
 
 /**
  * Empresa con la que se está trabajando.
@@ -16,6 +17,7 @@ import { Company, Role } from '../auth/auth.models';
 @Injectable({ providedIn: 'root' })
 export class CompanyService {
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
   private readonly _slug = signal<string>('');
 
   readonly slug = this._slug.asReadonly();
@@ -34,6 +36,10 @@ export class CompanyService {
 
   select(slug: string): void {
     if (slug !== this._slug()) this._slug.set(slug);
+    // Una empresa colombiana abre en español y una de Estados Unidos en inglés,
+    // salvo que la persona ya haya elegido idioma por su cuenta.
+    const language = this.current()?.language;
+    if (language) this.i18n.useDefault(language);
   }
 
   clear(): void {

@@ -2,6 +2,7 @@
 import re
 
 from django.http import JsonResponse
+from django.utils import timezone
 
 from .context import reset_current_company, set_current_company
 from .models import Company
@@ -13,6 +14,11 @@ TENANT_PATH = re.compile(r"^/api/t/(?P<slug>[-\w]+)(?:/|$)")
 
 class TenantMiddleware:
     """Fija la empresa activa en las rutas con slug y la limpia siempre al terminar.
+
+    Con la empresa activa también se activa **su zona horaria**. De ahí cuelga más
+    de lo que parece: `timezone.localdate()` decide a qué día pertenece una
+    marcación, y sin esto una entrada a las 11 de la noche en Bogotá se guardaría
+    con la fecha del día siguiente, moviéndola de quincena.
 
     Solo resuelve la empresa; **no** decide si el usuario pertenece a ella. Eso lo
     hace el permiso `IsCompanyMember`, porque la autenticación JWT ocurre dentro de
@@ -35,9 +41,11 @@ class TenantMiddleware:
 
         request.company = company
         token = set_current_company(company)
+        timezone.activate(company.timezone)
         try:
             return self.get_response(request)
         finally:
+            timezone.deactivate()
             reset_current_company(token)
 
     def process_view(self, request, view_func, view_args, view_kwargs):

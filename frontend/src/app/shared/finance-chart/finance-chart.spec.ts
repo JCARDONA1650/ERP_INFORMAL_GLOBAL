@@ -63,12 +63,13 @@ describe('FinanceChart', () => {
     expect(el.querySelector('.chart__tip')).toBeNull();
     hoverAt(0.05); // primer periodo
     const tip = el.querySelector('.chart__tip') as HTMLElement;
-    expect(tip.textContent).toContain('400,00');
+    // El dólar se escribe a la americana: 400.00, no 400,00.
+    expect(tip.textContent).toContain('400.00');
     expect(tip.textContent).toContain('Acumulado');
     expect(el.querySelector('line.chart__cross')).not.toBeNull();
 
     hoverAt(0.95); // último periodo
-    expect(el.querySelector('.chart__tip')?.textContent).toContain('500,00');
+    expect(el.querySelector('.chart__tip')?.textContent).toContain('500.00');
     el.querySelector('svg')!.dispatchEvent(new Event('pointerleave'));
     fixture.detectChanges();
     expect(el.querySelector('.chart__tip')).toBeNull();

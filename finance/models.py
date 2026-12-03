@@ -5,6 +5,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from core.constants import CURRENCY_CHOICES
+from core.money import money
 from tenants.models import TenantModel
 
 MONEY = dict(max_digits=14, decimal_places=2)
@@ -33,6 +34,12 @@ class _Movement(TenantModel):
             self.company_id = self.project.company_id
         if not self.currency and self.project_id:
             self.currency = self.project.contract_currency
+        if not self.currency and self.company_id:
+            self.currency = self.company.currency
+        if self.amount is not None:
+            # Se guarda en la unidad de la moneda: en pesos no tiene sentido
+            # arrastrar centavos que luego nadie paga.
+            self.amount = money(self.amount, self.currency)
         self.full_clean()
         super().save(*args, **kwargs)
 

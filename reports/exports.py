@@ -21,12 +21,13 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PdfTable, TableStyle
 
+from core.money import excel_number_format
 from finance.models import ProjectExpense, ProjectIncome
 from payroll.models import PayrollPeriod
+from tenants.context import current_company
 
 from .services import attendance_totals, payroll_rows, payroll_totals
 
-MONEY_FORMAT = "#,##0.00"
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -39,6 +40,14 @@ class Table:
     money_cols: set[int] = field(default_factory=set)
     totals: list[list] = field(default_factory=list)
     filename: str = "reporte"
+    # Moneda del reporte: decide si las celdas llevan decimales. Por defecto la de
+    # la empresa que lo pidió, porque en pesos no se muestran centavos.
+    currency: str = ""
+
+    def __post_init__(self):
+        if not self.currency:
+            company = current_company()
+            self.currency = company.currency if company else ""
 
 
 def _safe_text(value):
@@ -219,7 +228,7 @@ def to_xlsx(table: Table) -> bytes:
         for i in table.money_cols:
             cell = ws.cell(row=ws.max_row, column=i + 1)
             if isinstance(cell.value, float):
-                cell.number_format = MONEY_FORMAT
+                cell.number_format = excel_number_format(table.currency)
 
     for row in table.rows:
         put(row)

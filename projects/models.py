@@ -29,8 +29,9 @@ class Project(TenantModel):
         default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
+    # Sin valor por defecto: la hereda de la empresa (ver Employee.currency).
     contract_currency = models.CharField(
-        "Moneda del contrato", max_length=3, choices=CURRENCY_CHOICES, default="USD"
+        "Moneda del contrato", max_length=3, choices=CURRENCY_CHOICES, blank=True
     )
 
     # Secreto propio del proyecto: firma el QR del día.
@@ -86,8 +87,13 @@ class Project(TenantModel):
         return slug
 
     def save(self, *args, **kwargs):
+        # La empresa se necesita antes de `full_clean()`: de ella salen la moneda
+        # del contrato y el ámbito en el que el slug tiene que ser único.
+        self._fill_company_from_context()
         if self.name:
             self.name = " ".join(self.name.strip().split())
+        if not self.contract_currency and self.company_id:
+            self.contract_currency = self.company.currency
         if not self.slug:
             self.slug = self._unique_slug()
         self.full_clean()
