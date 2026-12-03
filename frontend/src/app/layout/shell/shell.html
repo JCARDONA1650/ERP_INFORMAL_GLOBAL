@@ -16,6 +16,7 @@
         <small>{{ role() }}</small>
       </div>
       <div class="shell__actions">
+        <app-notifications-bell />
         @if (user()?.is_superuser) {
           <a class="btn btn--ghost" routerLink="/_admin">Plataforma</a>
         }

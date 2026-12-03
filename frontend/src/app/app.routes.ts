@@ -72,6 +72,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/mark/mark').then((m) => m.Mark),
   },
   {
+    // Fuera del shell: con el plan vencido, el resto de la aplicación no responde.
+    path: ':company/plan-vencido',
+    canActivate: [authGuard, companyGuard],
+    title: 'Plan vencido · INFORMAL ERP',
+    loadComponent: () => import('./features/billing/expired').then((m) => m.PlanExpired),
+  },
+  {
     path: ':company',
     canActivate: [authGuard, companyGuard],
     loadComponent: () => import('./layout/shell/shell').then((m) => m.Shell),

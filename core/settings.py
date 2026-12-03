@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "tenants",
     "legal",
     "billing",
+    "notifications",
     "superadmin",
     "accounts",
     "workers",
@@ -92,6 +93,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # Resuelve la empresa del slug de la URL antes de llegar a la vista.
     "tenants.middleware.TenantMiddleware",
+    # Y corta el paso si esa empresa no tiene el plan vigente.
+    "billing.middleware.SubscriptionGuardMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -192,6 +195,22 @@ GEOCODER_USER_AGENT = os.getenv(
 )
 GEOCODER_COUNTRIES = os.getenv("GEOCODER_COUNTRIES", "us")  # códigos ISO separados por coma
 
+# ───────────────── Correo ─────────────────
+# En desarrollo los avisos se imprimen en la consola; en producción se configura
+# el SMTP por entorno. Un fallo de correo nunca pierde el aviso: ya está guardado.
+EMAIL_BACKEND = os.getenv(
+    "DJANGO_EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "1") == "1"
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "INFORMAL ERP <no-reply@informalerp.local>")
+
 # ───────────────── Logging ─────────────────
 LOGGING = {
     "version": 1,
@@ -204,5 +223,7 @@ LOGGING = {
     },
     "loggers": {
         "accounts": {"handlers": ["console"], "level": "INFO"},
+        "billing": {"handlers": ["console"], "level": "INFO"},
+        "notifications": {"handlers": ["console"], "level": "INFO"},
     },
 }

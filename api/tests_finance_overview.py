@@ -126,5 +126,5 @@ class FinanceOverviewTests(TenantAPITestCase):
     def test_consultas_constantes(self):
         for i in range(6):
             Project.objects.create(name=f"P{i}")
-        with self.assertNumQueries(12):  # empresa + 11; sin N+1: no crece con los proyectos
+        with self.assertNumQueries(13):  # empresa + plan + 11; sin N+1: no crece con los proyectos
             self.client.get(URL)

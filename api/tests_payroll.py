@@ -92,7 +92,7 @@ class PayrollApiTests(TenantAPITestCase):
             self.work(e, 3)
         pid = self.create_period().data["id"]
         self.client.post(f"{URL}{pid}/recalculate/")
-        with self.assertNumQueries(5):  # empresa + rol + periodo + lineas + trabajadores; constante
+        with self.assertNumQueries(6):  # empresa + plan + rol + periodo + lineas + trabajadores; constante
             self.client.get(f"{URL}{pid}/")
 
     # ── ajustes ──

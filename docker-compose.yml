@@ -29,5 +29,19 @@ services:
       - .:/app
     restart: unless-stopped
 
+  # Avisos de vencimiento. En desarrollo los correos se imprimen en la consola
+  # de este contenedor (EMAIL_BACKEND de consola cuando DJANGO_DEBUG=1).
+  notifier:
+    build: .
+    container_name: erp_global_notifier
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh deploy/notify-loop.sh
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
 volumes:
   pgdata:

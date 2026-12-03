@@ -5,12 +5,21 @@ import { AuthService } from '../../core/auth/auth.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { AppFooter } from '../../shared/footer/app-footer';
 import { LangSwitch } from '../../shared/lang-switch/lang-switch';
+import { NotificationsBell } from '../../shared/notifications-bell/notifications-bell';
 import { Logo } from '../../shared/logo/logo';
 import { NAV_ITEMS } from './nav';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Logo, AppFooter, LangSwitch],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Logo,
+    AppFooter,
+    LangSwitch,
+    NotificationsBell,
+  ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

@@ -9,6 +9,7 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [FASE_1_MULTIEMPRESA.md](FASE_1_MULTIEMPRESA.md) | Cierre de la Fase 1: qué se construyó, las decisiones tomadas y lo que cambia para quien ya usaba la aplicación |
 | [FASE_2_LOCALIZACION.md](FASE_2_LOCALIZACION.md) | Cierre de la Fase 2: zona horaria, moneda, idioma y calendario de festivos por país |
 | [FASE_3_PLANES.md](FASE_3_PLANES.md) | Cierre de la Fase 3: planes con límites y precios en dos monedas, suscripciones y panel de Super Admin |
+| [FASE_4_VENCIMIENTO.md](FASE_4_VENCIMIENTO.md) | Cierre de la Fase 4: avisos antes del vencimiento, bloqueo del acceso y reactivación |
 
 ## Origen del código
 
@@ -23,7 +24,8 @@ se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
 - **Fase 1 — Multiempresa:** hecha.
 - **Fase 2 — Localización:** hecha (zona horaria, moneda, idioma y festivos por país).
 - **Fase 3 — Planes y suscripciones:** hecha (catálogo de planes, límites y panel de Super Admin).
-- Siguiente: Fase 4 — avisos de vencimiento y bloqueo del acceso.
+- **Fase 4 — Vencimiento y bloqueo:** hecha (avisos, bloqueo con 402 y reactivación).
+- Siguiente: Fase 5 — motor de nómina por régimen y horas extra de Estados Unidos.
 
 ## Ramas
 
