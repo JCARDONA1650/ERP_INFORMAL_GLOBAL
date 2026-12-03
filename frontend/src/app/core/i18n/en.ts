@@ -5,6 +5,39 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Planes y suscripciones ──
+  'Mi plan': 'My plan',
+  'Qué incluye tu plan, cuánto llevas usado y hasta cuándo está vigente.':
+    'What your plan includes, how much you have used and how long it runs.',
+  Concepto: 'Item',
+  Usado: 'Used',
+  Incluido: 'Included',
+  Disponible: 'Available',
+  'Sin tope': 'No limit',
+  Estado: 'Status',
+  Vence: 'Expires',
+  Precio: 'Price',
+  Activo: 'Active',
+  'En prueba': 'Trial',
+  Vencido: 'Expired',
+  Suspendido: 'Suspended',
+  'Vencido (en periodo de gracia)': 'Expired (in grace period)',
+  Uso: 'Usage',
+  Nómina: 'Payroll',
+  'Regímenes de liquidación incluidos:': 'Payroll modes included:',
+  'Informal (horas × tarifa)': 'Informal (hours × rate)',
+  'Estados Unidos por hora': 'United States hourly',
+  'Colombia nómina legal': 'Colombia statutory payroll',
+  'Esta empresa todavía no tiene un plan asignado. Mientras tanto puedes trabajar sin límites; el administrador de la plataforma te asignará uno.':
+    'This company does not have a plan yet. In the meantime you can work without limits; the platform administrator will assign one.',
+  'proyectos': 'projects',
+  'supervisores': 'supervisors',
+  'administradores': 'administrators',
+  'usuarios de Recursos Humanos': 'human resources users',
+  'trabajadores': 'workers',
+  'trabajadores por proyecto': 'workers per project',
+  'nóminas al mes': 'payrolls per month',
+
   // ── Empresas (multiempresa) ──
   'Elegir empresa': 'Choose a company',
   'Elige la empresa con la que vas a trabajar.': 'Choose the company you want to work with.',
@@ -21,7 +54,6 @@ export const EN_EXACT: Record<string, string> = {
   Asistencia: 'Attendance',
   Proyectos: 'Projects',
   'QR de obra': 'Site QR',
-  Nómina: 'Payroll',
   Finanzas: 'Finance',
   Reportes: 'Reports',
   Trabajadores: 'Workers',
@@ -104,7 +136,6 @@ export const EN_EXACT: Record<string, string> = {
   Todos: 'All',
   Activos: 'Active',
   Inactivos: 'Inactive',
-  Activo: 'Active',
   Inactivo: 'Inactive',
   Abiertos: 'Open',
   Cerrados: 'Closed',
@@ -113,7 +144,6 @@ export const EN_EXACT: Record<string, string> = {
   Desde: 'From',
   Hasta: 'To',
   Fecha: 'Date',
-  Estado: 'Status',
   Motivo: 'Reason',
   Nombre: 'Name',
   Apellido: 'Last name',

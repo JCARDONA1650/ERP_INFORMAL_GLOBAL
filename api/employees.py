@@ -7,6 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from accounts.roles import ADMINISTRADOR, RRHH, user_has_role
+from billing.services import check_limit
 from workers.models import Employee, RateHistory
 from workers.services import find_similar_names, set_rate
 
@@ -108,6 +109,7 @@ class EmployeeViewSet(
                 },
                 status=status.HTTP_409_CONFLICT,
             )
+        check_limit(request.company, "max_employees_total")
         employee = serializer.save()
         return Response(self.get_serializer(employee).data, status=status.HTTP_201_CREATED)
 
@@ -121,6 +123,9 @@ class EmployeeViewSet(
     @action(detail=True, methods=["post"], permission_classes=[IsBackoffice])
     def activate(self, request, pk=None):
         employee = self.get_object()
+        if not employee.active:
+            # Reactivar suma al tope igual que dar de alta.
+            check_limit(request.company, "max_employees_total")
         employee.active = True
         employee.save()
         return Response(self.get_serializer(employee).data)

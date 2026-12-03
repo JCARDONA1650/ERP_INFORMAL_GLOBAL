@@ -19,4 +19,5 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Reportes', path: 'reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },
   { label: 'Trabajadores', path: 'trabajadores', roles: ['Administrador', 'RRHH'] },
   { label: 'Usuarios', path: 'usuarios', roles: ['Administrador'] },
+  { label: 'Mi plan', path: 'mi-plan', roles: [] },
 ] as const;

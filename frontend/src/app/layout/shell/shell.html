@@ -16,6 +16,9 @@
         <small>{{ role() }}</small>
       </div>
       <div class="shell__actions">
+        @if (user()?.is_superuser) {
+          <a class="btn btn--ghost" routerLink="/_admin">Plataforma</a>
+        }
         @if (others().length) {
           <a class="btn btn--ghost" routerLink="/empresas">Cambiar de empresa</a>
         }

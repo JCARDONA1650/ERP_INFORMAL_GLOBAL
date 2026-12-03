@@ -45,6 +45,18 @@ export const companyGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   return true;
 };
 
+/**
+ * Panel de la plataforma: solo el equipo de desarrollo.
+ *
+ * No depende de ninguna empresa; el servidor lo vuelve a comprobar en cada
+ * llamada a `/api/admin/`.
+ */
+export const superAdminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  if (!auth.isAuthenticated()) return inject(Router).createUrlTree(['/login']);
+  return auth.user()?.is_superuser ? true : inject(Router).createUrlTree(['/empresas']);
+};
+
 /** Exige alguno de los roles dados **en la empresa activa** (el SuperAdmin siempre pasa). */
 export const roleGuard =
   (...roles: Role[]): CanActivateFn =>

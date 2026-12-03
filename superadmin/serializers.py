@@ -1,0 +1,113 @@
+from rest_framework import serializers
+
+from billing.models import Plan, PlanPrice, Subscription, SubscriptionEvent
+from billing.services import current_subscription, usage_for
+from tenants.models import Company
+
+
+class PlanPriceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanPrice
+        fields = ["id", "currency", "interval", "amount"]
+
+
+class PlanSerializer(serializers.ModelSerializer):
+    prices = PlanPriceSerializer(many=True, read_only=True)
+    companies = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Plan
+        fields = [
+            "id", "code", "name", "country", "description",
+            "max_projects", "max_supervisors", "max_admins", "max_hr_users",
+            "max_employees_total", "max_employees_per_project", "max_payrolls_per_month",
+            "allowed_regimes", "features", "trial_days", "active", "sort_order",
+            "prices", "companies",
+        ]
+        read_only_fields = ["id", "prices", "companies"]
+
+    def get_companies(self, plan) -> int:
+        """Cuántas empresas lo tienen contratado ahora mismo."""
+        return plan.subscriptions.exclude(status="cancelled").count()
+
+
+class CompanySerializer(serializers.ModelSerializer):
+    subscription = serializers.SerializerMethodField()
+    usage = serializers.SerializerMethodField()
+    members = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Company
+        fields = [
+            "id", "name", "slug", "country", "currency", "timezone", "language",
+            "tax_id", "address", "contact_email", "contact_phone", "active",
+            "created_at", "subscription", "usage", "members",
+        ]
+        read_only_fields = ["id", "created_at", "subscription", "usage", "members"]
+
+    def get_subscription(self, company) -> dict | None:
+        suscripcion = current_subscription(company)
+        return None if suscripcion is None else SubscriptionSerializer(suscripcion).data
+
+    def get_usage(self, company) -> dict:
+        return usage_for(company)
+
+    def get_members(self, company) -> int:
+        return company.memberships.filter(active=True).count()
+
+
+class SubscriptionSerializer(serializers.ModelSerializer):
+    plan_code = serializers.CharField(source="plan.code", read_only=True)
+    plan_name = serializers.CharField(source="plan.name", read_only=True)
+    company_slug = serializers.CharField(source="company.slug", read_only=True)
+    days_left = serializers.SerializerMethodField()
+    is_live = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Subscription
+        fields = [
+            "id", "company_slug", "plan", "plan_code", "plan_name", "status",
+            "start_date", "end_date", "grace_days", "price_amount", "price_currency",
+            "interval", "notes", "days_left", "is_live",
+        ]
+        read_only_fields = fields
+
+    def get_days_left(self, subscription) -> int:
+        return subscription.days_left()
+
+    def get_is_live(self, subscription) -> bool:
+        return subscription.is_live()
+
+
+class SubscriptionEventSerializer(serializers.ModelSerializer):
+    user = serializers.SlugRelatedField(slug_field="username", read_only=True)
+
+    class Meta:
+        model = SubscriptionEvent
+        fields = ["id", "action", "detail", "user", "created_at"]
+        read_only_fields = fields
+
+
+class ActivateSerializer(serializers.Serializer):
+    plan = serializers.SlugRelatedField(slug_field="code", queryset=Plan.objects.filter(active=True))
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+    interval = serializers.ChoiceField(choices=["monthly", "yearly"], default="monthly")
+    grace_days = serializers.IntegerField(min_value=0, max_value=90, default=0)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+    def validate(self, attrs):
+        inicio, fin = attrs.get("start_date"), attrs.get("end_date")
+        if inicio and fin and fin < inicio:
+            raise serializers.ValidationError(
+                {"end_date": "La fecha de vencimiento no puede ser anterior al inicio."}
+            )
+        return attrs
+
+
+class RenewSerializer(serializers.Serializer):
+    until = serializers.DateField()
+
+
+class SuspendSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=200)

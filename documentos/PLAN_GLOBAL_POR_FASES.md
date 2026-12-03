@@ -559,9 +559,9 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 3 — Planes y suscripciones
+### Fase 3 — Planes y suscripciones ✅ *(hecha)*
 
-**Rama:** `feature/billing`
+**Rama:** `feature/billing` · detalle en [FASE_3_PLANES.md](FASE_3_PLANES.md)
 
 | Tarea | Detalle |
 |---|---|
@@ -575,12 +575,13 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 | Panel de Super Admin en Angular (`/_admin`) | empresas, planes, precios, suscripciones |
 | Semilla de los 5 planes de §7.1 | `billing/management/commands/seed_plans.py` |
 
-**Criterios de aceptación**
+**Criterios de aceptación** — todos cumplidos
 
-- Crear el proyecto n.º 4 con el plan `co-basico` devuelve 409 con el detalle del límite.
-- La pantalla «Mi plan» muestra «3 de 3 proyectos · 2 de 3 supervisores · vence el 15/03/2027».
-- Cambiar de plan a una empresa no altera su precio histórico (`price_amount` congelado).
-- El Super Admin crea un plan con precio en COP **y** en USD y ambos se muestran.
+- [x] Crear el proyecto n.º 4 con el plan `co-basico` devuelve 409 con el detalle del límite.
+- [x] La pantalla «Mi plan» muestra el uso frente al tope y los días que faltan para vencer.
+- [x] Cambiar de plan a una empresa no altera su precio histórico (`price_amount` congelado).
+- [x] El Super Admin crea un plan con precio en COP **y** en USD y ambos se muestran.
+- [x] Un Administrador de empresa no entra al panel de la plataforma (403).
 
 ---
 
@@ -708,7 +709,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 |---|---|---|
 | 1 — Multitenencia ✅ | Toca todos los modelos y todos los endpoints | **Alto** (fuga de datos entre empresas) — cubierto con pruebas de aislamiento |
 | 2 — Localización ✅ | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
-| 3 — Planes | Apps nuevas, poco acoplamiento | Bajo |
+| 3 — Planes ✅ | Apps nuevas, poco acoplamiento | Bajo |
 | 4 — Vencimiento y bloqueo | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
 | 5 — Motor por régimen | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |
 | 6 — Nómina Colombia | La fase más grande y la más delicada | **Alto** (afecta pagos reales) |

@@ -1,0 +1,358 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import { AdminService } from '../../core/billing/admin.service';
+import { AdminCompany, Plan } from '../../core/billing/billing.models';
+import { apiErrorMessage } from '../../core/util/http-error';
+import { formatMoney } from '../../core/util/money';
+
+type Dialogo = 'crear' | 'plan' | 'renovar' | null;
+
+@Component({
+  selector: 'app-admin-companies',
+  imports: [ReactiveFormsModule],
+  template: `
+    <header class="page-head">
+      <h1>Empresas</h1>
+      <p class="muted">Clientes de la plataforma, su plan y su vigencia.</p>
+    </header>
+
+    @if (error()) {
+      <p class="alert">{{ error() }}</p>
+    }
+    @if (ok()) {
+      <p class="alert alert--ok">{{ ok() }}</p>
+    }
+
+    <div class="toolbar">
+      <button class="btn btn--primary" type="button" (click)="abrir('crear')">Nueva empresa</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Empresa</th>
+            <th>País</th>
+            <th>Plan</th>
+            <th>Vigencia</th>
+            <th>Uso</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of companies(); track c.slug) {
+            <tr>
+              <td>
+                <strong>{{ c.name }}</strong>
+                <small class="muted">/{{ c.slug }} · {{ c.members }} usuarios</small>
+              </td>
+              <td>{{ c.country }} · {{ c.currency }}</td>
+              <td>
+                @if (c.subscription) {
+                  {{ c.subscription.plan_name }}
+                  @if (c.subscription.price_amount !== '0.00') {
+                    <small class="muted">{{ precio(c) }}</small>
+                  }
+                } @else {
+                  <span class="muted">Sin plan</span>
+                }
+              </td>
+              <td>
+                @if (c.subscription; as s) {
+                  <span class="badge" [class.badge--danger]="!s.is_live">{{ vigencia(c) }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="usage">
+                {{ c.usage['max_projects'] }} obras · {{ c.usage['max_employees_total'] }} trabajadores
+              </td>
+              <td class="row-actions">
+                <button class="btn btn--ghost btn--sm" type="button" (click)="abrir('plan', c)">
+                  {{ c.subscription ? 'Cambiar plan' : 'Asignar plan' }}
+                </button>
+                @if (c.subscription) {
+                  <button class="btn btn--ghost btn--sm" type="button" (click)="abrir('renovar', c)">
+                    Renovar
+                  </button>
+                  @if (c.subscription.status === 'suspended') {
+                    <button class="btn btn--primary btn--sm" type="button" (click)="reactivar(c)">
+                      Reactivar
+                    </button>
+                  } @else {
+                    <button class="btn btn--danger btn--sm" type="button" (click)="suspender(c)">
+                      Suspender
+                    </button>
+                  }
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">Todavía no hay empresas.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Nueva empresa -->
+    @if (dialogo() === 'crear') {
+      <form class="panel" [formGroup]="companyForm" (ngSubmit)="crearEmpresa()">
+        <h2>Nueva empresa</h2>
+        <div class="field">
+          <label for="name">Nombre</label>
+          <input id="name" formControlName="name" />
+        </div>
+        <div class="field">
+          <label for="slug">Identificador en la URL</label>
+          <input id="slug" formControlName="slug" placeholder="andinas" />
+          <small class="muted">Aparecerá como /andinas/inicio</small>
+        </div>
+        <div class="field">
+          <label for="country">País</label>
+          <select id="country" formControlName="country">
+            <option value="CO">Colombia (COP)</option>
+            <option value="US">Estados Unidos (USD)</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button class="btn btn--primary" type="submit" [disabled]="companyForm.invalid">Crear</button>
+          <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    <!-- Asignar o cambiar plan -->
+    @if (dialogo() === 'plan' && seleccionada(); as c) {
+      <form class="panel" [formGroup]="planForm" (ngSubmit)="asignarPlan()">
+        <h2>Plan de {{ c.name }}</h2>
+        <div class="field">
+          <label for="plan">Plan</label>
+          <select id="plan" formControlName="plan">
+            @for (p of planesPara(c); track p.code) {
+              <option [value]="p.code">{{ p.name }} ({{ p.code }})</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="start">Inicio</label>
+          <input id="start" type="date" formControlName="start_date" />
+        </div>
+        <div class="field">
+          <label for="end">Vence</label>
+          <input id="end" type="date" formControlName="end_date" />
+        </div>
+        <div class="field">
+          <label for="grace">Días de gracia</label>
+          <input id="grace" type="number" min="0" max="90" formControlName="grace_days" />
+          <small class="muted">0 = el acceso se bloquea al día siguiente del vencimiento.</small>
+        </div>
+        <div class="actions">
+          <button class="btn btn--primary" type="submit" [disabled]="planForm.invalid">Guardar</button>
+          <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    <!-- Renovar -->
+    @if (dialogo() === 'renovar' && seleccionada(); as c) {
+      <form class="panel" [formGroup]="renewForm" (ngSubmit)="renovar()">
+        <h2>Renovar {{ c.name }}</h2>
+        <p class="muted">Vence hoy el {{ c.subscription?.end_date }}.</p>
+        <div class="field">
+          <label for="until">Nueva fecha de vencimiento</label>
+          <input id="until" type="date" formControlName="until" />
+        </div>
+        <div class="actions">
+          <button class="btn btn--primary" type="submit" [disabled]="renewForm.invalid">Renovar</button>
+          <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
+        </div>
+      </form>
+    }
+  `,
+  styles: `
+    .toolbar {
+      margin-bottom: 12px;
+    }
+    td small {
+      display: block;
+      font-size: 12px;
+    }
+    .usage {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge--danger {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .alert--ok {
+      border-color: rgba(201, 168, 76, 0.5);
+      color: var(--accent);
+      background: rgba(201, 168, 76, 0.1);
+    }
+    .panel {
+      margin-top: 20px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      max-width: 460px;
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+  `,
+})
+export class AdminCompanies implements OnInit {
+  private readonly api = inject(AdminService);
+  private readonly fb = inject(FormBuilder);
+
+  protected readonly companies = signal<AdminCompany[]>([]);
+  protected readonly plans = signal<Plan[]>([]);
+  protected readonly error = signal<string | null>(null);
+  protected readonly ok = signal<string | null>(null);
+  protected readonly dialogo = signal<Dialogo>(null);
+  protected readonly seleccionada = signal<AdminCompany | null>(null);
+
+  protected readonly companyForm = this.fb.nonNullable.group({
+    name: ['', Validators.required],
+    slug: ['', Validators.required],
+    country: ['CO' as 'CO' | 'US', Validators.required],
+  });
+
+  protected readonly planForm = this.fb.nonNullable.group({
+    plan: ['', Validators.required],
+    start_date: ['', Validators.required],
+    end_date: ['', Validators.required],
+    grace_days: [0],
+  });
+
+  protected readonly renewForm = this.fb.nonNullable.group({
+    until: ['', Validators.required],
+  });
+
+  ngOnInit(): void {
+    this.cargar();
+    this.api.plans().subscribe({ next: (p) => this.plans.set(p) });
+  }
+
+  private cargar(): void {
+    this.api.companies().subscribe({
+      next: (c) => this.companies.set(c),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  protected abrir(dialogo: Exclude<Dialogo, null>, company?: AdminCompany): void {
+    this.error.set(null);
+    this.ok.set(null);
+    this.seleccionada.set(company ?? null);
+    this.dialogo.set(dialogo);
+
+    if (dialogo === 'plan' && company) {
+      const hoy = new Date().toISOString().slice(0, 10);
+      const dentroDeUnMes = new Date();
+      dentroDeUnMes.setMonth(dentroDeUnMes.getMonth() + 1);
+      this.planForm.reset({
+        plan: this.planesPara(company)[0]?.code ?? '',
+        start_date: hoy,
+        end_date: dentroDeUnMes.toISOString().slice(0, 10),
+        grace_days: company.subscription?.grace_days ?? 0,
+      });
+    }
+    if (dialogo === 'renovar' && company?.subscription) {
+      const siguiente = new Date(company.subscription.end_date);
+      siguiente.setMonth(siguiente.getMonth() + 1);
+      this.renewForm.reset({ until: siguiente.toISOString().slice(0, 10) });
+    }
+  }
+
+  protected cerrar(): void {
+    this.dialogo.set(null);
+    this.seleccionada.set(null);
+  }
+
+  /** Planes del país de la empresa, más los que valen para ambos. */
+  protected planesPara(company: AdminCompany): Plan[] {
+    return this.plans().filter((p) => p.active && (p.country === company.country || p.country === 'ALL'));
+  }
+
+  protected precio(company: AdminCompany): string {
+    const s = company.subscription;
+    if (!s) return '';
+    const cada = s.interval === 'yearly' ? 'año' : 'mes';
+    return `${formatMoney(s.price_amount, s.price_currency)} / ${cada}`;
+  }
+
+  protected vigencia(company: AdminCompany): string {
+    const s = company.subscription;
+    if (!s) return '—';
+    if (s.status === 'suspended') return 'Suspendida';
+    if (!s.is_live) return `Vencida el ${s.end_date}`;
+    if (s.days_left === 0) return 'Vence hoy';
+    return `${s.days_left} días (${s.end_date})`;
+  }
+
+  // ── acciones ──
+
+  protected crearEmpresa(): void {
+    this.api.createCompany(this.companyForm.getRawValue()).subscribe({
+      next: (c) => this.hecho(`Empresa «${c.name}» creada.`),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  protected asignarPlan(): void {
+    const company = this.seleccionada();
+    if (!company) return;
+    this.api.activate(company.slug, this.planForm.getRawValue()).subscribe({
+      next: () => this.hecho(`Plan asignado a ${company.name}.`),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  protected renovar(): void {
+    const company = this.seleccionada();
+    if (!company) return;
+    this.api.renew(company.slug, this.renewForm.getRawValue().until).subscribe({
+      next: (s) => this.hecho(`${company.name} renovada hasta el ${s.end_date}.`),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  protected suspender(company: AdminCompany): void {
+    const motivo = window.prompt(`Suspender el acceso de ${company.name}. Motivo:`);
+    if (motivo === null) return;
+    this.api.suspend(company.slug, motivo).subscribe({
+      next: () => this.hecho(`${company.name} suspendida.`),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  protected reactivar(company: AdminCompany): void {
+    this.api.reactivate(company.slug).subscribe({
+      next: () => this.hecho(`${company.name} reactivada.`),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  private hecho(mensaje: string): void {
+    this.ok.set(mensaje);
+    this.cerrar();
+    this.cargar();
+  }
+}
