@@ -120,5 +120,5 @@ class ProjectApiTests(TenantAPITestCase):
             p.employees.add(self.emp)
             ProjectSite.objects.create(project=p, latitude="28.5", longitude="-81.4")
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(8):  # empresa + 2 de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
+        with self.assertNumQueries(9):  # empresa + plan + 2 de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
             self.client.get(URL)

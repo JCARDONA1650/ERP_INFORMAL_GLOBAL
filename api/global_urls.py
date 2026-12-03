@@ -8,6 +8,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from . import views
+from .notifications import NotificationListView, NotificationReadView
 from .users import ChangePasswordView
 
 urlpatterns = [
@@ -16,4 +17,7 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="api-refresh"),
     path("auth/me/", views.MeView.as_view(), name="api-me"),
     path("auth/change-password/", ChangePasswordView.as_view(), name="api-change-password"),
+    # Los avisos son de la persona, no de una empresa: puede tenerlos de varias.
+    path("notifications/", NotificationListView.as_view(), name="api-notifications"),
+    path("notifications/read/", NotificationReadView.as_view(), name="api-notifications-read"),
 ]

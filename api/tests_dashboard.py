@@ -88,5 +88,5 @@ class DashboardApiTests(TenantAPITestCase):
 
     def test_consultas_constantes(self):
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(19):  # empresa + 18; no crece con proyectos/jornadas
+        with self.assertNumQueries(20):  # empresa + plan + 18; no crece con proyectos/jornadas
             self.client.get(URL)

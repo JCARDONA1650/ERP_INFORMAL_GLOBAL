@@ -585,9 +585,9 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 4 — Vencimiento, avisos y bloqueo
+### Fase 4 — Vencimiento, avisos y bloqueo ✅ *(hecha)*
 
-**Rama:** `feature/subscription-guard`
+**Rama:** `feature/subscription-guard` · detalle en [FASE_4_VENCIMIENTO.md](FASE_4_VENCIMIENTO.md)
 
 | Tarea | Detalle |
 |---|---|
@@ -600,13 +600,14 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 | Cron diario en `docker-compose` y en producción | `deploy/` |
 | Reactivación en un clic desde el panel de Super Admin | `superadmin` |
 
-**Criterios de aceptación**
+**Criterios de aceptación** — todos cumplidos
 
-- Una suscripción con `end_date` de ayer y `grace_days = 0`: cualquier llamada a la API
-  devuelve 402 y el frontend muestra la pantalla de plan vencido.
-- Correr el comando dos veces el mismo día no genera avisos duplicados.
-- Reactivar la suscripción devuelve el acceso sin reiniciar el servidor y sin perder datos.
-- El aviso D-7 llega al Administrador de la empresa **y** al Super Admin.
+- [x] Una suscripción con `end_date` de ayer y `grace_days = 0`: cualquier llamada a la API
+      devuelve 402 y el frontend muestra la pantalla de plan vencido.
+- [x] Correr el comando dos veces el mismo día no genera avisos duplicados.
+- [x] Reactivar la suscripción devuelve el acceso sin reiniciar el servidor y sin perder datos.
+- [x] El aviso D-7 llega al Administrador de la empresa **y** al Super Admin.
+- [x] El último día de vigencia todavía se trabaja; los días de gracia aguantan.
 
 ---
 
@@ -710,7 +711,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 | 1 — Multitenencia ✅ | Toca todos los modelos y todos los endpoints | **Alto** (fuga de datos entre empresas) — cubierto con pruebas de aislamiento |
 | 2 — Localización ✅ | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
 | 3 — Planes ✅ | Apps nuevas, poco acoplamiento | Bajo |
-| 4 — Vencimiento y bloqueo | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
+| 4 — Vencimiento y bloqueo ✅ | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
 | 5 — Motor por régimen | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |
 | 6 — Nómina Colombia | La fase más grande y la más delicada | **Alto** (afecta pagos reales) |
 | 7 — Prestaciones | Depende de la 6 | Alto |

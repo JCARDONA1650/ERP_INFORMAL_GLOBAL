@@ -5,6 +5,23 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Avisos y bloqueo ──
+  Avisos: 'Notifications',
+  'No tienes avisos.': 'You have no notifications.',
+  'Marcar todo como leído': 'Mark all as read',
+  'El acceso está bloqueado': 'Access is blocked',
+  'Venció el': 'Expired on',
+  'Ver mis empresas': 'See my companies',
+  'Contacta al administrador de la plataforma para reactivarlo.':
+    'Contact the platform administrator to reactivate it.',
+  'Tus datos están intactos.': 'Your data is untouched.',
+  'Nada se ha borrado: en cuanto se reactive la suscripción, todo vuelve tal como estaba.':
+    'Nothing has been deleted: as soon as the subscription is reactivated, everything comes back exactly as it was.',
+  Plataforma: 'Platform',
+  Resumen: 'Summary',
+  Empresas: 'Companies',
+  Planes: 'Plans',
+
   // ── Planes y suscripciones ──
   'Mi plan': 'My plan',
   'Qué incluye tu plan, cuánto llevas usado y hasta cuándo está vigente.':
@@ -266,7 +283,6 @@ export const EN_EXACT: Record<string, string> = {
   'Indica desde qué fecha rige.': 'Enter the effective date.',
   'Ingresa una tarifa válida (cero o mayor).': 'Enter a valid rate (zero or greater).',
   // ── Finanzas ──
-  Resumen: 'Summary',
   'Tipo de movimiento': 'Transaction type',
   'Formulario de movimiento': 'Transaction form',
   'Ingresos y gastos por proyecto. Los movimientos se editan, no se borran, y cada cambio queda auditado.': 'Income and expenses per project. Transactions are edited, never deleted, and every change is audited.',

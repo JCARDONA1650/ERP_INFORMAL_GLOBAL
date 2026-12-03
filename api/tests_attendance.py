@@ -100,7 +100,7 @@ class AttendanceApiTests(TenantAPITestCase):
             e = Employee.objects.create(full_name=f"Persona {chr(65 + i)}")
             self.make(self.p1, employee=e)
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(6):  # empresa + 2 de rol + conteo + jornadas(joins) + almuerzo
+        with self.assertNumQueries(7):  # empresa + plan + 2 de rol + conteo + jornadas(joins) + almuerzo
             self.client.get(URL)
 
     # ── foto protegida ──
