@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from billing.services import check_payrolls_in_month
 from payroll.models import PayrollLine, PayrollPeriod
 from payroll.services import (
     PayrollError,
@@ -120,6 +121,9 @@ class PayrollPeriodViewSet(
         return PayrollPeriodSerializer
 
     def perform_create(self, serializer):
+        check_payrolls_in_month(
+            self.request.company, serializer.validated_data["start_date"]
+        )
         serializer.save(created_by=self.request.user)
 
     def _detail(self, period):

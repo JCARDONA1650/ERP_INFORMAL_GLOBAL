@@ -3,7 +3,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.roles import SUPERVISOR
+from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR
+from billing.services import check_limit
 from tenants.models import Membership
 from accounts.user_admin import (
     UserAdminError,
@@ -95,6 +96,20 @@ def _fail(exc: UserAdminError) -> Response:
     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+# Cada rol consume su propio cupo del plan.
+LIMIT_BY_ROLE = {
+    ADMINISTRADOR: "max_admins",
+    RRHH: "max_hr_users",
+    SUPERVISOR: "max_supervisors",
+}
+
+
+def check_role_limit(company, role: str) -> None:
+    limite = LIMIT_BY_ROLE.get(role)
+    if limite:
+        check_limit(company, limite)
+
+
 class UserListCreateView(APIView):
     permission_classes = [IsAdministrador]
 
@@ -111,6 +126,7 @@ class UserListCreateView(APIView):
         s = UserWriteSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
+        check_role_limit(request.company, d.get("role", ""))
         try:
             user, temp = create_user(
                 request.user, username=d.get("username", ""), role=d.get("role", ""),
@@ -140,6 +156,13 @@ class UserDetailView(APIView):
         s = UserWriteSerializer(data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         d = s.validated_data
+        # Cambiar de rol o reactivar a alguien consume cupo del rol de destino.
+        rol_nuevo = d.get("role")
+        membresia = _membership(target, request.company)
+        if rol_nuevo and membresia and rol_nuevo != membresia.role:
+            check_role_limit(request.company, rol_nuevo)
+        if d.get("is_active") and membresia and not membresia.active:
+            check_role_limit(request.company, rol_nuevo or membresia.role)
         try:
             update_user(
                 request.user, target, role=d.get("role"), is_active=d.get("is_active"),

@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, user_has_role
+from billing.services import check_limit, check_project_employees
 from projects.models import Project, ProjectSite
 from tenants.models import Membership
 from attendance.qr import make_qr_token
@@ -85,6 +86,13 @@ class ProjectSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"lunch_end": "La hora final del almuerzo debe ser mayor que la inicial."})
         return attrs
 
+    def validate_employees(self, employees):
+        """El plan limita cuántos trabajadores pueden estar en una misma obra."""
+        company = getattr(self.context.get("request"), "company", None)
+        if company is not None:
+            check_project_employees(company, self.instance or Project(), len(employees))
+        return employees
+
     def validate_supervisors(self, users):
         """Solo supervisores de esta empresa pueden asignarse a sus proyectos."""
         company = getattr(self.context.get("request"), "company", None)
@@ -149,6 +157,17 @@ class ProjectViewSet(
 
     serializer_class = ProjectSerializer
     permission_classes = [BackofficeWriteSupervisorRead]
+
+    def perform_create(self, serializer):
+        check_limit(self.request.company, "max_projects")
+        serializer.save()
+
+    def perform_update(self, serializer):
+        # Reactivar un proyecto también cuenta para el tope.
+        reactiva = serializer.validated_data.get("active") and not serializer.instance.active
+        if reactiva:
+            check_limit(self.request.company, "max_projects")
+        serializer.save()
 
     def get_queryset(self):
         user = self.request.user

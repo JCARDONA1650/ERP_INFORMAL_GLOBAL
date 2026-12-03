@@ -2,11 +2,16 @@
 export const API_URL = '/api';
 
 /**
- * Rutas que no pertenecen a ninguna empresa: estado del servicio y autenticación,
- * que ocurre antes de saber a qué empresa entra la persona. Todo lo demás cuelga
- * de `/api/t/<empresa>/` y lo reescribe `tenantInterceptor`.
+ * Rutas que no pertenecen a ninguna empresa: el estado del servicio, la
+ * autenticación —que ocurre antes de saber a qué empresa entra la persona— y el
+ * panel de la plataforma, que trabaja con todas las empresas a la vez. Todo lo
+ * demás cuelga de `/api/t/<empresa>/` y lo reescribe `tenantInterceptor`.
  */
-export const GLOBAL_ENDPOINTS = [`${API_URL}/auth/`, `${API_URL}/health/`];
+export const GLOBAL_ENDPOINTS = [
+  `${API_URL}/auth/`,
+  `${API_URL}/health/`,
+  `${API_URL}/admin/`,
+];
 
 export const isGlobalEndpoint = (url: string): boolean =>
   GLOBAL_ENDPOINTS.some((prefix) => url.startsWith(prefix));

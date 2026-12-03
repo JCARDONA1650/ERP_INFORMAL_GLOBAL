@@ -19,6 +19,7 @@ import {
   roleGuard,
   safeReturnUrl,
   sessionGuard,
+  superAdminGuard,
 } from './auth.guards';
 import { AuthService } from './auth.service';
 
@@ -150,6 +151,28 @@ describe('guards', () => {
     companies.select('dos');
     expect(router.serializeUrl(run(roleGuard('Administrador')) as UrlTree)).toBe('/dos/forbidden');
     expect(run(roleGuard('Supervisor'))).toBe(true);
+  });
+
+  // ── panel de la plataforma ──
+
+  it('superAdminGuard deja pasar solo al Super Admin', () => {
+    setUser('Administrador');
+    expect(router.serializeUrl(run(superAdminGuard, '/_admin') as UrlTree)).toBe('/empresas');
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (auth as any)._user.set({
+      id: 1,
+      username: 'root',
+      full_name: 'Root',
+      roles: [],
+      companies: [],
+      is_superuser: true,
+    });
+    expect(run(superAdminGuard, '/_admin')).toBe(true);
+  });
+
+  it('superAdminGuard sin sesión manda al login', () => {
+    expect(router.serializeUrl(run(superAdminGuard, '/_admin') as UrlTree)).toBe('/login');
   });
 
   it('safeReturnUrl solo acepta rutas internas', () => {

@@ -70,6 +70,8 @@ INSTALLED_APPS = [
     "corsheaders",
     "tenants",
     "legal",
+    "billing",
+    "superadmin",
     "accounts",
     "workers",
     "projects",

@@ -1,6 +1,13 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, companyGuard, guestGuard, roleGuard, sessionGuard } from './core/auth/auth.guards';
+import {
+  authGuard,
+  companyGuard,
+  guestGuard,
+  roleGuard,
+  sessionGuard,
+  superAdminGuard,
+} from './core/auth/auth.guards';
 
 /**
  * Las rutas de negocio cuelgan del slug de la empresa (`/acme/nomina`), igual que
@@ -33,6 +40,29 @@ export const routes: Routes = [
     title: 'Elegir empresa · INFORMAL ERP',
     loadComponent: () =>
       import('./features/companies/company-picker').then((m) => m.CompanyPicker),
+  },
+  {
+    // Panel de la plataforma: fuera de toda empresa, solo para el Super Admin.
+    path: '_admin',
+    canActivate: [authGuard, superAdminGuard],
+    title: 'Plataforma · INFORMAL ERP',
+    loadComponent: () => import('./features/admin/admin-shell').then((m) => m.AdminShell),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'resumen' },
+      {
+        path: 'resumen',
+        loadComponent: () => import('./features/admin/admin-overview').then((m) => m.AdminOverview),
+      },
+      {
+        path: 'empresas',
+        loadComponent: () =>
+          import('./features/admin/admin-companies').then((m) => m.AdminCompanies),
+      },
+      {
+        path: 'planes',
+        loadComponent: () => import('./features/admin/admin-plans').then((m) => m.AdminPlans),
+      },
+    ],
   },
   {
     // Pública: el trabajador marca sin usuario; el QR firmado del día es su llave.
@@ -108,6 +138,11 @@ export const routes: Routes = [
         canActivate: [roleGuard('Administrador', 'RRHH')],
         title: 'Trabajadores · INFORMAL ERP',
         loadComponent: () => import('./features/employees/employees-page').then((m) => m.EmployeesPage),
+      },
+      {
+        path: 'mi-plan',
+        title: 'Mi plan · INFORMAL ERP',
+        loadComponent: () => import('./features/billing/plan-page').then((m) => m.PlanPage),
       },
       {
         path: 'usuarios',

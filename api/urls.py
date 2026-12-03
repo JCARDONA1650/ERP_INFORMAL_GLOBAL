@@ -8,6 +8,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .attendance import AttendanceViewSet
+from .billing import BillingStatusView
 from .dashboard import DashboardView
 from .employees import EmployeeViewSet
 from .geocode import AddressReverseView, AddressSearchView
@@ -48,6 +49,7 @@ urlpatterns = [
     path("geocode/search/", AddressSearchView.as_view(), name="api-geocode-search"),
     path("geocode/reverse/", AddressReverseView.as_view(), name="api-geocode-reverse"),
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
+    path("billing/status/", BillingStatusView.as_view(), name="api-billing-status"),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),
     path("users/<int:pk>/", UserDetailView.as_view(), name="api-user-detail"),
