@@ -24,6 +24,7 @@ TZ = ZoneInfo("America/New_York")
 
 class ExportBase(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.user = get_user_model().objects.create_user("adm", password="x")
         self.project = Project.objects.create(name="Montego", contract_value="1000")
         self.ana = Employee.objects.create(full_name="Ana Gomez", hourly_rate="20", document_id="A-1")

@@ -60,8 +60,10 @@ class Employee(TenantModel):
         default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
+    # Sin valor por defecto: la moneda es la de la empresa. Con un "USD" fijo,
+    # una empresa colombiana crearía trabajadores en dólares sin que nadie lo note.
     currency = models.CharField(
-        "Moneda", max_length=3, choices=CURRENCY_CHOICES, default="USD"
+        "Moneda", max_length=3, choices=CURRENCY_CHOICES, blank=True
     )
 
     active = models.BooleanField("Activo", default=True)
@@ -81,6 +83,11 @@ class Employee(TenantModel):
         ]
 
     def _normalize(self):
+        # La empresa normalmente la pone `full_clean()`, que corre después: aquí
+        # se adelanta porque la moneda sale de ella.
+        self._fill_company_from_context()
+        if not self.currency and self.company_id:
+            self.currency = self.company.currency
         if self.full_name:
             self.full_name = " ".join(self.full_name.strip().split())
         if self.document_id:

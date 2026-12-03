@@ -535,9 +535,9 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 2 — Localización: país, moneda, zona horaria e idioma
+### Fase 2 — Localización: país, moneda, zona horaria e idioma ✅ *(hecha)*
 
-**Rama:** `feature/localization`
+**Rama:** `feature/localization` · detalle en [FASE_2_LOCALIZACION.md](FASE_2_LOCALIZACION.md)
 
 | Tarea | Detalle |
 |---|---|
@@ -548,12 +548,14 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 | Idioma inicial por país | CO → `es`, US → `en`, con cambio manual. El traductor del DOM ya existente se conserva. |
 | Calendario de festivos | Festivos de Colombia (Ley 51 de 1983, traslado al lunes) y festivos federales de EE. UU. `legal/holidays.py`. Lo necesita el recargo dominical/festivo. |
 
-**Criterios de aceptación**
+**Criterios de aceptación** — todos cumplidos
 
-- Una marcación a las 23:30 en Bogotá queda con la fecha de Bogotá, no la de Nueva York.
-- Un reporte de empresa colombiana muestra `COP 1.250.000` (sin decimales) y uno de
-  empresa de EE. UU. `USD 1,250.00`.
-- Prueba del calendario: 2026 en Colombia tiene 18 festivos y los trasladables caen en lunes.
+- [x] Una marcación a las 23:30 en Bogotá queda con la fecha de Bogotá, no la de Nueva York.
+- [x] Un reporte de empresa colombiana muestra `COP 1.250.000` (sin decimales) y uno de
+      empresa de EE. UU. `USD 1,250.00`.
+- [x] Calendario: los festivos trasladables caen en lunes y la Semana Santa cuadra con la
+      Pascua. Ojo: Colombia tiene 18 festivos **salvo** en los años en que dos coinciden
+      en el mismo lunes (2025 y 2030, con 17). El plan daba por hecho que siempre eran 18.
 
 ---
 
@@ -705,7 +707,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 | Fase | Alcance | Riesgo |
 |---|---|---|
 | 1 — Multitenencia ✅ | Toca todos los modelos y todos los endpoints | **Alto** (fuga de datos entre empresas) — cubierto con pruebas de aislamiento |
-| 2 — Localización | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
+| 2 — Localización ✅ | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
 | 3 — Planes | Apps nuevas, poco acoplamiento | Bajo |
 | 4 — Vencimiento y bloqueo | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
 | 5 — Motor por régimen | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |

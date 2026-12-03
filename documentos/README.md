@@ -7,6 +7,7 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [PLAN_GLOBAL_POR_FASES.md](PLAN_GLOBAL_POR_FASES.md) | Punto de partida, decisiones de arquitectura, modelo de datos, regímenes de nómina, planes y suscripciones, y las 8 fases con criterios de aceptación |
 | [USUARIOS_DEMO.md](USUARIOS_DEMO.md) | Dos empresas de prueba (una de EE. UU. y una de Colombia) con sus usuarios, proyectos, planes y casos de verificación |
 | [FASE_1_MULTIEMPRESA.md](FASE_1_MULTIEMPRESA.md) | Cierre de la Fase 1: qué se construyó, las decisiones tomadas y lo que cambia para quien ya usaba la aplicación |
+| [FASE_2_LOCALIZACION.md](FASE_2_LOCALIZACION.md) | Cierre de la Fase 2: zona horaria, moneda, idioma y calendario de festivos por país |
 
 ## Origen del código
 
@@ -18,8 +19,9 @@ se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
 
 ## Estado
 
-- **Fase 1 — Multiempresa:** hecha (rama `feature/multitenancy`).
-- Siguiente: Fase 2 — localización (zona horaria, moneda, idioma y festivos por país).
+- **Fase 1 — Multiempresa:** hecha.
+- **Fase 2 — Localización:** hecha (zona horaria, moneda, idioma y festivos por país).
+- Siguiente: Fase 3 — planes y suscripciones.
 
 ## Ramas
 

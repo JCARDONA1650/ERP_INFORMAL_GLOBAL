@@ -7,6 +7,7 @@ multiempresa.
 """
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from .context import reset_current_company, set_current_company
 from .models import Company
@@ -47,12 +48,20 @@ class TenantTestMixin:
         cls.company = make_company(cls.company_slug, country=cls.company_country)
         token = set_current_company(cls.company)
         cls.addClassCleanup(reset_current_company, token)
+        # También a nivel de clase: si una subclase sobrescribe `setUp` sin llamar
+        # a `super()`, se quedaría sin zona horaria y las horas saldrían en UTC.
+        timezone.activate(cls.company.timezone)
+        cls.addClassCleanup(timezone.deactivate)
 
     def setUp(self):
         super().setUp()
         # Se reactiva en cada prueba: ninguna depende del orden de las demás.
         token = set_current_company(self.company)
         self.addCleanup(reset_current_company, token)
+        # Lo mismo que hace TenantMiddleware en una petición real, para que las
+        # fechas de la prueba se interpreten en la zona horaria de la empresa.
+        timezone.activate(self.company.timezone)
+        self.addCleanup(timezone.deactivate)
 
     def url(self, path: str, slug: str | None = None) -> str:
         return api(path, slug or self.company_slug)

@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.http import HttpResponse
+from django.test import RequestFactory, TestCase
 
 from accounts.roles import ADMINISTRADOR, SUPERVISOR, assign_role, roles_of, user_has_role
 from projects.models import Project
@@ -158,3 +160,31 @@ class TenantMiddlewareTests(TestCase):
         self.beta.active = False
         self.beta.save()
         self.assertEqual(self.client.get("/api/t/beta/employees/").status_code, 404)
+
+    def test_activa_la_zona_horaria_de_la_empresa(self):
+        """El middleware deja la zona de la empresa activa mientras dura la petición.
+
+        De esto depende a qué día pertenece una marcación: sin ello, una entrada
+        nocturna en Bogotá se guardaria con la fecha del dia siguiente.
+        """
+        from django.utils import timezone
+
+        from .middleware import TenantMiddleware
+
+        vista = make_company("usa-tz", country="US")
+        observado = {}
+
+        def recoge(request):
+            observado["zona"] = timezone.get_current_timezone_name()
+            observado["empresa"] = request.company.slug
+            return HttpResponse()
+
+        middleware = TenantMiddleware(recoge)
+        middleware(RequestFactory().get(f"/api/t/{self.beta.slug}/employees/"))
+        self.assertEqual(observado, {"zona": "America/Bogota", "empresa": "beta"})
+
+        middleware(RequestFactory().get(f"/api/t/{vista.slug}/employees/"))
+        self.assertEqual(observado, {"zona": "America/New_York", "empresa": "usa-tz"})
+
+        # Al terminar no queda ninguna zona activa pegada al hilo.
+        self.assertEqual(timezone.get_current_timezone_name(), settings.TIME_ZONE)

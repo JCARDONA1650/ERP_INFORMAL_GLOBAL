@@ -3,15 +3,16 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
+from core.money import money
+
 from .models import ProjectExpense, ProjectIncome
 
 ZERO = Decimal("0.00")
-CENTS = Decimal("0.01")
 
 
-def _cents(value) -> Decimal:
-    """Normaliza a 2 decimales (SQLite devuelve la suma sin ellos; PostgreSQL sí)."""
-    return Decimal(value).quantize(CENTS)
+def _cents(value, currency: str = "") -> Decimal:
+    """Normaliza el importe a la unidad de su moneda (pesos enteros, dólares con centavos)."""
+    return money(value, currency)
 
 
 def _totals(qs, date_from=None, date_to=None) -> dict:
@@ -20,7 +21,7 @@ def _totals(qs, date_from=None, date_to=None) -> dict:
     if date_to:
         qs = qs.filter(date__lte=date_to)
     return {
-        row["currency"]: _cents(row["total"])
+        row["currency"]: _cents(row["total"], row["currency"])
         for row in qs.values("currency").annotate(total=Sum("amount"))
     }
 
@@ -56,7 +57,7 @@ def expenses_by_category(project, date_from=None, date_to=None) -> dict:
     if date_to:
         qs = qs.filter(date__lte=date_to)
     return {
-        (row["category"], row["currency"]): _cents(row["total"])
+        (row["category"], row["currency"]): _cents(row["total"], row["currency"])
         for row in qs.values("category", "currency").annotate(total=Sum("amount"))
     }
 
@@ -107,7 +108,9 @@ def finance_series(project, date_from, date_to, group, currency) -> list[dict]:
             .annotate(period=trunc("date")).values("period").annotate(total=Sum("amount"))
         )
         for row in rows:
-            flows.setdefault(row["period"], {"income": ZERO, "expense": ZERO})[kind] = _cents(row["total"])
+            flows.setdefault(row["period"], {"income": ZERO, "expense": ZERO})[kind] = _cents(
+                row["total"], currency
+            )
     if not flows:
         return []
 
@@ -142,7 +145,9 @@ def finance_overview(project=None, date_from=None, date_to=None, group=None, cur
     def by_project(qs):
         out = {}
         for row in qs.values("project_id", "currency").annotate(total=Sum("amount")):
-            out.setdefault(row["project_id"], {})[row["currency"]] = _cents(row["total"])
+            out.setdefault(row["project_id"], {})[row["currency"]] = _cents(
+                row["total"], row["currency"]
+            )
         return out
 
     inc, exp = by_project(incomes), by_project(expenses)
@@ -177,7 +182,7 @@ def finance_overview(project=None, date_from=None, date_to=None, group=None, cur
     group = group if group in GROUPS else default_group(start, end)
 
     categories = {
-        (r["category"], r["currency"]): _cents(r["total"])
+        (r["category"], r["currency"]): _cents(r["total"], r["currency"])
         for r in expenses.values("category", "currency").annotate(total=Sum("amount"))
     }
     return {

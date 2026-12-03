@@ -80,7 +80,8 @@ class PayrollLine(TenantModel):
     hourly_rate = models.DecimalField(
         "Tarifa por hora (referencia)", **MONEY, validators=[MinValueValidator(Decimal("0"))]
     )
-    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default="USD")
+    # La fija el cálculo a partir del trabajador; si faltara, la de la empresa.
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True)
     base_amount = models.DecimalField(
         **MONEY, default=Decimal("0.00"), validators=[MinValueValidator(Decimal("0"))]
     )
@@ -108,6 +109,8 @@ class PayrollLine(TenantModel):
     def save(self, *args, **kwargs):
         if not self.company_id:
             self.company_id = self.period.company_id
+        if not self.currency:
+            self.currency = self.employee.currency or self.period.company.currency
         self.full_clean(validate_unique=False)
         super().save(*args, **kwargs)
 

@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "corsheaders",
     "tenants",
+    "legal",
     "accounts",
     "workers",
     "projects",
@@ -137,7 +138,9 @@ LOGOUT_REDIRECT_URL = "login"
 
 # ───────────────── Internacionalización ─────────────────
 LANGUAGE_CODE = "es"
-TIME_ZONE = "America/New_York"  # Florida
+# Base neutra: cada empresa activa la suya en cada petición (TenantMiddleware).
+# Esto solo aplica fuera de una petición: consola, comandos y panel de Django.
+TIME_ZONE = os.getenv("DJANGO_TIME_ZONE", "UTC")
 USE_I18N = True
 USE_TZ = True
 

@@ -23,6 +23,9 @@ interface Pair {
 export class I18n implements OnDestroy {
   readonly lang = signal<Lang>(this.initial());
 
+  /** True si la persona eligió idioma alguna vez: su decisión manda sobre la empresa. */
+  private chosen = this.hasStoredLang();
+
   private observer?: MutationObserver;
   private textPairs = new WeakMap<Node, Pair>();
   private attrPairs = new WeakMap<Element, Record<string, Pair>>();
@@ -50,6 +53,7 @@ export class I18n implements OnDestroy {
   }
 
   set(lang: Lang): void {
+    this.chosen = true;
     if (lang === this.lang()) return;
     this.lang.set(lang);
     try {
@@ -57,6 +61,21 @@ export class I18n implements OnDestroy {
     } catch {
       /* almacenamiento no disponible: el idioma solo dura la sesión */
     }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+      this.applyAll();
+    }
+  }
+
+  /**
+   * Idioma propio de la empresa (español en Colombia, inglés en Estados Unidos).
+   *
+   * Es una propuesta, no una imposición: si la persona ya eligió idioma, se
+   * respeta su elección aunque entre a una empresa del otro país.
+   */
+  useDefault(lang: Lang): void {
+    if (this.chosen || lang === this.lang()) return;
+    this.lang.set(lang);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
       this.applyAll();
@@ -180,12 +199,20 @@ export class I18n implements OnDestroy {
   }
 
   private initial(): Lang {
+    return this.storedLang() ?? 'es';
+  }
+
+  private storedLang(): Lang | null {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === 'en' || saved === 'es') return saved;
     } catch {
       /* sin almacenamiento */
     }
-    return 'es';
+    return null;
+  }
+
+  private hasStoredLang(): boolean {
+    return this.storedLang() !== null;
   }
 }

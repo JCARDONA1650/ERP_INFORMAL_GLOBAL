@@ -120,7 +120,8 @@ class FinanceApiTests(TenantAPITestCase):
         self.expense(amount="50", category="meals")
         r = self.client.get(f"/api/t/demo/projects/{self.project.pk}/finance/")
         self.assertEqual(r.status_code, 200, r.data)
-        self.assertEqual(r.data["incomes"], {"USD": "400.00", "COP": "100.00"})
+        # Cada moneda con sus decimales: el peso colombiano no lleva centavos.
+        self.assertEqual(r.data["incomes"], {"USD": "400.00", "COP": "100"})
         self.assertEqual(r.data["balance"]["USD"], "200.00")
         self.assertEqual(r.data["contract"]["billed_pct"], "40.0")
         cats = {(c["category"], c["currency"]): c["total"] for c in r.data["expenses_by_category"]}
