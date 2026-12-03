@@ -8,11 +8,12 @@ from django.db import models
 from django.utils.text import slugify
 
 from core.constants import CURRENCY_CHOICES
+from tenants.models import TenantModel
 
 
-class Project(models.Model):
-    name = models.CharField("Proyecto", max_length=120, unique=True)
-    slug = models.SlugField(max_length=140, unique=True, blank=True)
+class Project(TenantModel):
+    name = models.CharField("Proyecto", max_length=120)
+    slug = models.SlugField(max_length=140, blank=True)
 
     supervisors = models.ManyToManyField(
         settings.AUTH_USER_MODEL, related_name="supervised_projects", blank=True
@@ -50,6 +51,10 @@ class Project(models.Model):
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["company", "name"], name="uniq_project_name_company"),
+            models.UniqueConstraint(fields=["company", "slug"], name="uniq_project_slug_company"),
+        ]
 
     def clean(self):
         days = self.work_days or []
@@ -73,8 +78,9 @@ class Project(models.Model):
 
     def _unique_slug(self):
         base = slugify(self.name) or "proyecto"
+        taken = Project.all_objects.filter(company_id=self.company_id).exclude(pk=self.pk)
         slug, counter = base, 1
-        while Project.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+        while taken.filter(slug=slug).exists():
             counter += 1
             slug = f"{base}-{counter}"
         return slug
@@ -99,7 +105,7 @@ OUT_OF_ZONE_CHOICES = [
 ]
 
 
-class ProjectSite(models.Model):
+class ProjectSite(TenantModel):
     """Zona de obra: punto central y radio. Define qué es 'dentro de la zona'."""
 
     project = models.OneToOneField(
@@ -137,6 +143,8 @@ class ProjectSite(models.Model):
             raise ValidationError({"radius_m": "El radio mínimo es 10 metros."})
 
     def save(self, *args, **kwargs):
+        if self.project_id and not self.company_id:
+            self.company_id = self.project.company_id
         self.full_clean()
         super().save(*args, **kwargs)
 

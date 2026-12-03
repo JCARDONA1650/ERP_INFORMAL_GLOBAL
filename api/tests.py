@@ -7,11 +7,12 @@ from rest_framework.test import APIClient
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role, roles_of
 
 from .permissions import IsAdministrador, IsBackoffice, IsSupervisor
+from .testing import TenantAPITestCase
 
 PASSWORD = "Clave-de-prueba-123"
 
 
-class ApiAuthTests(TestCase):
+class ApiAuthTests(TenantAPITestCase):
     def setUp(self):
         cache.clear()  # reinicia el límite de peticiones entre pruebas
         User = get_user_model()
@@ -65,7 +66,7 @@ class ApiAuthTests(TestCase):
         self.assertIn(429, codes)
 
 
-class PermissionTests(TestCase):
+class PermissionTests(TenantAPITestCase):
     def setUp(self):
         User = get_user_model()
         self.rf = RequestFactory()
@@ -77,9 +78,11 @@ class PermissionTests(TestCase):
         assign_role(self.adm, ADMINISTRADOR)
         assign_role(self.hr, RRHH)
 
-    def allowed(self, perm, user):
+    def allowed(self, perm, user, company=None):
         req = self.rf.get("/")
         req.user = user
+        # Lo que en producción fija TenantMiddleware desde el slug de la URL.
+        req.company = company if company is not None else self.company
         return perm().has_permission(req, None)
 
     def test_cada_rol_solo_pasa_su_permiso(self):

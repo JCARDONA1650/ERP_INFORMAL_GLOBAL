@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { AppFooter } from '../../shared/footer/app-footer';
 import { LangSwitch } from '../../shared/lang-switch/lang-switch';
 import { Logo } from '../../shared/logo/logo';
@@ -16,9 +17,15 @@ import { NAV_ITEMS } from './nav';
 export class Shell {
   private readonly auth = inject(AuthService);
 
+  protected readonly companies = inject(CompanyService);
   protected readonly user = this.auth.user;
+  protected readonly company = this.companies.current;
+  protected readonly role = this.companies.role;
+  protected readonly others = computed(() =>
+    this.companies.available().filter((c) => c.slug !== this.companies.slug()),
+  );
   protected readonly items = computed(() =>
-    NAV_ITEMS.filter((item) => item.roles.length === 0 || this.auth.hasAnyRole(item.roles)),
+    NAV_ITEMS.filter((item) => item.roles.length === 0 || this.companies.hasAnyRole(item.roles)),
   );
 
   protected logout(): void {

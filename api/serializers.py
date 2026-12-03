@@ -5,8 +5,25 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from accounts.roles import roles_of
 from accounts.user_admin import must_change_password
+from tenants.services import companies_for, role_in
 
 logger = logging.getLogger("accounts")
+
+
+class CompanySerializer(serializers.Serializer):
+    """Empresa a la que el usuario puede entrar, con su rol allí."""
+
+    slug = serializers.CharField()
+    name = serializers.CharField()
+    country = serializers.CharField()
+    currency = serializers.CharField()
+    language = serializers.CharField()
+    timezone = serializers.CharField()
+    role = serializers.SerializerMethodField()
+
+    def get_role(self, company) -> str | None:
+        user = self.context["user"]
+        return "SuperAdmin" if user.is_superuser else role_in(user, company)
 
 
 class UserSerializer(serializers.Serializer):
@@ -14,6 +31,8 @@ class UserSerializer(serializers.Serializer):
     username = serializers.CharField()
     full_name = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+    companies = serializers.SerializerMethodField()
+    is_superuser = serializers.BooleanField()
     must_change_password = serializers.SerializerMethodField()
 
     def get_full_name(self, user) -> str:
@@ -23,17 +42,22 @@ class UserSerializer(serializers.Serializer):
         return must_change_password(user)
 
     def get_roles(self, user) -> list[str]:
+        """Roles en la empresa de la petición. Vacío en las rutas sin empresa."""
         return roles_of(user)
+
+    def get_companies(self, user) -> list[dict]:
+        """Empresas a las que puede entrar. El frontend elige con cuál trabajar."""
+        return CompanySerializer(
+            companies_for(user), many=True, context={"user": user}
+        ).data
 
 
 class LoginSerializer(TokenObtainPairSerializer):
-    """Login JWT: devuelve tokens y el usuario con sus roles; registra fallos sin la clave."""
+    """Login JWT: devuelve tokens y el usuario con sus empresas; registra fallos sin la clave.
 
-    @classmethod
-    def get_token(cls, user):
-        token = super().get_token(user)
-        token["roles"] = roles_of(user)
-        return token
+    El token no lleva los roles: ahora dependen de la empresa y un token es global.
+    El rol se comprueba en el servidor en cada petición, contra la membresía.
+    """
 
     def validate(self, attrs):
         try:

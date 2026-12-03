@@ -6,6 +6,7 @@ from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
 from core.constants import CURRENCY_CHOICES
+from tenants.models import TenantModel
 
 PAY_HOURLY = "hourly"
 PAY_DAILY = "daily"
@@ -25,7 +26,7 @@ document_validator = RegexValidator(
 )
 
 
-class Employee(models.Model):
+class Employee(TenantModel):
     """Trabajador. El identificador interno (pk) es lo que identifica a la persona,
     no el nombre: puede haber homónimos."""
 
@@ -34,7 +35,6 @@ class Employee(models.Model):
         max_length=50,
         blank=True,
         null=True,
-        unique=True,
         validators=[document_validator],
         help_text="Opcional. Puede contener letras, números, guiones o puntos.",
     )
@@ -70,6 +70,15 @@ class Employee(models.Model):
 
     class Meta:
         ordering = ["full_name"]
+        constraints = [
+            # El documento identifica a la persona dentro de su empresa; dos empresas
+            # distintas pueden tener al mismo trabajador sin chocar entre sí.
+            models.UniqueConstraint(
+                fields=["company", "document_id"],
+                condition=models.Q(document_id__isnull=False),
+                name="uniq_employee_document_company",
+            )
+        ]
 
     def _normalize(self):
         if self.full_name:
@@ -95,7 +104,7 @@ class Employee(models.Model):
         return self.full_name
 
 
-class RateHistory(models.Model):
+class RateHistory(TenantModel):
     """Tarifa por hora con su fecha de vigencia. La nómina aplica cada tarifa
     a los días que le corresponden (cambios a mitad de quincena)."""
 
@@ -131,6 +140,8 @@ class RateHistory(models.Model):
             raise ValidationError({"rate": "La tarifa no puede ser negativa."})
 
     def save(self, *args, **kwargs):
+        if self.employee_id and not self.company_id:
+            self.company_id = self.employee.company_id
         self.full_clean()
         super().save(*args, **kwargs)
 

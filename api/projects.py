@@ -12,10 +12,12 @@ from rest_framework.response import Response
 
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, user_has_role
 from projects.models import Project, ProjectSite
+from tenants.models import Membership
 from attendance.qr import make_qr_token
 from projects.services import project_lunch, projects_for, save_project_site, set_project_lunch
 from workers.models import Employee
 
+from .fields import CompanyScopedPrimaryKeyRelatedField
 from .permissions import BackofficeWriteSupervisorRead
 
 User = get_user_model()
@@ -29,10 +31,12 @@ class ProjectSiteSerializer(serializers.ModelSerializer):
 
 class ProjectSerializer(serializers.ModelSerializer):
     site = ProjectSiteSerializer(required=False, allow_null=True)
+    # Solo usuarios con membresía activa en la empresa y trabajadores de la empresa:
+    # se filtra por petición, no al importar (ver api/fields.py).
     supervisors = serializers.PrimaryKeyRelatedField(
         many=True, queryset=User.objects.filter(is_active=True), required=False
     )
-    employees = serializers.PrimaryKeyRelatedField(
+    employees = CompanyScopedPrimaryKeyRelatedField(
         many=True, queryset=Employee.objects.all(), required=False
     )
     # Almuerzo: un horario para los días laborales. Solo escritura; la lectura sale en to_representation.
@@ -82,11 +86,14 @@ class ProjectSerializer(serializers.ModelSerializer):
         return attrs
 
     def validate_supervisors(self, users):
-        """Solo usuarios con rol Supervisor pueden asignarse como supervisores."""
+        """Solo supervisores de esta empresa pueden asignarse a sus proyectos."""
+        company = getattr(self.context.get("request"), "company", None)
         for user in users:
-            if not user.groups.filter(name=SUPERVISOR).exists():
+            if not Membership.objects.filter(
+                user=user, company=company, role=SUPERVISOR, active=True
+            ).exists():
                 raise serializers.ValidationError(
-                    f"El usuario '{user.get_username()}' no tiene el rol Supervisor."
+                    f"El usuario '{user.get_username()}' no es Supervisor de esta empresa."
                 )
         return users
 
@@ -157,7 +164,7 @@ class ProjectViewSet(
     @staticmethod
     def _marking_link(project) -> str:
         return (
-            f"{settings.FRONTEND_BASE_URL}/marcar/{project.slug}?"
+            f"{settings.FRONTEND_BASE_URL}/{project.company.slug}/marcar/{project.slug}?"
             + urlencode({"t": make_qr_token(project)})
         )
 

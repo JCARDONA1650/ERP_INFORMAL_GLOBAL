@@ -6,13 +6,15 @@ from rest_framework.test import APITestCase
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from projects.models import Project, ProjectSite
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
-URL = "/api/projects/"
+URL = "/api/t/demo/projects/"
 
 
-class ProjectApiTests(APITestCase):
+class ProjectApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -118,5 +120,5 @@ class ProjectApiTests(APITestCase):
             p.employees.add(self.emp)
             ProjectSite.objects.create(project=p, latitude="28.5", longitude="-81.4")
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(7):  # 2 chequeos de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
+        with self.assertNumQueries(8):  # empresa + 2 de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
             self.client.get(URL)

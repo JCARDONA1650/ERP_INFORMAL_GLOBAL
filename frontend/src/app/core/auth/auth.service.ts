@@ -14,7 +14,7 @@ import {
 } from 'rxjs';
 
 import { API_URL } from '../config/api';
-import { LoginResponse, RefreshResponse, Role, User } from './auth.models';
+import { Company, LoginResponse, RefreshResponse, User } from './auth.models';
 
 const REFRESH_KEY = 'informal.refresh';
 
@@ -103,11 +103,9 @@ export class AuthService {
     return localStorage.getItem(REFRESH_KEY) !== null;
   }
 
-  /** El SuperAdmin pasa cualquier validación de rol. */
-  hasAnyRole(roles: readonly Role[]): boolean {
-    const user = this._user();
-    if (!user) return false;
-    return user.roles.includes('SuperAdmin') || roles.some((r) => user.roles.includes(r));
+  /** Empresas a las que puede entrar. El rol vive en cada una (ver CompanyService). */
+  companies(): Company[] {
+    return this._user()?.companies ?? [];
   }
 
   private storeRefresh(token: string): void {

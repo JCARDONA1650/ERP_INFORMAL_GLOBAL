@@ -18,6 +18,7 @@ from payroll.services import (
 )
 from projects.models import Project
 
+from .fields import CompanyScopedPrimaryKeyRelatedField
 from .permissions import IsAdministrador, IsBackoffice
 
 
@@ -40,7 +41,7 @@ class PayrollLineSerializer(serializers.ModelSerializer):
 
 
 class PayrollPeriodSerializer(serializers.ModelSerializer):
-    project = serializers.PrimaryKeyRelatedField(
+    project = CompanyScopedPrimaryKeyRelatedField(
         queryset=Project.objects.all(), required=False, allow_null=True
     )
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)

@@ -11,14 +11,16 @@ from attendance.models import Attendance
 from payroll.models import PayrollLine, PayrollPeriod
 from projects.models import Project
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
 TZ = ZoneInfo("America/New_York")
-URL = "/api/payroll/periods/"
+URL = "/api/t/demo/payroll/periods/"
 
 
-class PayrollApiTests(APITestCase):
+class PayrollApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -90,7 +92,7 @@ class PayrollApiTests(APITestCase):
             self.work(e, 3)
         pid = self.create_period().data["id"]
         self.client.post(f"{URL}{pid}/recalculate/")
-        with self.assertNumQueries(4):  # rol + periodo + lineas + trabajadores (prefetch); constante
+        with self.assertNumQueries(5):  # empresa + rol + periodo + lineas + trabajadores; constante
             self.client.get(f"{URL}{pid}/")
 
     # ── ajustes ──
@@ -98,7 +100,7 @@ class PayrollApiTests(APITestCase):
         self.work(self.ana, 3)
         pid = self.create_period().data["id"]
         line_id = self.client.post(f"{URL}{pid}/recalculate/").data["lines"][0]["id"]
-        r = self.client.post(f"/api/payroll/lines/{line_id}/adjust/", {"amount": "-10", "reason": "Anticipo"}, format="json")
+        r = self.client.post(f"/api/t/demo/payroll/lines/{line_id}/adjust/", {"amount": "-10", "reason": "Anticipo"}, format="json")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(Decimal(r.data["total"]), Decimal("130.00"))
         self.assertTrue(AuditLog.objects.filter(action="ajuste").exists())
@@ -107,7 +109,7 @@ class PayrollApiTests(APITestCase):
         self.work(self.ana, 3)
         pid = self.create_period().data["id"]
         line_id = self.client.post(f"{URL}{pid}/recalculate/").data["lines"][0]["id"]
-        r = self.client.post(f"/api/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": ""}, format="json")
+        r = self.client.post(f"/api/t/demo/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": ""}, format="json")
         self.assertEqual(r.status_code, 400)
 
     def test_supervisor_no_ajusta(self):
@@ -115,7 +117,7 @@ class PayrollApiTests(APITestCase):
         pid = self.create_period().data["id"]
         line_id = self.client.post(f"{URL}{pid}/recalculate/").data["lines"][0]["id"]
         self.client.force_authenticate(self.sup)
-        r = self.client.post(f"/api/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": "x"}, format="json")
+        r = self.client.post(f"/api/t/demo/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": "x"}, format="json")
         self.assertEqual(r.status_code, 403)
 
     # ── cierre ──
@@ -139,7 +141,7 @@ class PayrollApiTests(APITestCase):
         self.client.post(f"{URL}{pid}/close/")
         self.assertEqual(self.client.post(f"{URL}{pid}/recalculate/").status_code, 409)
         self.assertEqual(self.client.post(f"{URL}{pid}/close/").status_code, 409)
-        r = self.client.post(f"/api/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": "x"}, format="json")
+        r = self.client.post(f"/api/t/demo/payroll/lines/{line_id}/adjust/", {"amount": "5", "reason": "x"}, format="json")
         self.assertEqual(r.status_code, 409)
         self.assertEqual(PayrollLine.objects.get(pk=line_id).adjustment, Decimal("0.00"))
 
@@ -189,7 +191,7 @@ class PayrollApiTests(APITestCase):
         pid = self.create_period().data["id"]
         self.client.force_authenticate(self.adm)
         line_id = self.client.post(f"{URL}{pid}/recalculate/").data["lines"][0]["id"]
-        self.client.post(f"/api/payroll/lines/{line_id}/adjust/", {"amount": "-10", "reason": "Anticipo"}, format="json")
+        self.client.post(f"/api/t/demo/payroll/lines/{line_id}/adjust/", {"amount": "-10", "reason": "Anticipo"}, format="json")
         r = self.client.post(f"{URL}{pid}/close/")
         self.assertEqual(r.status_code, 200, r.data)
         total = ProjectExpense.objects.filter(payroll_period_id=pid).aggregate(t=Sum("amount"))["t"]
@@ -230,11 +232,11 @@ class PayrollApiTests(APITestCase):
         pid = self.create_period().data["id"]
         self.close(pid)
         expense = ProjectExpense.objects.get(payroll_period_id=pid)
-        r = self.client.patch(f"/api/finance/expenses/{expense.pk}/", {"amount": "1.00"}, format="json")
+        r = self.client.patch(f"/api/t/demo/finance/expenses/{expense.pk}/", {"amount": "1.00"}, format="json")
         self.assertEqual(r.status_code, 400)
         expense.refresh_from_db()
         self.assertEqual(expense.amount, Decimal("140.00"))
-        self.assertEqual(self.client.get(f"/api/finance/expenses/{expense.pk}/").data["payroll_period"], pid)
+        self.assertEqual(self.client.get(f"/api/t/demo/finance/expenses/{expense.pk}/").data["payroll_period"], pid)
 
     def test_cierre_con_trabajador_sin_proyecto_para_cargar_es_409_y_no_deja_nada(self):
         from finance.models import ProjectExpense

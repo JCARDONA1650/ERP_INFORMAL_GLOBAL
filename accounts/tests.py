@@ -1,11 +1,13 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from tenants.testing import TenantTestCase
 
 
-class AuthFlowTests(TestCase):
+class AuthFlowTests(TenantTestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="tester", password="Clave-de-prueba-123"
         )
@@ -47,7 +49,7 @@ class AuthFlowTests(TestCase):
         self.assertRedirects(self.client.get(reverse("login")), reverse("home"))
 
 
-class RolesTests(TestCase):
+class RolesTests(TenantTestCase):
     def setUp(self):
         from django.contrib.auth.models import Group
 

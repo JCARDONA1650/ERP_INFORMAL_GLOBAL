@@ -1,8 +1,12 @@
+"""Rutas de una empresa. Todas cuelgan de `/api/t/<empresa>/`.
+
+El slug de la empresa lo resuelve `tenants.middleware.TenantMiddleware` antes de
+llegar a la vista; la pertenencia del usuario la comprueba `api.permissions`.
+Lo que no pertenece a una empresa (estado y autenticación) está en `global_urls`.
+"""
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import views
 from .attendance import AttendanceViewSet
 from .dashboard import DashboardView
 from .employees import EmployeeViewSet
@@ -14,7 +18,6 @@ from .projects import ProjectViewSet
 from .reports import AttendanceReportView, FinanceLedgerReportView, FinanceReportView, PayrollReportView
 from .scan import ScanContextView, ScanView
 from .users import (
-    ChangePasswordView,
     SupervisorListView,
     UserDetailView,
     UserListCreateView,
@@ -31,10 +34,6 @@ router.register("finance/incomes", IncomeViewSet, basename="finance-income")
 router.register("finance/expenses", ExpenseViewSet, basename="finance-expense")
 
 urlpatterns = [
-    path("health/", views.HealthView.as_view(), name="api-health"),
-    path("auth/login/", views.LoginView.as_view(), name="api-login"),
-    path("auth/refresh/", TokenRefreshView.as_view(), name="api-refresh"),
-    path("auth/me/", views.MeView.as_view(), name="api-me"),
     path("scan/<slug:slug>/", ScanView.as_view(), name="api-scan"),
     path("scan/<slug:slug>/context/", ScanContextView.as_view(), name="api-scan-context"),
     path("attendance/manual/context/", ManualScanContextView.as_view(), name="api-manual-context"),
@@ -49,7 +48,6 @@ urlpatterns = [
     path("geocode/search/", AddressSearchView.as_view(), name="api-geocode-search"),
     path("geocode/reverse/", AddressReverseView.as_view(), name="api-geocode-reverse"),
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
-    path("auth/change-password/", ChangePasswordView.as_view(), name="api-change-password"),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),
     path("users/<int:pk>/", UserDetailView.as_view(), name="api-user-detail"),

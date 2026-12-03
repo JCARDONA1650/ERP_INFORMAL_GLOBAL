@@ -7,6 +7,7 @@ import { Page } from '../../core/models/page';
 import { PayrollPeriod, PayrollService, PeriodStatus } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { CompanyService } from '../../core/tenant/company.service';
 
 const PAGE_SIZE = 25;
 
@@ -16,6 +17,7 @@ const PAGE_SIZE = 25;
   templateUrl: './period-list.html',
 })
 export class PeriodList implements OnInit {
+  protected readonly companies = inject(CompanyService);
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PayrollService);
   private readonly projectsApi = inject(ProjectsService);
@@ -66,7 +68,7 @@ export class PeriodList implements OnInit {
     this.api.create({ start_date, end_date, project }).subscribe({
       next: (period) => {
         this.creating.set(false);
-        void this.router.navigate(['/nomina', period.id]);
+        void this.router.navigate(this.companies.link('nomina', period.id));
       },
       error: (err: unknown) => {
         this.creating.set(false);

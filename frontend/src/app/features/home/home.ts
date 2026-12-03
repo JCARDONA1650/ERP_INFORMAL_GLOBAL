@@ -6,6 +6,7 @@ import { Dashboard, DashboardService } from '../../core/dashboard/dashboard.serv
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { MapMarker, MapZone, SiteMap } from '../../shared/site-map/site-map';
+import { CompanyService } from '../../core/tenant/company.service';
 
 @Component({
   selector: 'app-home',
@@ -14,6 +15,7 @@ import { MapMarker, MapZone, SiteMap } from '../../shared/site-map/site-map';
   styleUrl: './home.scss',
 })
 export class Home implements OnInit {
+  protected readonly companies = inject(CompanyService);
   private readonly api = inject(DashboardService);
 
   protected readonly user = inject(AuthService).user;

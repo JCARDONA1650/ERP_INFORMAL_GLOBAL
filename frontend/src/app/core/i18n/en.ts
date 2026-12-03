@@ -5,6 +5,16 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Empresas (multiempresa) ──
+  'Elegir empresa': 'Choose a company',
+  'Elige la empresa con la que vas a trabajar.': 'Choose the company you want to work with.',
+  'Cambiar de empresa': 'Switch company',
+  'Tu cuenta no tiene acceso a ninguna empresa. Pide al administrador que te asigne una, o vuelve a intentarlo cuando te confirmen el acceso.':
+    'Your account has no access to any company. Ask an administrator to assign you one, or try again once they confirm your access.',
+  Colombia: 'Colombia',
+  'Estados Unidos': 'United States',
+  'Empresa no encontrada.': 'Company not found.',
+  'No perteneces a esta empresa.': 'You do not belong to this company.',
   // ── Marca y navegación ──
   'Asistencia y nómina de obra': 'Site attendance and payroll',
   Inicio: 'Home',

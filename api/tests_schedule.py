@@ -10,14 +10,16 @@ from attendance.models import Attendance, ProjectLunchRule
 from attendance.services import net_worked_minutes, register_scan
 from projects.models import Project
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
 TZ = ZoneInfo("America/New_York")
-URL = "/api/projects/"
+URL = "/api/t/demo/projects/"
 
 
-class ScheduleApiTests(APITestCase):
+class ScheduleApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.adm = get_user_model().objects.create_user("adm", password="x")
         assign_role(cls.adm, ADMINISTRADOR)
 
@@ -89,7 +91,7 @@ class ScheduleApiTests(APITestCase):
         self.assertEqual(net_worked_minutes(att), 8 * 60)  # 9 h brutas - 1 h de almuerzo
 
 
-class OffScheduleScanTests(APITestCase):
+class OffScheduleScanTests(TenantAPITestCase):
     def setUp(self):
         self.emp = Employee.objects.create(full_name="Ana")
 

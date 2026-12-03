@@ -6,6 +6,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from core.constants import CURRENCY_CHOICES
+from tenants.models import TenantModel
 
 STATUS_OPEN = "OPEN"
 STATUS_CLOSED = "CLOSED"
@@ -14,7 +15,7 @@ PERIOD_STATUS = ((STATUS_OPEN, "Abierta"), (STATUS_CLOSED, "Cerrada"))
 MONEY = dict(max_digits=14, decimal_places=2)
 
 
-class PayrollPeriod(models.Model):
+class PayrollPeriod(TenantModel):
     """Periodo de nómina. project=None => todos los proyectos."""
 
     start_date = models.DateField("Inicio")
@@ -39,11 +40,11 @@ class PayrollPeriod(models.Model):
         ordering = ["-start_date"]
         constraints = [
             models.UniqueConstraint(
-                fields=["start_date", "end_date", "project"], name="uniq_period_project"
+                fields=["company", "start_date", "end_date", "project"], name="uniq_period_project"
             ),
             # En PostgreSQL NULL != NULL: se refuerza el caso "todos los proyectos".
             models.UniqueConstraint(
-                fields=["start_date", "end_date"],
+                fields=["company", "start_date", "end_date"],
                 condition=models.Q(project__isnull=True),
                 name="uniq_period_all_projects",
             ),
@@ -60,6 +61,8 @@ class PayrollPeriod(models.Model):
         return self.status == STATUS_OPEN
 
     def save(self, *args, **kwargs):
+        if not self.company_id and self.project_id:
+            self.company_id = self.project.company_id
         self.full_clean(validate_unique=False)
         super().save(*args, **kwargs)
 
@@ -68,7 +71,7 @@ class PayrollPeriod(models.Model):
         return f"{self.start_date} → {self.end_date} • {scope} • {self.status}"
 
 
-class PayrollLine(models.Model):
+class PayrollLine(TenantModel):
     period = models.ForeignKey(PayrollPeriod, on_delete=models.CASCADE, related_name="lines")
     employee = models.ForeignKey("workers.Employee", on_delete=models.PROTECT)
 
@@ -103,6 +106,8 @@ class PayrollLine(models.Model):
             raise ValidationError({"notes": "Todo ajuste de nómina requiere un motivo."})
 
     def save(self, *args, **kwargs):
+        if not self.company_id:
+            self.company_id = self.period.company_id
         self.full_clean(validate_unique=False)
         super().save(*args, **kwargs)
 

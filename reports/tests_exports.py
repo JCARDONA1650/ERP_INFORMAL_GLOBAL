@@ -17,11 +17,12 @@ from workers.models import Employee
 
 from .exports import Table, attendance_table, finance_table, payroll_table, to_pdf, to_xlsx
 from .services import attendance_rows
+from tenants.testing import TenantTestCase
 
 TZ = ZoneInfo("America/New_York")
 
 
-class ExportBase(TestCase):
+class ExportBase(TenantTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("adm", password="x")
         self.project = Project.objects.create(name="Montego", contract_value="1000")

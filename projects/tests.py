@@ -6,9 +6,10 @@ from django.test import TestCase
 
 from .models import Project, ProjectSite
 from .services import haversine_m, is_in_zone, projects_for, user_can_access_project
+from tenants.testing import TenantTestCase
 
 
-class ProjectModelTests(TestCase):
+class ProjectModelTests(TenantTestCase):
     def test_slug_unico_y_nombre_normalizado(self):
         a = Project.objects.create(name="  Torre   Norte ")
         b = Project.objects.create(name="Torre Norte 2")
@@ -32,7 +33,7 @@ class ProjectModelTests(TestCase):
         self.assertNotEqual(a.qr_secret, b.qr_secret)
 
 
-class ZoneTests(TestCase):
+class ZoneTests(TenantTestCase):
     def setUp(self):
         self.project = Project.objects.create(name="Montego")
 
@@ -62,7 +63,7 @@ class ZoneTests(TestCase):
             ProjectSite.objects.create(project=self.project, latitude="95", longitude="0")
 
 
-class AccessTests(TestCase):
+class AccessTests(TenantTestCase):
     def setUp(self):
         User = get_user_model()
         self.sup = User.objects.create_user("sup", password="x")

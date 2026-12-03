@@ -5,12 +5,13 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from core.constants import CURRENCY_CHOICES
+from tenants.models import TenantModel
 
 MONEY = dict(max_digits=14, decimal_places=2)
 POSITIVE = [MinValueValidator(Decimal("0.00"))]
 
 
-class _Movement(models.Model):
+class _Movement(TenantModel):
     """Base abstracta de movimientos del proyecto. Sin moneda explícita usa la del contrato."""
 
     project = models.ForeignKey(
@@ -28,6 +29,8 @@ class _Movement(models.Model):
         ordering = ["-date", "-id"]
 
     def save(self, *args, **kwargs):
+        if self.project_id and not self.company_id:
+            self.company_id = self.project.company_id
         if not self.currency and self.project_id:
             self.currency = self.project.contract_currency
         self.full_clean()

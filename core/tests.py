@@ -2,9 +2,10 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from tenants.testing import TenantTestCase
 
 
-class AdminSmokeTests(TestCase):
+class AdminSmokeTests(TenantTestCase):
     """Cada modelo registrado en el admin debe abrir su listado sin errores."""
 
     def test_changelists_cargan(self):

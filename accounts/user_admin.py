@@ -3,7 +3,9 @@
 Reglas:
 - El Administrador gestiona RRHH y Supervisor; solo el Super Admin (superusuario)
   crea o modifica Administradores.
-- Un usuario tiene un único rol de la app.
+- Un usuario tiene un único rol **por empresa** (una membresía).
+- El nombre de usuario es único en toda la plataforma, porque el inicio de sesión
+  es global y no sabe aún a qué empresa entra la persona.
 - Las contraseñas temporales obligan a cambiarlas en el primer ingreso y nunca se
   guardan en la bitácora.
 """
@@ -11,13 +13,15 @@ import secrets
 import string
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from tenants.context import current_company
+from tenants.models import Membership
+
 from .models import UserProfile
-from .roles import ADMINISTRADOR, ROLE_NAMES, RRHH, SUPERVISOR, roles_of
+from .roles import ADMINISTRADOR, ROLE_NAMES, RRHH, SUPERVISOR, assign_role, roles_of
 from .services import audit
 
 User = get_user_model()
@@ -47,8 +51,19 @@ def assignable_roles(actor) -> tuple[str, ...]:
     return ROLE_NAMES if actor.is_superuser else ADMIN_MANAGEABLE_ROLES
 
 
-def user_role(user) -> str | None:
-    roles = [r for r in roles_of(user) if r in ROLE_NAMES]
+def user_role(user, company=None, *, include_inactive=False) -> str | None:
+    """Rol del usuario en la empresa activa (None si no pertenece a ella).
+
+    `include_inactive` mira también las membresías suspendidas: hace falta para
+    poder gestionar —y reactivar— a quien está suspendido. Sin eso, suspender a
+    alguien sería irreversible desde la aplicación.
+    """
+    if include_inactive:
+        membership = Membership.objects.filter(
+            user=user, company=company or current_company()
+        ).first()
+        return membership.role if membership else None
+    roles = [r for r in roles_of(user, company) if r in ROLE_NAMES]
     return roles[0] if roles else None
 
 
@@ -56,7 +71,10 @@ def can_manage(actor, target) -> bool:
     """El superusuario gestiona a todos; el Administrador, a RRHH y Supervisor (no superusuarios)."""
     if actor.is_superuser:
         return True
-    return not target.is_superuser and user_role(target) in ADMIN_MANAGEABLE_ROLES
+    return (
+        not target.is_superuser
+        and user_role(target, include_inactive=True) in ADMIN_MANAGEABLE_ROLES
+    )
 
 
 def _check_role(actor, role: str) -> None:
@@ -69,9 +87,8 @@ def _check_role(actor, role: str) -> None:
 
 
 def _set_role(user, role: str) -> None:
-    user.groups.remove(*Group.objects.filter(name__in=ROLE_NAMES))
-    group, _ = Group.objects.get_or_create(name=role)
-    user.groups.add(group)
+    """Fija el rol del usuario en la empresa activa (reemplaza el anterior)."""
+    assign_role(user, role)
 
 
 def must_change_password(user) -> bool:
@@ -91,7 +108,9 @@ def create_user(actor, *, username, role, first_name="", last_name="", email="")
     if not username:
         raise UserAdminError("Ingresa el nombre de usuario.")
     if User.objects.filter(username__iexact=username).exists():
-        raise UserAdminError("Ya existe un usuario con ese nombre.")
+        raise UserAdminError(
+            "Ya existe un usuario con ese nombre en la plataforma. Elige otro."
+        )
     temp = generate_temp_password()
     user = User.objects.create_user(
         username=username, password=temp, first_name=first_name.strip(),
@@ -99,7 +118,11 @@ def create_user(actor, *, username, role, first_name="", last_name="", email="")
     )
     _set_role(user, role)
     _flag(user, True)
-    audit(actor, "crear_usuario", "User", user.pk, f"{username} · rol {role}")
+    company = current_company()
+    audit(
+        actor, "crear_usuario", "User", user.pk,
+        f"{username} · rol {role}" + (f" · empresa {company.slug}" if company else ""),
+    )
     return user, temp
 
 
@@ -114,11 +137,22 @@ def update_user(actor, target, *, role=None, is_active=None, first_name=None, la
         _check_role(actor, role)
         _set_role(target, role)
         changes.append(f"rol→{role}")
-    if is_active is not None and is_active != target.is_active:
+    if is_active is not None:
         if target.pk == actor.pk:
             raise UserAdminError("No puedes desactivarte a ti mismo.")
-        target.is_active = is_active
-        changes.append("activado" if is_active else "desactivado")
+        company = current_company()
+        membership = (
+            Membership.objects.filter(user=target, company=company).first() if company else None
+        )
+        if membership is not None and membership.active != is_active:
+            # Se suspende la membresía, no la cuenta: la persona puede seguir
+            # trabajando en otra empresa de la plataforma.
+            membership.active = is_active
+            membership.save(update_fields=["active"])
+            changes.append("activado" if is_active else "desactivado")
+        elif membership is None and is_active != target.is_active:
+            target.is_active = is_active
+            changes.append("activado" if is_active else "desactivado")
     for field, value in (("first_name", first_name), ("last_name", last_name), ("email", email)):
         if value is not None and value.strip() != getattr(target, field):
             setattr(target, field, value.strip())

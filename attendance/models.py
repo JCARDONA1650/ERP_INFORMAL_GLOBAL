@@ -9,9 +9,10 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from core.constants import SCAN_ACTION_CHOICES, SCAN_SOURCE_CHOICES, WEEKDAY_CHOICES
+from tenants.models import TenantModel
 
 
-class ProjectLunchRule(models.Model):
+class ProjectLunchRule(TenantModel):
     """Regla de almuerzo por día de la semana. project=None => regla global."""
 
     project = models.ForeignKey(
@@ -43,6 +44,8 @@ class ProjectLunchRule(models.Model):
         return max(0, end - start)
 
     def save(self, *args, **kwargs):
+        if self.project_id and not self.company_id:
+            self.company_id = self.project.company_id
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -56,7 +59,7 @@ def evidence_upload_path(instance, filename):
     return f"attendance/{instance.project.slug}/{emp_slug}/{instance.date:%Y/%m/%d}/{filename}"
 
 
-class Attendance(models.Model):
+class Attendance(TenantModel):
     """Jornada diaria de un trabajador en un proyecto (una por proyecto/trabajador/día)."""
 
     project = models.ForeignKey(
@@ -133,6 +136,8 @@ class Attendance(models.Model):
         return f"{m // 60:02d}:{m % 60:02d}"
 
     def save(self, *args, **kwargs):
+        if not self.company_id:
+            self.company_id = self.project.company_id
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -140,7 +145,7 @@ class Attendance(models.Model):
         return f"{self.project} • {self.employee} • {self.date} ({self.worked_hhmm()})"
 
 
-class AttendanceScan(models.Model):
+class AttendanceScan(TenantModel):
     """Evento de marcación (QR / biométrico / manual). `client_uuid` evita duplicados
     en reintentos offline. No guarda datos biométricos crudos."""
 
@@ -177,6 +182,10 @@ class AttendanceScan(models.Model):
         ordering = ["-server_ts"]
 
     def save(self, *args, **kwargs):
+        if not self.company_id:
+            self.company_id = (
+                self.project.company_id if self.project_id else self.employee.company_id
+            )
         self.full_clean()
         super().save(*args, **kwargs)
 

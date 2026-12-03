@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ChangePassword } from './change-password';
+import { signInAs } from '../../../core/testing/tenant-spec';
 
 describe('ChangePassword', () => {
   let http: HttpTestingController;
@@ -20,8 +21,12 @@ describe('ChangePassword', () => {
     });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    signInAs('RRHH');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (TestBed.inject(AuthService) as any)._user.set({ id: 1, username: 'u', full_name: 'U', roles: ['RRHH'], must_change_password: true });
+    (TestBed.inject(AuthService) as any)._user.update((u: unknown) => ({
+      ...(u as object),
+      must_change_password: true,
+    }));
     fixture = TestBed.createComponent(ChangePassword);
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
@@ -59,7 +64,7 @@ describe('ChangePassword', () => {
     expect(req.request.body).toEqual({ current_password: 'tmp', new_password: 'Nueva-Clave-987' });
     req.flush({ detail: 'ok' });
     expect(TestBed.inject(AuthService).user()?.must_change_password).toBe(false);
-    expect(nav).toHaveBeenCalledWith('/inicio');
+    expect(nav).toHaveBeenCalledWith('/');
   });
 
   it('muestra el error del servidor', () => {

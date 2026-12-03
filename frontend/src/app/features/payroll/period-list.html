@@ -64,7 +64,7 @@
             }
           </td>
           <td>{{ p.closed_by ?? '—' }}</td>
-          <td><a class="btn btn--ghost btn--sm" [routerLink]="['/nomina', p.id]">Abrir</a></td>
+          <td><a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina', p.id)">Abrir</a></td>
         </tr>
       } @empty {
         <tr><td colspan="5" class="empty">{{ loading() ? 'Cargando…' : 'No hay periodos.' }}</td></tr>

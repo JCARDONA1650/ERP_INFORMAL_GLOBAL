@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
+import { signInAs } from '../../core/testing/tenant-spec';
 import { PeriodList } from './period-list';
 
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
@@ -19,6 +20,7 @@ describe('PeriodList', () => {
       imports: [PeriodList],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
+    signInAs('Administrador');
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(PeriodList);
     fixture.detectChanges();
@@ -67,7 +69,7 @@ describe('PeriodList', () => {
     expect(req.request.body).toEqual({ start_date: '2026-11-09', end_date: '2026-11-15', project: null });
     req.flush({ ...PERIOD, id: 8 });
     fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith(['/nomina', 8]);
+    expect(navigate).toHaveBeenCalledWith(['/', 'demo', 'nomina', 8]);
   });
 
   it('muestra el error del servidor al duplicar un periodo', () => {

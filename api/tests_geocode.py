@@ -6,6 +6,7 @@ from rest_framework.test import APITestCase
 
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from api import geocode
+from .testing import TenantAPITestCase
 
 NOMINATIM = [
     {"display_name": "400 South Orange Avenue, Orlando, Florida, United States", "lat": "28.538336", "lon": "-81.379234"},
@@ -13,9 +14,10 @@ NOMINATIM = [
 ]
 
 
-class GeocodeApiTests(APITestCase):
+class GeocodeApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.sup = User.objects.create_user("sup", password="x")
@@ -26,14 +28,14 @@ class GeocodeApiTests(APITestCase):
         cache.clear()
 
     def test_solo_backoffice(self):
-        self.assertEqual(self.client.get("/api/geocode/search/?q=orlando").status_code, 401)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/search/?q=orlando").status_code, 401)
         self.client.force_authenticate(self.sup)
-        self.assertEqual(self.client.get("/api/geocode/search/?q=orlando").status_code, 403)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/search/?q=orlando").status_code, 403)
 
     def test_busca_y_normaliza_resultados(self):
         self.client.force_authenticate(self.adm)
         with mock.patch.object(geocode, "_fetch", return_value=NOMINATIM) as fetch:
-            r = self.client.get("/api/geocode/search/?q=  400 S Orange   Ave Orlando ")
+            r = self.client.get("/api/t/demo/geocode/search/?q=  400 S Orange   Ave Orlando ")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["results"], [
             {"label": "400 South Orange Avenue, Orlando, Florida, United States", "latitude": 28.538336, "longitude": -81.379234}
@@ -45,33 +47,33 @@ class GeocodeApiTests(APITestCase):
     def test_cachea_la_misma_consulta(self):
         self.client.force_authenticate(self.adm)
         with mock.patch.object(geocode, "_fetch", return_value=NOMINATIM) as fetch:
-            self.client.get("/api/geocode/search/?q=orlando city hall")
-            self.client.get("/api/geocode/search/?q=Orlando City Hall")
+            self.client.get("/api/t/demo/geocode/search/?q=orlando city hall")
+            self.client.get("/api/t/demo/geocode/search/?q=Orlando City Hall")
         self.assertEqual(fetch.call_count, 1)
 
     def test_valida_la_consulta(self):
         self.client.force_authenticate(self.adm)
-        self.assertEqual(self.client.get("/api/geocode/search/?q=ab").status_code, 400)
-        self.assertEqual(self.client.get("/api/geocode/search/?q=" + "x" * 201).status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/search/?q=ab").status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/search/?q=" + "x" * 201).status_code, 400)
 
     def test_servicio_caido_devuelve_502(self):
         self.client.force_authenticate(self.adm)
         with mock.patch.object(geocode, "_fetch", side_effect=geocode.GeocoderUnavailable):
-            r = self.client.get("/api/geocode/search/?q=orlando")
+            r = self.client.get("/api/t/demo/geocode/search/?q=orlando")
         self.assertEqual(r.status_code, 502)
         self.assertIn("servicio de direcciones", r.data["detail"])
 
     def test_reverse(self):
         self.client.force_authenticate(self.adm)
         with mock.patch.object(geocode, "_fetch", return_value={"display_name": "Orlando City Hall"}):
-            r = self.client.get("/api/geocode/reverse/?lat=28.5383&lon=-81.3792")
+            r = self.client.get("/api/t/demo/geocode/reverse/?lat=28.5383&lon=-81.3792")
         self.assertEqual(r.data, {"address": "Orlando City Hall"})
-        self.assertEqual(self.client.get("/api/geocode/reverse/?lat=95&lon=0").status_code, 400)
-        self.assertEqual(self.client.get("/api/geocode/reverse/").status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/reverse/?lat=95&lon=0").status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/geocode/reverse/").status_code, 400)
 
     def test_rrhh_tambien_puede(self):
         rrhh = get_user_model().objects.create_user("hr", password="x")
         assign_role(rrhh, RRHH)
         self.client.force_authenticate(rrhh)
         with mock.patch.object(geocode, "_fetch", return_value=[]):
-            self.assertEqual(self.client.get("/api/geocode/search/?q=orlando").status_code, 200)
+            self.assertEqual(self.client.get("/api/t/demo/geocode/search/?q=orlando").status_code, 200)

@@ -9,9 +9,10 @@ from projects.models import Project
 
 from .models import ProjectExpense, ProjectIncome
 from .services import expenses_by_category, project_summary
+from tenants.testing import TenantTestCase
 
 
-class FinanceTests(TestCase):
+class FinanceTests(TenantTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.project = Project.objects.create(

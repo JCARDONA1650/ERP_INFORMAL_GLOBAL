@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { PeriodDetail } from './period-detail';
+import { signInAs } from '../../core/testing/tenant-spec';
 
 const LINE = {
   id: 11, employee: { id: 1, full_name: 'Ana Gomez', document_id: null },
@@ -29,8 +30,7 @@ describe('PeriodDetail', () => {
       imports: [PeriodDetail],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (TestBed.inject(AuthService) as any)._user.set({ id: 1, username: 'u', full_name: 'U', roles });
+    signInAs(roles[0] ?? null);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PeriodDetail);
     fixture.componentRef.setInput('id', '4');

@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, input, signal, viewChild } from '@
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ScanContext, ScanService } from '../../core/scan/scan.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { haversineM } from '../../core/util/geo';
 import { RouterLink } from '@angular/router';
 
@@ -22,8 +23,10 @@ type Status = 'loading' | 'ready' | 'invalid';
 export class Mark implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly scans = inject(ScanService);
+  private readonly companies = inject(CompanyService);
 
-  // Llegan de la ruta /marcar/:slug?t=... (withComponentInputBinding).
+  // Llegan de la ruta /:company/marcar/:slug?t=... (withComponentInputBinding).
+  readonly company = input.required<string>();
   readonly slug = input.required<string>();
   readonly t = input<string>('');
 
@@ -45,6 +48,9 @@ export class Mark implements OnInit {
   private clientUuid: string | null = null;
 
   ngOnInit(): void {
+    // Pantalla pública: nadie ha iniciado sesión, así que la empresa la fija la
+    // propia URL del QR para que las llamadas salgan a /api/t/<empresa>/scan/…
+    this.companies.select(this.company());
     this.scans.context(this.slug(), this.t()).subscribe({
       next: (ctx) => {
         this.context.set(ctx);

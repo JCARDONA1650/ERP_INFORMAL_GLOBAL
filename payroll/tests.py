@@ -9,9 +9,10 @@ from projects.models import Project
 from workers.models import Employee
 
 from .models import PayrollLine, PayrollPeriod
+from tenants.testing import TenantTestCase
 
 
-class PayrollModelTests(TestCase):
+class PayrollModelTests(TenantTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.emp = Employee.objects.create(full_name="Juan Perez", hourly_rate="20")
@@ -60,7 +61,7 @@ class PayrollModelTests(TestCase):
             PayrollLine.objects.create(period=p, employee=self.emp, hourly_rate="20")
 
 
-class PayrollServiceTests(TestCase):
+class PayrollServiceTests(TenantTestCase):
     def setUp(self):
         from zoneinfo import ZoneInfo
 

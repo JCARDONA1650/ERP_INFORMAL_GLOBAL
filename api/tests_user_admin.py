@@ -4,14 +4,17 @@ from rest_framework.test import APITestCase
 
 from accounts.models import AuditLog
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role, roles_of
+from tenants.models import Membership
+from .testing import TenantAPITestCase
 
-URL = "/api/users/"
+URL = "/api/t/demo/users/"
 User = get_user_model()
 
 
-class UserAdminApiTests(APITestCase):
+class UserAdminApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         cls.root = User.objects.create_superuser("root", password="Clave-Root-123")
         cls.adm = User.objects.create_user("adm", password="Clave-Adm-123")
         cls.adm2 = User.objects.create_user("adm2", password="Clave-Adm2-123")
@@ -36,14 +39,17 @@ class UserAdminApiTests(APITestCase):
             self.assertEqual(self.client.get(URL).status_code, 403)
             self.assertEqual(self.client.post(URL, {}, format="json").status_code, 403)
 
-    def test_listado_oculta_superusuarios_al_administrador(self):
+    def test_listado_solo_trae_miembros_de_la_empresa(self):
+        """El listado son los usuarios de esta empresa: el Super Admin no es miembro
+        de ninguna, así que no aparece ni siquiera cuando es él quien consulta."""
         self.as_(self.adm)
         r = self.client.get(URL)
         names = [u["username"] for u in r.data["results"]]
+        self.assertEqual(sorted(names), ["adm", "adm2", "hr", "sup"])
         self.assertNotIn("root", names)
         self.assertEqual(r.data["roles"], [RRHH, SUPERVISOR])
         self.as_(self.root)
-        self.assertIn("root", [u["username"] for u in self.client.get(URL).data["results"]])
+        self.assertNotIn("root", [u["username"] for u in self.client.get(URL).data["results"]])
 
     # ── alta ──
     def test_alta_con_clave_temporal_y_cambio_obligatorio(self):
@@ -92,12 +98,23 @@ class UserAdminApiTests(APITestCase):
         self.assertEqual(self.client.patch(f"{URL}{self.adm.pk}/", {"role": RRHH}, format="json").status_code, 400)
         self.assertEqual(self.client.patch(f"{URL}{self.adm.pk}/", {"is_active": False}, format="json").status_code, 400)
 
-    def test_desactivar_y_reactivar(self):
+    def test_desactivar_suspende_la_membresia_no_la_cuenta(self):
+        """Desactivar a alguien quita su acceso a ESTA empresa.
+
+        La cuenta global sigue viva: el Administrador de una empresa no puede
+        dejar a una persona fuera de otra empresa de la plataforma.
+        """
         self.as_(self.adm)
         self.client.patch(f"{URL}{self.hr.pk}/", {"is_active": False}, format="json")
-        self.assertFalse(User.objects.get(pk=self.hr.pk).is_active)
-        self.client.patch(f"{URL}{self.hr.pk}/", {"is_active": True}, format="json")
+        membership = Membership.objects.get(user=self.hr, company=self.company)
+        self.assertFalse(membership.active)
         self.assertTrue(User.objects.get(pk=self.hr.pk).is_active)
+        row = next(u for u in self.client.get(URL).data["results"] if u["username"] == "hr")
+        self.assertFalse(row["is_active"])
+
+        self.client.patch(f"{URL}{self.hr.pk}/", {"is_active": True}, format="json")
+        membership.refresh_from_db()
+        self.assertTrue(membership.active)
 
     # ── restablecer clave y cambio obligatorio (JWT real) ──
     def login(self, username, password):
@@ -115,7 +132,7 @@ class UserAdminApiTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
 
         # Bloqueado: no puede usar la API...
-        blocked = self.client.get("/api/projects/")
+        blocked = self.client.get("/api/t/demo/projects/")
         self.assertEqual(blocked.status_code, 403)
         # ...salvo ver su perfil y cambiar la clave.
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
@@ -127,7 +144,7 @@ class UserAdminApiTests(APITestCase):
         )
         self.assertEqual(ok.status_code, 200, ok.data)
         self.assertFalse(self.client.get("/api/auth/me/").data["must_change_password"])
-        self.assertEqual(self.client.get("/api/projects/").status_code, 200)
+        self.assertEqual(self.client.get("/api/t/demo/projects/").status_code, 200)
         self.client.credentials()
 
     def test_cambio_de_clave_exige_la_actual_y_una_distinta(self):
@@ -138,7 +155,24 @@ class UserAdminApiTests(APITestCase):
         r = self.client.post(url, {"current_password": "Clave-Hr-123", "new_password": "Clave-Hr-123"}, format="json")
         self.assertEqual(r.status_code, 400)
 
-    def test_usuario_desactivado_no_puede_ingresar(self):
+    def test_usuario_suspendido_entra_pero_pierde_la_empresa(self):
+        """Tras suspenderlo, el inicio de sesión sigue funcionando (la cuenta es
+        global) pero la empresa desaparece de sus empresas y su API le responde 403."""
         self.as_(self.adm)
         self.client.patch(f"{URL}{self.sup.pk}/", {"is_active": False}, format="json")
+
+        r = self.login("sup", "Clave-Sup-123")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["user"]["companies"], [])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+        self.assertEqual(self.client.get("/api/t/demo/attendance/").status_code, 403)
+        self.client.credentials()
+
+    def test_cuenta_global_desactivada_no_puede_ingresar(self):
+        """Desactivar la cuenta en sí (Super Admin / panel de Django) sí cierra el acceso."""
+        self.sup.is_active = False
+        self.sup.save(update_fields=["is_active"])
         self.assertEqual(self.login("sup", "Clave-Sup-123").status_code, 401)
+        self.sup.is_active = True
+        self.sup.save(update_fields=["is_active"])
