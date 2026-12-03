@@ -44,7 +44,7 @@ export class ChangePassword {
     this.saving.set(true);
     this.error.set(null);
     this.auth.changePassword(current, next).subscribe({
-      next: () => void this.router.navigateByUrl('/inicio'),
+      next: () => void this.router.navigateByUrl('/'),
       error: (err: unknown) => {
         this.saving.set(false);
         this.error.set(apiErrorMessage(err));

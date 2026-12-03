@@ -12,11 +12,12 @@ from projects.models import Project
 from workers.models import Employee
 
 from .services import attendance_rows, attendance_totals, payroll_rows, payroll_totals
+from tenants.testing import TenantTestCase
 
 TZ = ZoneInfo("America/New_York")
 
 
-class ReportTests(TestCase):
+class ReportTests(TenantTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.project = Project.objects.create(name="Montego")

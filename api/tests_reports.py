@@ -13,14 +13,16 @@ from payroll.models import PayrollPeriod
 from payroll.services import recalculate_period
 from projects.models import Project
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
 TZ = ZoneInfo("America/New_York")
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-class ReportsApiTests(APITestCase):
+class ReportsApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -51,18 +53,18 @@ class ReportsApiTests(APITestCase):
         recalculate_period(self.period, self.adm)
         for user in (self.adm, self.hr):
             self.client.force_authenticate(user)
-            r = self.client.get(f"/api/reports/payroll/{self.period.pk}/xlsx/")
+            r = self.client.get(f"/api/t/demo/reports/payroll/{self.period.pk}/xlsx/")
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r["Content-Type"], XLSX)
             self.assertIn('attachment; filename="nomina_20261102_20261108.xlsx"', r["Content-Disposition"])
             self.assertEqual(r["Cache-Control"], "no-store")
             self.assertIn("Ana Gomez", [c.value for row in load_workbook(BytesIO(r.content)).active.iter_rows() for c in row])
-            p = self.client.get(f"/api/reports/payroll/{self.period.pk}/pdf/")
+            p = self.client.get(f"/api/t/demo/reports/payroll/{self.period.pk}/pdf/")
             self.assertEqual(p["Content-Type"], "application/pdf")
             self.assertTrue(p.content.startswith(b"%PDF"))
 
     def test_nomina_sin_permiso(self):
-        url = f"/api/reports/payroll/{self.period.pk}/xlsx/"
+        url = f"/api/t/demo/reports/payroll/{self.period.pk}/xlsx/"
         self.assertEqual(self.client.get(url).status_code, 401)
         for user in (self.sup, self.norole):
             self.client.force_authenticate(user)
@@ -70,18 +72,18 @@ class ReportsApiTests(APITestCase):
 
     def test_formato_invalido_y_periodo_inexistente(self):
         self.client.force_authenticate(self.adm)
-        self.assertEqual(self.client.get(f"/api/reports/payroll/{self.period.pk}/docx/").status_code, 400)
-        self.assertEqual(self.client.get("/api/reports/payroll/9999/xlsx/").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/t/demo/reports/payroll/{self.period.pk}/docx/").status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/reports/payroll/9999/xlsx/").status_code, 404)
 
     def test_exportar_queda_auditado(self):
         self.client.force_authenticate(self.hr)
-        self.client.get(f"/api/reports/payroll/{self.period.pk}/pdf/")
+        self.client.get(f"/api/t/demo/reports/payroll/{self.period.pk}/pdf/")
         self.assertTrue(AuditLog.objects.filter(action="exportar", entity="PayrollPeriod").exists())
 
     # ── asistencia ──
     def test_asistencia_requiere_rango_valido(self):
         self.client.force_authenticate(self.adm)
-        base = "/api/reports/attendance/xlsx/"
+        base = "/api/t/demo/reports/attendance/xlsx/"
         self.assertEqual(self.client.get(base).status_code, 400)
         self.assertEqual(self.client.get(base + "?date_from=2026-11-01").status_code, 400)
         self.assertEqual(self.client.get(base + "?date_from=x&date_to=y").status_code, 400)
@@ -92,7 +94,7 @@ class ReportsApiTests(APITestCase):
     def test_supervisor_exporta_solo_sus_proyectos(self):
         self.work(self.p1, self.ana)
         self.work(self.p2, self.beto)
-        url = "/api/reports/attendance/xlsx/?date_from=2026-11-01&date_to=2026-11-30"
+        url = "/api/t/demo/reports/attendance/xlsx/?date_from=2026-11-01&date_to=2026-11-30"
         self.client.force_authenticate(self.sup)
         cells = [c.value for row in load_workbook(BytesIO(self.client.get(url).content)).active.iter_rows() for c in row]
         self.assertIn("Montego", cells)
@@ -105,31 +107,31 @@ class ReportsApiTests(APITestCase):
         evil = Project.objects.create(name="=HYPERLINK(1)")
         self.work(evil, self.beto)
         self.client.force_authenticate(self.adm)
-        r = self.client.get("/api/reports/attendance/xlsx/?date_from=2026-11-01&date_to=2026-11-30")
+        r = self.client.get("/api/t/demo/reports/attendance/xlsx/?date_from=2026-11-01&date_to=2026-11-30")
         texts = [c.value for row in load_workbook(BytesIO(r.content)).active.iter_rows() for c in row if isinstance(c.value, str)]
         self.assertIn("'=HYPERLINK(1)", texts)
         self.assertNotIn("=HYPERLINK(1)", texts)
 
     def test_asistencia_pdf_y_sin_permiso(self):
         self.client.force_authenticate(self.norole)
-        self.assertEqual(self.client.get("/api/reports/attendance/pdf/?date_from=2026-11-01&date_to=2026-11-30").status_code, 403)
+        self.assertEqual(self.client.get("/api/t/demo/reports/attendance/pdf/?date_from=2026-11-01&date_to=2026-11-30").status_code, 403)
         self.client.force_authenticate(self.hr)
-        r = self.client.get("/api/reports/attendance/pdf/?date_from=2026-11-01&date_to=2026-11-30")
+        r = self.client.get("/api/t/demo/reports/attendance/pdf/?date_from=2026-11-01&date_to=2026-11-30")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.content.startswith(b"%PDF"))
 
     # ── finanzas ──
     def test_finanzas_solo_administrador(self):
-        url = f"/api/reports/finance/{self.p1.pk}/xlsx/"
+        url = f"/api/t/demo/reports/finance/{self.p1.pk}/xlsx/"
         for user in (self.hr, self.sup):
             self.client.force_authenticate(user)
             self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_authenticate(self.adm)
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.client.get(f"/api/reports/finance/{self.p1.pk}/pdf/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/t/demo/reports/finance/{self.p1.pk}/pdf/").status_code, 200)
         self.assertEqual(self.client.get(url + "?date_from=mal").status_code, 400)
-        self.assertEqual(self.client.get("/api/reports/finance/9999/xlsx/").status_code, 404)
+        self.assertEqual(self.client.get("/api/t/demo/reports/finance/9999/xlsx/").status_code, 404)
 
     # ── registro financiero global ──
     def _ledger_data(self):
@@ -147,7 +149,7 @@ class ReportsApiTests(APITestCase):
     def test_registro_global_incluye_todos_los_proyectos_con_totales(self):
         self._ledger_data()
         self.client.force_authenticate(self.adm)
-        r, rows = self._ledger_cells("/api/reports/finance/ledger/xlsx/")
+        r, rows = self._ledger_cells("/api/t/demo/reports/finance/ledger/xlsx/")
         flat = [v for row in rows for v in row]
         self.assertIn("Montego", flat)
         self.assertIn("Torre Norte", flat)
@@ -158,16 +160,16 @@ class ReportsApiTests(APITestCase):
     def test_registro_global_filtra_por_proyecto_y_por_fechas(self):
         self._ledger_data()
         self.client.force_authenticate(self.adm)
-        _, rows = self._ledger_cells(f"/api/reports/finance/ledger/xlsx/?project={self.p2.pk}")
+        _, rows = self._ledger_cells(f"/api/t/demo/reports/finance/ledger/xlsx/?project={self.p2.pk}")
         self.assertNotIn("Montego", [v for row in rows for v in row])
-        _, rows = self._ledger_cells("/api/reports/finance/ledger/xlsx/?date_from=2026-11-01&date_to=2026-11-30")
+        _, rows = self._ledger_cells("/api/t/demo/reports/finance/ledger/xlsx/?date_from=2026-11-01&date_to=2026-11-30")
         flat = [v for row in rows for v in row]
         self.assertIn("Montego", flat)
         self.assertNotIn("Torre Norte", flat)
 
     def test_registro_global_pdf_permisos_y_validaciones(self):
         self._ledger_data()
-        url = "/api/reports/finance/ledger/pdf/"
+        url = "/api/t/demo/reports/finance/ledger/pdf/"
         self.assertEqual(self.client.get(url).status_code, 401)
         for user in (self.hr, self.sup):
             self.client.force_authenticate(user)
@@ -177,4 +179,4 @@ class ReportsApiTests(APITestCase):
         self.assertEqual(self.client.get(url + "?project=abc").status_code, 400)
         self.assertEqual(self.client.get(url + "?project=9999").status_code, 404)
         self.assertEqual(self.client.get(url + "?date_from=2026-12-01&date_to=2026-11-01").status_code, 400)
-        self.assertEqual(self.client.get("/api/reports/finance/ledger/doc/").status_code, 400)
+        self.assertEqual(self.client.get("/api/t/demo/reports/finance/ledger/doc/").status_code, 400)

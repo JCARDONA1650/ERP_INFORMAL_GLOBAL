@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PayrollLine, PayrollPeriodDetail, PayrollService } from '../../core/payroll/payroll.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { CompanyService } from '../../core/tenant/company.service';
 
 @Component({
   selector: 'app-period-detail',
@@ -14,6 +15,7 @@ import { formatMoney } from '../../core/util/money';
   templateUrl: './period-detail.html',
 })
 export class PeriodDetail implements OnInit {
+  protected readonly companies = inject(CompanyService);
   private readonly api = inject(PayrollService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
@@ -32,7 +34,7 @@ export class PeriodDetail implements OnInit {
 
   protected readonly isOpen = computed(() => this.period()?.status === 'OPEN');
   /** Solo el Administrador (o SuperAdmin) cierra: es irreversible. */
-  protected readonly canClose = computed(() => this.auth.hasAnyRole(['Administrador']));
+  protected readonly canClose = computed(() => this.companies.hasAnyRole(['Administrador']));
   protected readonly totals = computed(() => Object.entries(this.period()?.totals ?? {}));
 
   // Un <input type="number"> entrega number al editarlo y string al precargarlo.

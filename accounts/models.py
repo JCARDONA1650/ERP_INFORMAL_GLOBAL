@@ -18,6 +18,15 @@ class UserProfile(models.Model):
 class AuditLog(models.Model):
     """Trazabilidad de acciones sensibles (cierres, ajustes, cambios de tarifa)."""
 
+    # Nula a propósito: las acciones del Super Admin no ocurren dentro de una empresa.
+    company = models.ForeignKey(
+        "tenants.Company",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="audit_logs",
+        verbose_name="Empresa",
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -33,7 +42,10 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["entity", "entity_id"])]
+        indexes = [
+            models.Index(fields=["entity", "entity_id"]),
+            models.Index(fields=["company", "-created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.action} {self.entity}#{self.entity_id}"

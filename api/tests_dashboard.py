@@ -6,13 +6,15 @@ from attendance.services import register_scan
 from finance.models import ProjectIncome
 from projects.models import Project, ProjectSite
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
-URL = "/api/dashboard/"
+URL = "/api/t/demo/dashboard/"
 
 
-class DashboardApiTests(APITestCase):
+class DashboardApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -86,5 +88,5 @@ class DashboardApiTests(APITestCase):
 
     def test_consultas_constantes(self):
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(18):  # no crece con la cantidad de proyectos/jornadas
+        with self.assertNumQueries(19):  # empresa + 18; no crece con proyectos/jornadas
             self.client.get(URL)

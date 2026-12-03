@@ -3,10 +3,26 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { User } from './auth.models';
+import { Company, User } from './auth.models';
 import { AuthService } from './auth.service';
 
-const USER: User = { id: 1, username: 'sup', full_name: 'Sara Sup', roles: ['Supervisor'] };
+const DEMO: Company = {
+  slug: 'demo',
+  name: 'Demo',
+  country: 'US',
+  currency: 'USD',
+  language: 'en',
+  timezone: 'America/New_York',
+  role: 'Supervisor',
+};
+
+const USER: User = {
+  id: 1,
+  username: 'sup',
+  full_name: 'Sara Sup',
+  roles: ['Supervisor'],
+  companies: [DEMO],
+};
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -34,17 +50,14 @@ describe('AuthService', () => {
     expect(localStorage.getItem('informal.refresh')).toBe('R');
   });
 
-  it('hasAnyRole respeta roles y el SuperAdmin pasa todo', () => {
+  it('expone las empresas del usuario con su rol en cada una', () => {
     service.login('sup', 'x').subscribe();
     http.expectOne('/api/auth/login/').flush({ access: 'A', refresh: 'R', user: USER });
-    expect(service.hasAnyRole(['Supervisor'])).toBe(true);
-    expect(service.hasAnyRole(['Administrador'])).toBe(false);
+    expect(service.companies()).toEqual([DEMO]);
+  });
 
-    service.login('root', 'x').subscribe();
-    http
-      .expectOne('/api/auth/login/')
-      .flush({ access: 'A', refresh: 'R', user: { ...USER, roles: ['SuperAdmin'] } });
-    expect(service.hasAnyRole(['RRHH'])).toBe(true);
+  it('sin sesión no hay empresas', () => {
+    expect(service.companies()).toEqual([]);
   });
 
   it('logout limpia la sesión', () => {

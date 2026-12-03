@@ -1,4 +1,4 @@
-<a class="btn btn--ghost btn--sm" routerLink="/nomina">← Periodos</a>
+<a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina')">← Periodos</a>
 
 @if (error(); as message) {
   <p class="alert" style="margin-top: 1rem" role="alert">{{ message }}</p>

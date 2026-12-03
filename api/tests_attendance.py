@@ -14,8 +14,9 @@ from attendance.models import Attendance, ProjectLunchRule
 from payroll.models import PayrollPeriod
 from projects.models import Project
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
-URL = "/api/attendance/"
+URL = "/api/t/demo/attendance/"
 TZ = ZoneInfo("America/New_York")
 _MEDIA = tempfile.mkdtemp(prefix="media_test_")
 
@@ -27,9 +28,10 @@ def png_bytes():
 
 
 @override_settings(MEDIA_ROOT=_MEDIA)
-class AttendanceApiTests(APITestCase):
+class AttendanceApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -98,7 +100,7 @@ class AttendanceApiTests(APITestCase):
             e = Employee.objects.create(full_name=f"Persona {chr(65 + i)}")
             self.make(self.p1, employee=e)
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(5):  # 2 de rol + conteo + jornadas(joins) + reglas de almuerzo
+        with self.assertNumQueries(6):  # empresa + 2 de rol + conteo + jornadas(joins) + almuerzo
             self.client.get(URL)
 
     # ── foto protegida ──
@@ -174,7 +176,7 @@ class AttendanceApiTests(APITestCase):
         self.assertEqual(self.client.delete(f"{URL}{a.pk}/").status_code, 405)
 
 
-class ProjectQrApiTests(APITestCase):
+class ProjectQrApiTests(TenantAPITestCase):
     def setUp(self):
         User = get_user_model()
         self.sup = User.objects.create_user("sup", password="x")
@@ -186,7 +188,7 @@ class ProjectQrApiTests(APITestCase):
 
     def test_png_para_supervisor_de_la_obra(self):
         self.client.force_authenticate(self.sup)
-        r = self.client.get(f"/api/projects/{self.project.pk}/qr/")
+        r = self.client.get(f"/api/t/demo/projects/{self.project.pk}/qr/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "image/png")
         self.assertEqual(r["Cache-Control"], "no-store")
@@ -194,17 +196,17 @@ class ProjectQrApiTests(APITestCase):
 
     def test_enlace_de_marcacion_para_supervisor_de_la_obra(self):
         self.client.force_authenticate(self.sup)
-        r = self.client.get(f"/api/projects/{self.project.pk}/qr-link/")
+        r = self.client.get(f"/api/t/demo/projects/{self.project.pk}/qr-link/")
         self.assertEqual(r.status_code, 200)
         self.assertIn(f"/marcar/{self.project.slug}?t=", r.data["url"])
 
     def test_otro_supervisor_no_obtiene_el_enlace(self):
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.get(f"/api/projects/{self.project.pk}/qr-link/").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/t/demo/projects/{self.project.pk}/qr-link/").status_code, 404)
 
     def test_otro_supervisor_no_obtiene_el_qr(self):
         self.client.force_authenticate(self.other)
-        self.assertEqual(self.client.get(f"/api/projects/{self.project.pk}/qr/").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/t/demo/projects/{self.project.pk}/qr/").status_code, 404)
 
     def test_sin_sesion_401(self):
-        self.assertEqual(self.client.get(f"/api/projects/{self.project.pk}/qr/").status_code, 401)
+        self.assertEqual(self.client.get(f"/api/t/demo/projects/{self.project.pk}/qr/").status_code, 401)

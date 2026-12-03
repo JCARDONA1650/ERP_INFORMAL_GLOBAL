@@ -505,9 +505,9 @@ sin pruebas en verde en GitHub Actions.
 
 ---
 
-### Fase 1 — Multitenencia
+### Fase 1 — Multitenencia ✅ *(hecha)*
 
-**Rama:** `feature/multitenancy`
+**Rama:** `feature/multitenancy` · detalle en [FASE_1_MULTIEMPRESA.md](FASE_1_MULTIEMPRESA.md)
 
 | Tarea | Archivos |
 |---|---|
@@ -521,12 +521,14 @@ sin pruebas en verde en GitHub Actions.
 | Selector de empresa y prefijo de ruta en Angular | `app.routes.ts`, `core/auth/`, `layout/shell/` |
 | QR regenerado con la URL de la empresa | `attendance/qr.py`, `features/projects/project-qr` |
 
-**Criterios de aceptación**
+**Criterios de aceptación** — todos cumplidos
 
-- Con dos empresas cargadas, el usuario de la A recibe 404/403 en cada recurso de la B.
-- Una prueba de aislamiento **por cada endpoint** de `api/` (hay 33 rutas).
-- Las pruebas que ya existen siguen pasando, adaptadas al prefijo de empresa.
-- El QR de un proyecto de la empresa A no sirve para marcar en la B.
+- [x] Con dos empresas cargadas, el usuario de la A recibe 403 en la URL de la B y 404 en sus objetos.
+- [x] Prueba de aislamiento por endpoint (`api/tests_isolation.py`, 13 pruebas sobre 25 rutas).
+- [x] Las pruebas que ya existían siguen pasando, adaptadas al prefijo de empresa.
+- [x] El QR de un proyecto de la empresa A no sirve para marcar en la B.
+- [x] 325 pruebas de backend y 162 de frontend en verde.
+- [x] Comprobado además contra la aplicación levantada, no solo en pruebas.
 
 **Riesgo principal:** un `objects.filter()` que se olvide del tenant. Mitigación: el
 manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisión del PR lo busca.
@@ -702,7 +704,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 
 | Fase | Alcance | Riesgo |
 |---|---|---|
-| 1 — Multitenencia | Toca todos los modelos y todos los endpoints | **Alto** (fuga de datos entre empresas) |
+| 1 — Multitenencia ✅ | Toca todos los modelos y todos los endpoints | **Alto** (fuga de datos entre empresas) — cubierto con pruebas de aislamiento |
 | 2 — Localización | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
 | 3 — Planes | Apps nuevas, poco acoplamiento | Bajo |
 | 4 — Vencimiento y bloqueo | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |

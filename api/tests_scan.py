@@ -12,6 +12,7 @@ from attendance.models import Attendance, AttendanceScan
 from attendance.qr import make_qr_token
 from projects.models import Project, ProjectSite
 from workers.models import Employee
+from .testing import TenantAPITestCase
 
 _MEDIA = tempfile.mkdtemp(prefix="media_test_")
 
@@ -23,7 +24,7 @@ def png(name="f.png", size=(4, 4)):
 
 
 @override_settings(MEDIA_ROOT=_MEDIA)
-class ScanApiTests(APITestCase):
+class ScanApiTests(TenantAPITestCase):
     def setUp(self):
         cache.clear()
         self.project = Project.objects.create(name="Montego")
@@ -36,8 +37,8 @@ class ScanApiTests(APITestCase):
         self.outsider = Employee.objects.create(full_name="Externo Dos")
         self.project.employees.add(self.ana, self.inactive)
         self.token = make_qr_token(self.project)
-        self.url = f"/api/scan/{self.project.slug}/?t={self.token}"
-        self.ctx = f"/api/scan/{self.project.slug}/context/?t={self.token}"
+        self.url = f"/api/t/demo/scan/{self.project.slug}/?t={self.token}"
+        self.ctx = f"/api/t/demo/scan/{self.project.slug}/context/?t={self.token}"
 
     def post(self, data=None, url=None, **extra):
         payload = {"employee": self.ana.pk, "action": "in", "photo": png()}
@@ -55,13 +56,13 @@ class ScanApiTests(APITestCase):
 
     def test_sin_token_o_token_ajeno_es_403(self):
         other = Project.objects.create(name="Otro")
-        self.assertEqual(self.client.get(f"/api/scan/{self.project.slug}/context/").status_code, 403)
-        bad = f"/api/scan/{self.project.slug}/context/?t={make_qr_token(other)}"
+        self.assertEqual(self.client.get(f"/api/t/demo/scan/{self.project.slug}/context/").status_code, 403)
+        bad = f"/api/t/demo/scan/{self.project.slug}/context/?t={make_qr_token(other)}"
         self.assertEqual(self.client.get(bad).status_code, 403)
-        self.assertEqual(self.post(url=f"/api/scan/{self.project.slug}/").status_code, 403)
+        self.assertEqual(self.post(url=f"/api/t/demo/scan/{self.project.slug}/").status_code, 403)
 
     def test_proyecto_inexistente_o_inactivo_404(self):
-        self.assertEqual(self.client.get(f"/api/scan/no-existe/context/?t=x").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/t/demo/scan/no-existe/context/?t=x").status_code, 404)
         self.project.active = False
         self.project.save()
         self.assertEqual(self.client.get(self.ctx).status_code, 404)

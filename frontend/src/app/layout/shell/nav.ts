@@ -7,16 +7,16 @@ export interface NavItem {
   roles: readonly Role[];
 }
 
-/** Menú lateral. Se agregan ítems a medida que existen las pantallas. */
+/** Menú lateral. Las rutas son relativas a la empresa: /<empresa>/<path>. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Inicio', path: '/inicio', roles: [] },
-  { label: 'Asistencia', path: '/asistencia', roles: ['Supervisor', 'Administrador', 'RRHH'] },
-  { label: 'Marcar por trabajador', path: '/marcar-asistido', roles: ['Supervisor', 'Administrador'] },
-  { label: 'Proyectos', path: '/proyectos', roles: ['Administrador', 'RRHH'] },
-  { label: 'QR de obra', path: '/proyectos/qr', roles: ['Supervisor', 'Administrador', 'RRHH'] },
-  { label: 'Nómina', path: '/nomina', roles: ['Administrador', 'RRHH'] },
-  { label: 'Finanzas', path: '/finanzas', roles: ['Administrador'] },
-  { label: 'Reportes', path: '/reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },
-  { label: 'Trabajadores', path: '/trabajadores', roles: ['Administrador', 'RRHH'] },
-  { label: 'Usuarios', path: '/usuarios', roles: ['Administrador'] },
+  { label: 'Inicio', path: 'inicio', roles: [] },
+  { label: 'Asistencia', path: 'asistencia', roles: ['Supervisor', 'Administrador', 'RRHH'] },
+  { label: 'Marcar por trabajador', path: 'marcar-asistido', roles: ['Supervisor', 'Administrador'] },
+  { label: 'Proyectos', path: 'proyectos', roles: ['Administrador', 'RRHH'] },
+  { label: 'QR de obra', path: 'proyectos/qr', roles: ['Supervisor', 'Administrador', 'RRHH'] },
+  { label: 'Nómina', path: 'nomina', roles: ['Administrador', 'RRHH'] },
+  { label: 'Finanzas', path: 'finanzas', roles: ['Administrador'] },
+  { label: 'Reportes', path: 'reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },
+  { label: 'Trabajadores', path: 'trabajadores', roles: ['Administrador', 'RRHH'] },
+  { label: 'Usuarios', path: 'usuarios', roles: ['Administrador'] },
 ] as const;

@@ -9,6 +9,7 @@ import { Page } from '../../core/models/page';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { monthRange } from '../../core/util/month';
 import { hhmmToMinutes, minutesToHhmm } from '../../core/util/time';
+import { CompanyService } from '../../core/tenant/company.service';
 
 const PAGE_SIZE = 25;
 
@@ -19,6 +20,7 @@ const PAGE_SIZE = 25;
   styleUrl: './attendance-list.scss',
 })
 export class AttendanceList implements OnInit, OnDestroy {
+  protected readonly companies = inject(CompanyService);
   private readonly fb = inject(FormBuilder);
   private readonly attendance = inject(AttendanceService);
   private readonly projectsApi = inject(ProjectsService);
@@ -26,7 +28,7 @@ export class AttendanceList implements OnInit, OnDestroy {
 
   protected readonly hhmm = minutesToHhmm;
   /** Solo Administrador y RRHH pueden ajustar minutos (afecta el pago). */
-  protected readonly canAdjust = computed(() => this.auth.hasAnyRole(['Administrador', 'RRHH']));
+  protected readonly canAdjust = computed(() => this.companies.hasAnyRole(['Administrador', 'RRHH']));
 
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly data = signal<Page<Attendance> | null>(null);

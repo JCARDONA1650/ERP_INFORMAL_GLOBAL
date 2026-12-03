@@ -12,16 +12,18 @@ from projects.models import Project, ProjectSite
 from workers.models import Employee
 
 from .tests_scan import png
+from .testing import TenantAPITestCase
 
 _MEDIA = tempfile.mkdtemp(prefix="media_test_")
-URL = "/api/attendance/manual/"
-CTX = "/api/attendance/manual/context/"
+URL = "/api/t/demo/attendance/manual/"
+CTX = "/api/t/demo/attendance/manual/context/"
 
 
 @override_settings(MEDIA_ROOT=_MEDIA)
-class ManualScanTests(APITestCase):
+class ManualScanTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.sup = User.objects.create_user("sup", password="x")
         cls.other_sup = User.objects.create_user("sup2", password="x")

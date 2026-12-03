@@ -27,6 +27,7 @@ describe('Mark', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Mark);
+    fixture.componentRef.setInput('company', 'demo');
     fixture.componentRef.setInput('slug', 'montego');
     fixture.componentRef.setInput('t', 'tok');
     fixture.detectChanges();
@@ -67,6 +68,7 @@ describe('Mark', () => {
     TestBed.configureTestingModule({ imports: [Mark], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Mark);
+    fixture.componentRef.setInput('company', 'demo');
     fixture.componentRef.setInput('slug', 'montego');
     fixture.componentRef.setInput('t', 'tok');
     fixture.detectChanges();
@@ -125,6 +127,7 @@ describe('Mark', () => {
     TestBed.configureTestingModule({ imports: [Mark], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Mark);
+    fixture.componentRef.setInput('company', 'demo');
     fixture.componentRef.setInput('slug', 'montego');
     fixture.componentRef.setInput('t', 'tok');
     fixture.detectChanges();

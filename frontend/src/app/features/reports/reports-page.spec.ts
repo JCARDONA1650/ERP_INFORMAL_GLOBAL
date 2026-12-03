@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReportsPage } from './reports-page';
+import { signInAs } from '../../core/testing/tenant-spec';
 
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
 const PERIOD = {
@@ -24,8 +25,7 @@ describe('ReportsPage', () => {
       imports: [ReportsPage],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (TestBed.inject(AuthService) as any)._user.set({ id: 1, username: 'u', full_name: 'U', roles });
+    signInAs(roles[0] ?? null);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ReportsPage);
     fixture.detectChanges();

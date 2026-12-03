@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.roles import SUPERVISOR
+from tenants.models import Membership
 from accounts.user_admin import (
     UserAdminError,
     assignable_roles,
@@ -22,14 +23,20 @@ User = get_user_model()
 
 
 class SupervisorListView(APIView):
-    """Usuarios activos con rol Supervisor, para asignarlos a proyectos."""
+    """Supervisores de esta empresa, para asignarlos a sus proyectos."""
 
     permission_classes = [IsBackoffice]
 
     def get(self, request):
         users = (
             get_user_model()
-            .objects.filter(is_active=True, groups__name=SUPERVISOR)
+            .objects.filter(
+                is_active=True,
+                memberships__company=request.company,
+                memberships__role=SUPERVISOR,
+                memberships__active=True,
+            )
+            .distinct()
             .order_by("first_name", "last_name", "username")
         )
         return Response(
@@ -41,15 +48,35 @@ class SupervisorListView(APIView):
 
 
 # ───────────────── Gestión de usuarios (Administrador) ─────────────────
-def _row(actor, u) -> dict:
+def members_of(company):
+    """Usuarios con membresía en la empresa (activa o suspendida)."""
+    return (
+        User.objects.filter(memberships__company=company)
+        .distinct()
+        .prefetch_related("profile", "memberships")
+        .order_by("username")
+    )
+
+
+def _membership(user, company):
+    for membership in user.memberships.all():
+        if membership.company_id == company.pk:
+            return membership
+    return None
+
+
+def _row(actor, u, company) -> dict:
+    membership = _membership(u, company)
     return {
         "id": u.pk,
         "username": u.get_username(),
         "first_name": u.first_name,
         "last_name": u.last_name,
         "email": u.email,
-        "role": "SuperAdmin" if u.is_superuser else user_role(u),
-        "is_active": u.is_active,
+        "role": "SuperAdmin" if u.is_superuser else (membership.role if membership else None),
+        # Dentro de la empresa, "activo" es el estado de la membresía: una persona
+        # puede estar suspendida aquí y seguir trabajando en otra empresa.
+        "is_active": u.is_active and (membership.active if membership else False),
         "must_change_password": must_change_password(u),
         "can_manage": can_manage(actor, u) and u.pk != actor.pk,
     }
@@ -72,8 +99,12 @@ class UserListCreateView(APIView):
     permission_classes = [IsAdministrador]
 
     def get(self, request):
-        users = User.objects.prefetch_related("groups", "profile").order_by("username")
-        data = [_row(request.user, u) for u in users if request.user.is_superuser or not u.is_superuser]
+        users = members_of(request.company)
+        data = [
+            _row(request.user, u, request.company)
+            for u in users
+            if request.user.is_superuser or not u.is_superuser
+        ]
         return Response({"roles": list(assignable_roles(request.user)), "results": data})
 
     def post(self, request):
@@ -89,17 +120,21 @@ class UserListCreateView(APIView):
         except UserAdminError as exc:
             return _fail(exc)
         # La contraseña temporal se muestra una sola vez; no se guarda en claro.
-        return Response({**_row(request.user, user), "temp_password": temp}, status=status.HTTP_201_CREATED)
+        return Response(
+            {**_row(request.user, user, request.company), "temp_password": temp},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class UserDetailView(APIView):
     permission_classes = [IsAdministrador]
 
-    def _target(self, pk):
-        return User.objects.filter(pk=pk).first()
+    def _target(self, request, pk):
+        """Solo usuarios de esta empresa: un Administrador no toca los de otra."""
+        return members_of(request.company).filter(pk=pk).first()
 
     def patch(self, request, pk):
-        target = self._target(pk)
+        target = self._target(request, pk)
         if target is None or (target.is_superuser and not request.user.is_superuser):
             return Response({"detail": "No encontrado."}, status=status.HTTP_404_NOT_FOUND)
         s = UserWriteSerializer(data=request.data, partial=True)
@@ -113,14 +148,14 @@ class UserDetailView(APIView):
         except UserAdminError as exc:
             return _fail(exc)
         target.refresh_from_db()
-        return Response(_row(request.user, target))
+        return Response(_row(request.user, target, request.company))
 
 
 class UserResetPasswordView(APIView):
     permission_classes = [IsAdministrador]
 
     def post(self, request, pk):
-        target = User.objects.filter(pk=pk).first()
+        target = members_of(request.company).filter(pk=pk).first()
         if target is None or (target.is_superuser and not request.user.is_superuser):
             return Response({"detail": "No encontrado."}, status=status.HTTP_404_NOT_FOUND)
         try:

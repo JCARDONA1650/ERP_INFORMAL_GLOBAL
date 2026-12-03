@@ -6,6 +6,7 @@ import { Attendance } from '../../core/attendance/attendance.service';
 import { Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { AttendanceList } from './attendance-list';
+import { signInAs } from '../../core/testing/tenant-spec';
 
 const ROW: Attendance = {
   id: 5, date: '2026-11-02',
@@ -28,8 +29,7 @@ describe('AttendanceList', () => {
       imports: [AttendanceList],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (TestBed.inject(AuthService) as any)._user.set({ id: 1, username: 'u', full_name: 'U', roles });
+    signInAs(roles[0] ?? null);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AttendanceList);
     fixture.detectChanges();

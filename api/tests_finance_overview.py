@@ -6,17 +6,19 @@ from rest_framework.test import APITestCase
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from finance.models import ProjectExpense, ProjectIncome
 from projects.models import Project
+from .testing import TenantAPITestCase
 
-URL = "/api/finance/overview/"
+URL = "/api/t/demo/finance/overview/"
 
 
 def d(day):
     return dt.date(2026, 11, day)
 
 
-class FinanceOverviewTests(APITestCase):
+class FinanceOverviewTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -124,5 +126,5 @@ class FinanceOverviewTests(APITestCase):
     def test_consultas_constantes(self):
         for i in range(6):
             Project.objects.create(name=f"P{i}")
-        with self.assertNumQueries(11):  # sin N+1: no crece con la cantidad de proyectos
+        with self.assertNumQueries(12):  # empresa + 11; sin N+1: no crece con los proyectos
             self.client.get(URL)

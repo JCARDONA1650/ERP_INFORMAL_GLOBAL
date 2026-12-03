@@ -1,13 +1,45 @@
-# INFORMAL ERP
+# INFORMAL ERP GLOBAL
 
 Aplicación web para automatizar la asistencia (QR, ubicación, foto) y la nómina en empresas de construcción. Proyecto aplicado de Ingeniería de Sistemas (UNAD).
+
+Esta es la **versión multiempresa y multipaís** (Colombia y Estados Unidos) de
+[INFORMAL ERP](https://github.com/JCARDONA1650/ERP_INFORMAL). El plan de trabajo y el
+estado de cada fase están en [`documentos/`](documentos/README.md).
+
+> El repositorio original `ERP_INFORMAL` es de solo lectura: no se modifica desde aquí.
+
+## Multiempresa
+
+Una instalación atiende a varias empresas, cada una con su identificador en la URL:
+
+| | Dirección |
+|---|---|
+| Pantallas | `/<empresa>/nomina`, `/<empresa>/asistencia`, … |
+| Marcación por QR | `/<empresa>/marcar/<obra>` |
+| API de negocio | `/api/t/<empresa>/…` |
+| API sin empresa | `/api/auth/…` y `/api/health/` |
+
+Los datos de cada empresa están aislados: el rol de una persona es **por empresa**
+(puede ser Administrador en una y Supervisor en otra) y cada empresa tiene su país,
+moneda, zona horaria e idioma. El detalle está en
+[`documentos/FASE_1_MULTIEMPRESA.md`](documentos/FASE_1_MULTIEMPRESA.md).
+
+Crear una empresa y su primer administrador:
+
+```bash
+docker compose exec web python manage.py crear_empresa "AmbuGroup LLC" ambugroup --pais US --admin us.admin
+docker compose exec web python manage.py crear_empresa "Construcciones Andinas S.A.S." andinas --pais CO --admin co.admin
+```
+
+El comando imprime una contraseña temporal, que debe cambiarse al primer ingreso.
 
 ## Estado actual
 
 - Backend: Django 5.2 + PostgreSQL, API REST con DRF y autenticación JWT.
 - Frontend: Angular (login, proyectos, trabajadores, asistencia, nómina, finanzas, reportes).
 - Dominio y lógica de negocio: trabajadores con historial de tarifas, proyectos con zona de obra, asistencia con QR firmado y geocerca, nómina con ajustes y cierre auditado, finanzas por proyecto y reportes de asistencia/nómina/finanzas (Excel y PDF).
-- Pruebas: 207 backend (~96 % de cobertura) y 96 frontend.
+- Multiempresa: empresas con slug propio, membresías por empresa y aislamiento de datos probado endpoint por endpoint.
+- Pruebas: 325 backend y 162 frontend.
 - Despliegue de producción (Docker + nginx) validado en un entorno de prueba aislado.
 
 ## Requisitos
@@ -22,7 +54,9 @@ docker compose up --build
 docker compose exec web python manage.py createsuperuser
 ```
 
-La aplicación queda en http://localhost:9000/.
+La aplicación queda en http://localhost:9010/ (`WEB_PORT` en `.env`). El proyecto
+Compose se llama `erp_global` y sus contenedores son `erp_global_web` y
+`erp_global_db`, para poder convivir con el proyecto original en la misma máquina.
 
 ## Despliegue en producción (servidor propio / VPS)
 
@@ -70,6 +104,7 @@ docker compose exec web python manage.py test
 
 ```
 core/        configuración del proyecto (settings, urls, constantes compartidas)
+tenants/     empresas, membresías por empresa y aislamiento de datos (multiempresa)
 accounts/    inicio/cierre de sesión, roles (Supervisor, Administrador, RRHH) y bitácora de auditoría
 workers/     trabajadores, tipo de pago e historial de tarifas
 projects/    proyectos, supervisores, zona de obra (geocerca) y acceso por proyecto
@@ -79,9 +114,9 @@ finance/     ingresos y gastos por proyecto, resumen por moneda
 reports/     datos de reportes de asistencia y nómina
 ```
 
-Cada app separa modelos (datos) de `services.py` (reglas de negocio). Los roles son: Empleado (sin usuario, marca con QR), Supervisor, Administrador, RRHH y Super Admin (superusuario de Django).
+Cada app separa modelos (datos) de `services.py` (reglas de negocio). Los roles son: Empleado (sin usuario, marca con QR), Supervisor, Administrador, RRHH y Super Admin (superusuario de Django). Salvo el Super Admin, **el rol se tiene dentro de una empresa**, no en toda la plataforma.
 
 ## Flujo de ramas
 
 - `main`: versiones estables entregadas.
-- `develop`: trabajo en curso; cada funcionalidad se desarrolla en una rama `feature/*` y se integra mediante pull request.
+- `dev`: trabajo en curso; cada fase del plan se desarrolla en una rama `feature/*` y se integra mediante pull request.

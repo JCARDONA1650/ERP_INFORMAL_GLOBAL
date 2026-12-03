@@ -7,9 +7,10 @@ from django.utils import timezone
 
 from .models import Employee
 from .services import find_similar_names, rate_for, set_rate
+from tenants.testing import TenantTestCase
 
 
-class EmployeeModelTests(TestCase):
+class EmployeeModelTests(TenantTestCase):
     def test_normaliza_nombre_y_documento(self):
         e = Employee.objects.create(full_name="  Juan   Perez ", document_id=" ab-12 ")
         self.assertEqual(e.full_name, "Juan Perez")
@@ -38,7 +39,7 @@ class EmployeeModelTests(TestCase):
         self.assertEqual(find_similar_names("carlos hernandez", exclude_pk=a.pk).count(), 1)
 
 
-class RateHistoryTests(TestCase):
+class RateHistoryTests(TenantTestCase):
     def setUp(self):
         self.emp = Employee.objects.create(full_name="Ana Gomez", hourly_rate=Decimal("20.00"))
 

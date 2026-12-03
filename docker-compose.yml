@@ -1,7 +1,9 @@
+name: erp_global
+
 services:
   db:
     image: postgres:16-alpine
-    container_name: erp_informal_db
+    container_name: erp_global_db
     env_file: .env
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -14,7 +16,7 @@ services:
 
   web:
     build: .
-    container_name: erp_informal_web
+    container_name: erp_global_web
     env_file: .env
     depends_on:
       db:

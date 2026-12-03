@@ -10,6 +10,7 @@ from workers.models import Employee
 
 from .models import Attendance, AttendanceScan, ProjectLunchRule
 from .services import net_worked_minutes, round_punch_to_hour
+from tenants.testing import TenantTestCase
 
 TZ = ZoneInfo("America/New_York")
 MONDAY = dt.date(2026, 11, 2)
@@ -20,7 +21,7 @@ def at(day, h, m=0):
     return dt.datetime(day.year, day.month, day.day, h, m, tzinfo=TZ)
 
 
-class BaseCase(TestCase):
+class BaseCase(TenantTestCase):
     def setUp(self):
         self.project = Project.objects.create(name="Montego")
         self.emp = Employee.objects.create(full_name="Juan Perez", hourly_rate="20")
@@ -32,7 +33,7 @@ class BaseCase(TestCase):
         )
 
 
-class RoundingTests(TestCase):
+class RoundingTests(TenantTestCase):
     def hour(self, h, m, s=0, exit_=False):
         r = round_punch_to_hour(dt.datetime(2026, 11, 2, h, m, s, tzinfo=TZ), is_exit=exit_)
         return (r.hour, r.minute)

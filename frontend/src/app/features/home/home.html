@@ -9,25 +9,25 @@
 
 @if (data(); as d) {
   <section class="cards" aria-label="Indicadores">
-    <a class="card" routerLink="/asistencia">
+    <a class="card" [routerLink]="companies.link('asistencia')">
       <span class="card__label">Presentes hoy</span>
       <strong class="card__value">{{ d.attendance.present_today }}</strong>
       <small>{{ d.attendance.open_shifts }} sin marcar salida</small>
     </a>
-    <a class="card" [class.card--warn]="d.attendance.pending_review > 0" routerLink="/asistencia">
+    <a class="card" [class.card--warn]="d.attendance.pending_review > 0" [routerLink]="companies.link('asistencia')">
       <span class="card__label">Pendientes de revisión</span>
       <strong class="card__value">{{ d.attendance.pending_review }}</strong>
       <small>{{ d.attendance.out_of_zone_today }} fuera de zona hoy</small>
     </a>
     @if (d.workers; as w) {
-      <a class="card" routerLink="/trabajadores">
+      <a class="card" [routerLink]="companies.link('trabajadores')">
         <span class="card__label">Trabajadores activos</span>
         <strong class="card__value">{{ w.active }}</strong>
         <small>{{ w.inactive }} inactivos</small>
       </a>
     }
     @if (d.payroll; as p) {
-      <a class="card" routerLink="/nomina">
+      <a class="card" [routerLink]="companies.link('nomina')">
         <span class="card__label">Nóminas abiertas</span>
         <strong class="card__value">{{ p.open_periods }}</strong>
         <small>por cerrar</small>
@@ -46,7 +46,7 @@
       } @empty {
         <p class="muted">Aún no hay movimientos.</p>
       }
-      <a routerLink="/finanzas">Ver detalle</a>
+      <a [routerLink]="companies.link('finanzas')">Ver detalle</a>
     </section>
   }
 

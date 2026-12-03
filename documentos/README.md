@@ -6,6 +6,7 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 |---|---|
 | [PLAN_GLOBAL_POR_FASES.md](PLAN_GLOBAL_POR_FASES.md) | Punto de partida, decisiones de arquitectura, modelo de datos, regímenes de nómina, planes y suscripciones, y las 8 fases con criterios de aceptación |
 | [USUARIOS_DEMO.md](USUARIOS_DEMO.md) | Dos empresas de prueba (una de EE. UU. y una de Colombia) con sus usuarios, proyectos, planes y casos de verificación |
+| [FASE_1_MULTIEMPRESA.md](FASE_1_MULTIEMPRESA.md) | Cierre de la Fase 1: qué se construyó, las decisiones tomadas y lo que cambia para quien ya usaba la aplicación |
 
 ## Origen del código
 
@@ -14,6 +15,11 @@ noviembre de 2026), importada con su historial completo el 3 de diciembre de 202
 
 **`ERP_INFORMAL` es de solo lectura.** No se le hace `push`, no se le crean ramas y no
 se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
+
+## Estado
+
+- **Fase 1 — Multiempresa:** hecha (rama `feature/multitenancy`).
+- Siguiente: Fase 2 — localización (zona horaria, moneda, idioma y festivos por país).
 
 ## Ramas
 

@@ -9,6 +9,7 @@ import { ProjectSummary, ProjectsService } from '../../core/projects/projects.se
 import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
 import { saveBlob } from '../../core/util/download';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { CompanyService } from '../../core/tenant/company.service';
 
 @Component({
   selector: 'app-reports-page',
@@ -17,14 +18,15 @@ import { apiErrorMessage } from '../../core/util/http-error';
   styleUrl: './reports-page.scss',
 })
 export class ReportsPage implements OnInit {
+  protected readonly companies = inject(CompanyService);
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly reports = inject(ReportsService);
   private readonly payrollApi = inject(PayrollService);
   private readonly projectsApi = inject(ProjectsService);
 
-  protected readonly canPayroll = computed(() => this.auth.hasAnyRole(['Administrador', 'RRHH']));
-  protected readonly canFinance = computed(() => this.auth.hasAnyRole(['Administrador']));
+  protected readonly canPayroll = computed(() => this.companies.hasAnyRole(['Administrador', 'RRHH']));
+  protected readonly canFinance = computed(() => this.companies.hasAnyRole(['Administrador']));
 
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly periods = signal<PayrollPeriod[]>([]);

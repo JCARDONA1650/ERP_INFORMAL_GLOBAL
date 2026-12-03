@@ -57,7 +57,10 @@ class AttendanceSerializer(serializers.ModelSerializer):
         # La foto no se sirve como archivo público: se pide por un endpoint con permisos.
         if not obj.evidence_photo:
             return None
-        return reverse("attendance-photo", kwargs={"pk": obj.pk})
+        return reverse(
+            "attendance-photo",
+            kwargs={"pk": obj.pk, "company": self.context["request"].company.slug},
+        )
 
 
 class AdjustSerializer(serializers.Serializer):

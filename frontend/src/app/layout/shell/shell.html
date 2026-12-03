@@ -1,9 +1,10 @@
 <div class="shell">
   <aside class="shell__side">
-    <a class="shell__brand brand-row" routerLink="/inicio"><app-logo [size]="32" />INFORMAL <span>ERP</span></a>
+    <a class="shell__brand brand-row" [routerLink]="companies.link('inicio')"><app-logo [size]="32" />INFORMAL <span>ERP</span></a>
+    <p class="shell__company">{{ company()?.name }}</p>
     <nav aria-label="Principal">
       @for (item of items(); track item.path) {
-        <a [routerLink]="item.path" routerLinkActive="is-active">{{ item.label }}</a>
+        <a [routerLink]="companies.link(item.path)" routerLinkActive="is-active">{{ item.label }}</a>
       }
     </nav>
   </aside>
@@ -12,9 +13,12 @@
     <header class="shell__top">
       <div class="shell__user">
         <strong>{{ user()?.full_name }}</strong>
-        <small>{{ user()?.roles?.join(' · ') }}</small>
+        <small>{{ role() }}</small>
       </div>
       <div class="shell__actions">
+        @if (others().length) {
+          <a class="btn btn--ghost" routerLink="/empresas">Cambiar de empresa</a>
+        }
         <app-lang-switch />
         <a class="btn btn--ghost" routerLink="/cambiar-clave">Cambiar contraseña</a>
         <button class="btn btn--ghost" type="button" (click)="logout()">Cerrar sesión</button>

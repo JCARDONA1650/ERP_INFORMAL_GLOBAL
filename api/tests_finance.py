@@ -8,13 +8,15 @@ from accounts.models import AuditLog
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from finance.models import ProjectExpense, ProjectIncome
 from projects.models import Project
+from .testing import TenantAPITestCase
 
-INC, EXP = "/api/finance/incomes/", "/api/finance/expenses/"
+INC, EXP = "/api/t/demo/finance/incomes/", "/api/t/demo/finance/expenses/"
 
 
-class FinanceApiTests(APITestCase):
+class FinanceApiTests(TenantAPITestCase):
     @classmethod
     def setUpTestData(cls):
+        super().setUpTestData()
         User = get_user_model()
         cls.adm = User.objects.create_user("adm", password="x")
         cls.hr = User.objects.create_user("hr", password="x")
@@ -42,7 +44,7 @@ class FinanceApiTests(APITestCase):
             self.client.force_authenticate(user)
             self.assertEqual(self.client.get(INC).status_code, 403)
             self.assertEqual(self.client.get(EXP).status_code, 403)
-            self.assertEqual(self.client.get(f"/api/projects/{self.project.pk}/finance/").status_code, 403)
+            self.assertEqual(self.client.get(f"/api/t/demo/projects/{self.project.pk}/finance/").status_code, 403)
             self.assertEqual(self.income().status_code, 403)
 
     # ── crear ──
@@ -116,7 +118,7 @@ class FinanceApiTests(APITestCase):
         self.income(amount="100", currency="COP")
         self.expense(amount="150", category="materials")
         self.expense(amount="50", category="meals")
-        r = self.client.get(f"/api/projects/{self.project.pk}/finance/")
+        r = self.client.get(f"/api/t/demo/projects/{self.project.pk}/finance/")
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data["incomes"], {"USD": "400.00", "COP": "100.00"})
         self.assertEqual(r.data["balance"]["USD"], "200.00")
@@ -128,12 +130,12 @@ class FinanceApiTests(APITestCase):
         self.client.force_authenticate(self.adm)
         self.income(amount="400")
         self.income(amount="50", date="2026-12-10")
-        url = f"/api/projects/{self.project.pk}/finance/"
+        url = f"/api/t/demo/projects/{self.project.pk}/finance/"
         self.assertEqual(self.client.get(url + "?date_to=2026-11-30").data["incomes"]["USD"], "400.00")
         self.assertEqual(self.client.get(url + "?date_from=x").status_code, 400)
-        self.assertEqual(self.client.get("/api/projects/9999/finance/").status_code, 404)
+        self.assertEqual(self.client.get("/api/t/demo/projects/9999/finance/").status_code, 404)
 
     def test_resumen_proyecto_sin_contrato(self):
         self.client.force_authenticate(self.adm)
-        r = self.client.get(f"/api/projects/{self.other.pk}/finance/")
+        r = self.client.get(f"/api/t/demo/projects/{self.other.pk}/finance/")
         self.assertIsNone(r.data["contract"]["billed_pct"])

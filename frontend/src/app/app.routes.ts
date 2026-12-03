@@ -1,7 +1,13 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard, roleGuard, sessionGuard } from './core/auth/auth.guards';
+import { authGuard, companyGuard, guestGuard, roleGuard, sessionGuard } from './core/auth/auth.guards';
 
+/**
+ * Las rutas de negocio cuelgan del slug de la empresa (`/acme/nomina`), igual que
+ * la API (`/api/t/acme/…`). Las rutas sin empresa —login, cambio de contraseña y
+ * el selector de empresa— van declaradas antes para que `:company` no las capture;
+ * en el servidor esos mismos nombres están reservados (`tenants.RESERVED_SLUGS`).
+ */
 export const routes: Routes = [
   {
     path: 'login',
@@ -22,14 +28,22 @@ export const routes: Routes = [
       import('./features/auth/change-password/change-password').then((m) => m.ChangePassword),
   },
   {
+    path: 'empresas',
+    canActivate: [authGuard],
+    title: 'Elegir empresa · INFORMAL ERP',
+    loadComponent: () =>
+      import('./features/companies/company-picker').then((m) => m.CompanyPicker),
+  },
+  {
     // Pública: el trabajador marca sin usuario; el QR firmado del día es su llave.
-    path: 'marcar/:slug',
+    // Lleva la empresa porque dos empresas pueden tener una obra con el mismo slug.
+    path: ':company/marcar/:slug',
     title: 'Marcar asistencia · INFORMAL ERP',
     loadComponent: () => import('./features/mark/mark').then((m) => m.Mark),
   },
   {
-    path: '',
-    canActivate: [authGuard],
+    path: ':company',
+    canActivate: [authGuard, companyGuard],
     loadComponent: () => import('./layout/shell/shell').then((m) => m.Shell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
@@ -107,6 +121,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/errors/forbidden').then((m) => m.Forbidden),
       },
     ],
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: 'empresas',
   },
   {
     path: '**',
