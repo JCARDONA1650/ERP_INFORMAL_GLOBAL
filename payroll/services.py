@@ -96,7 +96,10 @@ def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
     """
     _ensure_open(period)
     regimen = get_regime(period.regime)
-    resultados = regimen.compute(period, list(_attendances_for(period)))
+    # Una prestación se calcula sobre el tiempo vinculado, no sobre marcaciones:
+    # recorrer un semestre de asistencia para eso sería trabajo en balde.
+    asistencia = list(_attendances_for(period)) if regimen.uses_attendance else []
+    resultados = regimen.compute(period, asistencia)
 
     existing = {line.employee_id: line for line in period.lines.select_related("employee")}
 
@@ -285,12 +288,16 @@ def close_period(period: PayrollPeriod, user) -> PayrollPeriod:
     from finance.models import ProjectExpense
 
     ProjectExpense.objects.filter(payroll_period=period).delete()  # por si quedó algo de un cierre anterior
-    posted = _post_payroll_expenses(period, user)
+    # Una prima no vuelve a cargarse a la obra: su costo ya entró mes a mes como
+    # provisión y cargarlo otra vez lo contaría dos veces. Se puede forzar al
+    # crear el periodo, para quien nunca provisionó.
+    posted = _post_payroll_expenses(period, user) if period.charges_finance else 0
     period.status = STATUS_CLOSED
     period.closed_at = timezone.now()
     period.closed_by = user
     period.save()
-    audit(user, "cerrar", "PayrollPeriod", period.pk, f"{period} · {posted} gasto(s) en Finanzas")
+    detalle = f"{posted} gasto(s) en Finanzas" if period.charges_finance else "sin cargo a Finanzas"
+    audit(user, "cerrar", "PayrollPeriod", period.pk, f"{period} · {detalle}")
     logger.info("Periodo cerrado: periodo=%s usuario=%s gastos=%s", period.pk, user, posted)
     return period
 

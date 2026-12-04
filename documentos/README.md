@@ -13,6 +13,7 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [FASE_5_REGIMENES.md](FASE_5_REGIMENES.md) | Cierre de la Fase 5: modos de liquidación por periodo, horas extra de Estados Unidos y detalle auditable del pago |
 | [PARAMETROS_LEGALES.md](PARAMETROS_LEGALES.md) | Las cifras legales como datos que mantiene el área de nómina, en dos niveles y por fecha de vigencia |
 | [FASE_6_NOMINA_COLOMBIA.md](FASE_6_NOMINA_COLOMBIA.md) | Cierre de la Fase 6: nómina formal colombiana, novedades y costo real para la empresa |
+| [FASE_7_PRESTACIONES.md](FASE_7_PRESTACIONES.md) | Cierre de la Fase 7: prima, cesantías, intereses, vacaciones y liquidación definitiva como periodos propios |
 
 ## Origen del código
 
@@ -32,7 +33,10 @@ se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
 - **Parámetros legales:** hechos. Las cifras del año las mantiene el área de nómina desde la aplicación.
 - **Fase 6 — Nómina formal de Colombia:** hecha en desarrollo. **No se despliega sin validarla
   con el área de nómina sobre tres periodos reales.**
-- Siguiente: Fase 7 — prima, cesantías, vacaciones y liquidación final.
+- **Fase 7 — Prestaciones sociales:** hecha en desarrollo (prima, cesantías, intereses,
+  vacaciones y liquidación definitiva como periodos propios, reporte de provisionado frente a
+  liquidado y certificación laboral). **Misma advertencia: se valida antes de desplegarla.**
+- Siguiente: Fase 8 — datos de demostración, pruebas de extremo a extremo y despliegue.
 
 ## Ramas
 

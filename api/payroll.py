@@ -65,14 +65,21 @@ class PayrollPeriodSerializer(serializers.ModelSerializer):
     )
     project_name = serializers.CharField(source="project.name", read_only=True, default=None)
     closed_by = serializers.SlugRelatedField(slug_field="username", read_only=True)
+    # Lo que de verdad va a pasar al cerrar, ya resuelto el "según el régimen".
+    charges_finance = serializers.BooleanField(read_only=True)
+    is_benefit_settlement = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = PayrollPeriod
         fields = [
             "id", "start_date", "end_date", "project", "project_name",
-            "regime", "status", "created_at", "closed_at", "closed_by",
+            "regime", "status", "posts_expense", "charges_finance",
+            "is_benefit_settlement", "created_at", "closed_at", "closed_by",
         ]
-        read_only_fields = ["id", "status", "created_at", "closed_at", "closed_by"]
+        read_only_fields = [
+            "id", "status", "charges_finance", "is_benefit_settlement",
+            "created_at", "closed_at", "closed_by",
+        ]
         # La unicidad (incluido "todos los proyectos") la valida el modelo y la API la
         # devuelve como 400; el validador automático de DRF exigiría `project`.
         validators: list = []
@@ -122,6 +129,8 @@ class PayrollPeriodViewSet(
         p = self.request.query_params
         if (st := p.get("status")) in ("OPEN", "CLOSED"):
             qs = qs.filter(status=st)
+        if regime := p.get("regime"):
+            qs = qs.filter(regime=regime)
         if project := p.get("project"):
             qs = qs.filter(project_id=project) if project.isdigit() else qs.none()
         if month := p.get("month"):  # AAAA-MM: periodos que se cruzan con ese mes
@@ -140,9 +149,11 @@ class PayrollPeriodViewSet(
 
     def perform_create(self, serializer):
         company = self.request.company
-        check_payrolls_in_month(company, serializer.validated_data["start_date"])
+        regime = serializer.validated_data.get("regime") or REGIME_INFORMAL
+        # Las liquidaciones de prestaciones no gastan cupo de nóminas del mes.
+        check_payrolls_in_month(company, serializer.validated_data["start_date"], regime)
         # El modo de liquidación tiene que estar incluido en el plan contratado.
-        assert_regime_allowed(company, serializer.validated_data.get("regime") or REGIME_INFORMAL)
+        assert_regime_allowed(company, regime)
         serializer.save(created_by=self.request.user)
 
     def _detail(self, period):

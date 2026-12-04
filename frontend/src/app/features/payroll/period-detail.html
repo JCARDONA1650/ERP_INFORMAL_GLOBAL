@@ -21,7 +21,7 @@
   @if (isOpen()) {
     <div class="form-row" style="margin-bottom: 1rem">
       <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
-        Recalcular desde asistencia
+        {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}
       </button>
       @if (canClose() && !confirmingClose()) {
         <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askClose()">
@@ -43,8 +43,14 @@
     <section class="panel" role="alertdialog" aria-labelledby="close-title">
       <h2 id="close-title">¿Cerrar este periodo?</h2>
       <p class="muted">
-        Al cerrar, la nómina se registra automáticamente como gasto «Nómina» en Finanzas (uno por
-        proyecto) y el periodo no admite más cambios. Solo un Administrador puede reabrirlo.
+        @if (p.charges_finance) {
+          Al cerrar, la nómina se registra automáticamente como gasto «Nómina» en Finanzas (uno por
+          proyecto) y el periodo no admite más cambios.
+        } @else {
+          Al cerrar, el periodo no admite más cambios. No se registra gasto en Finanzas: el costo de
+          esta prestación ya entró mes a mes como provisión.
+        }
+        Solo un Administrador puede reabrirlo.
       </p>
       <div class="form-row" style="margin-top: 0.75rem">
         <button class="btn btn--danger" type="button" [disabled]="busy()" (click)="confirmClose()">Sí, cerrar periodo</button>

@@ -10,6 +10,7 @@ const page = (results: unknown[]) => ({ count: results.length, next: null, previ
 const PERIOD = {
   id: 4, start_date: '2026-11-02', end_date: '2026-11-08', project: null, project_name: null,
   regime: 'informal', status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
+  posts_expense: null, charges_finance: true, is_benefit_settlement: false,
 };
 
 describe('PeriodList', () => {
@@ -78,6 +79,8 @@ describe('PeriodList', () => {
       end_date: '2026-11-15',
       project: null,
       regime: 'informal',
+      // Nulo mientras nadie pida lo contrario: decide el régimen en el servidor.
+      posts_expense: null,
     });
     req.flush({ ...PERIOD, id: 8 });
     fixture.detectChanges();
@@ -107,6 +110,40 @@ describe('PeriodList', () => {
     const req = http.expectOne((r) => r.method === 'POST');
     expect(req.request.body.regime).toBe('us_hourly');
     req.flush({ ...PERIOD, id: 9, regime: 'us_hourly' });
+    fixture.detectChanges();
+  });
+
+  it('al elegir una prestación propone su rango y avisa de Finanzas', () => {
+    const { fixture, el } = setup(['informal', 'co_prima']);
+    const selector = el.querySelector('select[formcontrolname="regime"]') as HTMLSelectElement;
+    selector.value = 'co_prima';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const [from, to] = Array.from(el.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    const anio = new Date().getFullYear();
+    // Un semestre entero, el que corresponda a hoy.
+    expect([`${anio}-01-01`, `${anio}-07-01`]).toContain(from.value);
+    expect([`${anio}-06-30`, `${anio}-12-31`]).toContain(to.value);
+    expect(el.textContent).toContain('no se vuelve a cargar a Finanzas');
+  });
+
+  it('solo manda posts_expense cuando se pide cargarlo igualmente', () => {
+    const { fixture, el } = setup(['informal', 'co_prima']);
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const selector = el.querySelector('select[formcontrolname="regime"]') as HTMLSelectElement;
+    selector.value = 'co_prima';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const casilla = el.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    casilla.click();
+    fixture.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body.posts_expense).toBe(true);
+    req.flush({ ...PERIOD, id: 12, regime: 'co_prima' });
     fixture.detectChanges();
   });
 

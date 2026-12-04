@@ -6,11 +6,13 @@ import { Router, RouterLink } from '@angular/router';
 import { BillingService } from '../../core/billing/billing.service';
 import { Page } from '../../core/models/page';
 import {
+  BENEFIT_REGIMES,
   PayrollPeriod,
   PayrollRegime,
   PayrollService,
   PeriodStatus,
   REGIME_NAMES,
+  suggestedRange,
 } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { apiErrorMessage } from '../../core/util/http-error';
@@ -54,7 +56,11 @@ export class PeriodList implements OnInit {
     end_date: this.fb.nonNullable.control(''),
     project: this.fb.control<number | null>(null),
     regime: this.fb.nonNullable.control<PayrollRegime>('informal'),
+    posts_expense: this.fb.nonNullable.control(false),
   });
+
+  /** ¿Lo que se está creando liquida una prestación y no el mes trabajado? */
+  protected readonly esPrestacion = signal(false);
 
   ngOnInit(): void {
     this.projectsApi.list().subscribe((p) => this.projects.set(p.results));
@@ -72,6 +78,20 @@ export class PeriodList implements OnInit {
     this.load();
   }
 
+  /**
+   * Al cambiar de modo se propone el rango habitual de esa liquidación: el
+   * semestre de la prima, el año de las cesantías. Las fechas siguen siendo
+   * editables; esto solo evita teclear lo de siempre y equivocarse.
+   */
+  protected regimeChanged(): void {
+    const regime = this.form.controls.regime.value;
+    this.esPrestacion.set(BENEFIT_REGIMES.includes(regime));
+    const rango = suggestedRange(regime);
+    if (rango) {
+      this.form.patchValue({ start_date: rango[0], end_date: rango[1] });
+    }
+  }
+
   protected applyFilter(): void {
     this.page.set(1);
     this.load();
@@ -83,14 +103,17 @@ export class PeriodList implements OnInit {
   }
 
   protected create(): void {
-    const { start_date, end_date, project, regime } = this.form.getRawValue();
+    const { start_date, end_date, project, regime, posts_expense } = this.form.getRawValue();
     if (!start_date || !end_date) {
       this.createError.set('Indica la fecha inicial y la final.');
       return;
     }
     this.creating.set(true);
     this.createError.set(null);
-    this.api.create({ start_date, end_date, project, regime }).subscribe({
+    // Solo se manda cuando se pide lo contrario de lo normal: así el servidor
+    // sigue decidiendo por el régimen mientras nadie diga otra cosa.
+    const forzarGasto = this.esPrestacion() && posts_expense ? true : null;
+    this.api.create({ start_date, end_date, project, regime, posts_expense: forzarGasto }).subscribe({
       next: (period) => {
         this.creating.set(false);
         void this.router.navigate(this.companies.link('nomina', period.id));

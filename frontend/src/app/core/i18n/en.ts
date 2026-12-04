@@ -118,6 +118,18 @@ export const EN_EXACT: Record<string, string> = {
   'Informal (horas × tarifa)': 'Informal (hours × rate)',
   'Estados Unidos por hora': 'United States hourly',
   'Colombia nómina legal': 'Colombia statutory payroll',
+  'Colombia · prima de servicios': 'Colombia · statutory bonus (prima)',
+  'Colombia · cesantías': 'Colombia · severance savings (cesantías)',
+  'Colombia · intereses de cesantías': 'Colombia · interest on severance savings',
+  'Colombia · vacaciones': 'Colombia · vacation pay',
+  'Colombia · liquidación definitiva': 'Colombia · final settlement',
+  '· sin cargo a Finanzas': '· not charged to Finance',
+  'Recalcular la liquidación': 'Recalculate the settlement',
+  'Cargarlo igualmente (si nunca se provisionó)': 'Charge it anyway (if it was never accrued)',
+  'Su costo ya entró mes a mes como provisión, así que al cerrar no se vuelve a cargar a Finanzas.':
+    'Its cost was already accrued month by month, so closing it does not charge Finance again.',
+  'Al cerrar, el periodo no admite más cambios. No se registra gasto en Finanzas: el costo de esta prestación ya entró mes a mes como provisión.':
+    'Once closed, the period admits no further changes. No expense is recorded in Finance: the cost of this benefit was already accrued month by month.',
   'Esta empresa todavía no tiene un plan asignado. Mientras tanto puedes trabajar sin límites; el administrador de la plataforma te asignará uno.':
     'This company does not have a plan yet. In the meantime you can work without limits; the platform administrator will assign one.',
   'proyectos': 'projects',
@@ -410,6 +422,13 @@ export const EN_EXACT: Record<string, string> = {
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',
   'Nómina por periodo': 'Payroll by period',
+  'Prestaciones: provisionado y liquidado': 'Benefits: accrued and settled',
+  'Certificación laboral': 'Employment certificate',
+  'Incluir el salario': 'Include the salary',
+  'Compara lo que se provisionó mes a mes con lo que se liquidó. Mientras la prima no se pague, lo provisionado del semestre aparece entero como diferencia.':
+    'Compares what was accrued month by month against what was settled. Until the bonus is paid, the whole semester accrual shows up as the difference.',
+  'Lleva solo lo que está en la ficha del trabajador: nada se rellena a mano.':
+    'It carries only what the worker record holds: nothing is filled in by hand.',
   // ── Proyectos / QR ──
   'Formulario de proyecto': 'Project form',
   'Filtrar por nombre…': 'Filter by name…',

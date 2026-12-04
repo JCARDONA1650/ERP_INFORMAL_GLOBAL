@@ -8,6 +8,7 @@ import { ReportsPage } from './reports-page';
 import { signInAs } from '../../core/testing/tenant-spec';
 
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
+const ANA = { id: 7, full_name: 'Ana Gomez', document_id: 'CC-1', active: true };
 const PERIOD = {
   id: 4, start_date: '2026-11-02', end_date: '2026-11-08', project: null, project_name: null,
   status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
@@ -32,6 +33,8 @@ describe('ReportsPage', () => {
     http.expectOne((r) => r.url === '/api/projects/').flush(page([{ id: 1, name: 'Montego', slug: 'm', active: true }]));
     if (roles.includes('Administrador') || roles.includes('RRHH')) {
       http.expectOne((r) => r.url === '/api/payroll/periods/').flush(page([PERIOD]));
+      // Para la certificación laboral y el balance de prestaciones.
+      http.expectOne((r) => r.url === '/api/employees/').flush(page([ANA]));
     }
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
@@ -109,6 +112,30 @@ describe('ReportsPage', () => {
     btn(root, 'PDF').click();
     http.expectOne('/api/reports/payroll/4/pdf/').flush(new Blob(['x']));
     expect(saved).toEqual(['nomina_4.pdf']);
+  });
+
+  it('descarga la certificación laboral con el salario solo si se marca', () => {
+    setup(['RRHH']);
+    const root = section('rep-cer');
+    const select = root.querySelector('select') as HTMLSelectElement;
+    select.selectedIndex = 1; // 0 es el marcador «Selecciona…»
+    select.dispatchEvent(new Event('change'));
+    (root.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    btn(root, 'PDF').click();
+
+    const req = http.expectOne((r) => r.url === '/api/reports/certificate/7/');
+    expect(req.request.params.get('salary')).toBe('1');
+    req.flush(new Blob(['x']));
+    expect(saved).toEqual(['certificacion_7.pdf']);
+  });
+
+  it('el balance de prestaciones exige el rango', () => {
+    setup(['RRHH']);
+    const root = section('rep-ben');
+    btn(root, 'Excel').click();
+    fixture.detectChanges();
+    http.expectNone((r) => r.url.includes('/reports/benefits/'));
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('fecha');
   });
 
   it('muestra el mensaje del servidor si el reporte falla', async () => {

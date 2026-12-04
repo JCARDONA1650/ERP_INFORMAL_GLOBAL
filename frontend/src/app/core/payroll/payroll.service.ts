@@ -8,13 +8,54 @@ import { Page } from '../models/page';
 export type PeriodStatus = 'OPEN' | 'CLOSED';
 
 /** Modo de liquidación del periodo. Lo que permite cada plan viene de «Mi plan». */
-export type PayrollRegime = 'informal' | 'us_hourly' | 'co_formal';
+export type PayrollRegime =
+  | 'informal'
+  | 'us_hourly'
+  | 'co_formal'
+  | 'co_prima'
+  | 'co_cesantias'
+  | 'co_intereses'
+  | 'co_vacaciones'
+  | 'co_liquidacion';
 
 export const REGIME_NAMES: Record<PayrollRegime, string> = {
   informal: 'Informal (horas × tarifa)',
   us_hourly: 'Estados Unidos por hora',
   co_formal: 'Colombia nómina legal',
+  co_prima: 'Colombia · prima de servicios',
+  co_cesantias: 'Colombia · cesantías',
+  co_intereses: 'Colombia · intereses de cesantías',
+  co_vacaciones: 'Colombia · vacaciones',
+  co_liquidacion: 'Colombia · liquidación definitiva',
 };
+
+/** Las que liquidan una prestación en vez del mes trabajado. */
+export const BENEFIT_REGIMES: PayrollRegime[] = [
+  'co_prima',
+  'co_cesantias',
+  'co_intereses',
+  'co_vacaciones',
+  'co_liquidacion',
+];
+
+/**
+ * Rango que suele querer cada liquidación, para no teclearlo a mano.
+ * Es una propuesta: las fechas se siguen pudiendo cambiar.
+ */
+export function suggestedRange(regime: PayrollRegime, today = new Date()): [string, string] | null {
+  const year = today.getFullYear();
+  const half = today.getMonth() < 6;
+  switch (regime) {
+    case 'co_prima':
+      return half ? [`${year}-01-01`, `${year}-06-30`] : [`${year}-07-01`, `${year}-12-31`];
+    case 'co_cesantias':
+    case 'co_intereses':
+    case 'co_vacaciones':
+      return [`${year}-01-01`, `${year}-12-31`];
+    default:
+      return null;
+  }
+}
 
 export interface PayrollPeriod {
   id: number;
@@ -24,6 +65,11 @@ export interface PayrollPeriod {
   project_name: string | null;
   regime: PayrollRegime;
   status: PeriodStatus;
+  /** null = lo que corresponda al régimen. */
+  posts_expense: boolean | null;
+  /** Lo que de verdad va a pasar al cerrar, ya resuelto. */
+  charges_finance: boolean;
+  is_benefit_settlement: boolean;
   created_at: string;
   closed_at: string | null;
   closed_by: string | null;
@@ -83,6 +129,7 @@ export interface NewPeriod {
   end_date: string;
   project: number | null;
   regime?: PayrollRegime;
+  posts_expense?: boolean | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -90,10 +137,16 @@ export class PayrollService {
   private readonly http = inject(HttpClient);
   private readonly base = `${API_URL}/payroll`;
 
-  list(status?: PeriodStatus | '', page = 1, month = ''): Observable<Page<PayrollPeriod>> {
+  list(
+    status?: PeriodStatus | '',
+    page = 1,
+    month = '',
+    regime: PayrollRegime | '' = '',
+  ): Observable<Page<PayrollPeriod>> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (month) params = params.set('month', month);
+    if (regime) params = params.set('regime', regime);
     if (page > 1) params = params.set('page', page);
     return this.http.get<Page<PayrollPeriod>>(`${this.base}/periods/`, { params });
   }

@@ -55,6 +55,62 @@
     </section>
   }
 
+  @if (canPayroll()) {
+    <section class="panel" aria-labelledby="rep-ben">
+      <h2 id="rep-ben">Prestaciones: provisionado y liquidado</h2>
+      <form class="form-row" [formGroup]="benefits">
+        <label>Desde <input type="date" formControlName="date_from" /></label>
+        <label>Hasta <input type="date" formControlName="date_to" /></label>
+        <label class="form-row__grow">
+          Trabajador
+          <select formControlName="employee">
+            <option [ngValue]="null">Todos</option>
+            @for (e of employees(); track e.id) {
+              <option [ngValue]="e.id">{{ e.full_name }}</option>
+            }
+          </select>
+        </label>
+      </form>
+      <div class="actions">
+        <button class="btn btn--primary" type="button" [disabled]="isBusy('benefits')" (click)="downloadBenefits('xlsx')">Excel</button>
+        <button class="btn btn--ghost" type="button" [disabled]="isBusy('benefits')" (click)="downloadBenefits('pdf')">PDF</button>
+      </div>
+      <p class="muted note">
+        Compara lo que se provisionó mes a mes con lo que se liquidó. Mientras la prima no se
+        pague, lo provisionado del semestre aparece entero como diferencia.
+      </p>
+      @if (errors()['benefits']; as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="rep-cer">
+      <h2 id="rep-cer">Certificación laboral</h2>
+      <form class="form-row" [formGroup]="certificate">
+        <label class="form-row__grow">
+          Trabajador
+          <select formControlName="employee">
+            <option [ngValue]="null" disabled>Selecciona…</option>
+            @for (e of employees(); track e.id) {
+              <option [ngValue]="e.id">{{ e.full_name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <input type="checkbox" formControlName="salary" />
+          Incluir el salario
+        </label>
+      </form>
+      <div class="actions">
+        <button class="btn btn--primary" type="button" [disabled]="isBusy('certificate')" (click)="downloadCertificate()">PDF</button>
+      </div>
+      <p class="muted note">Lleva solo lo que está en la ficha del trabajador: nada se rellena a mano.</p>
+      @if (errors()['certificate']; as message) {
+        <p class="alert" role="alert">{{ message }}</p>
+      }
+    </section>
+  }
+
   @if (canFinance()) {
     <section class="panel" aria-labelledby="rep-fin">
       <h2 id="rep-fin">Resumen financiero</h2>

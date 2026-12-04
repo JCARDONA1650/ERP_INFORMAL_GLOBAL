@@ -9,19 +9,23 @@ from accounts.roles import ADMINISTRADOR, RRHH, user_has_role
 from accounts.services import audit
 from finance.services import expenses_by_category, project_summary
 from payroll.models import PayrollPeriod
+from workers.models import Employee
 from projects.models import Project
 from projects.services import projects_for
 from reports.exports import (
     LedgerTooLarge,
     Table,
     attendance_table,
+    benefits_table,
+    employment_certificate,
     finance_ledger_table,
     finance_table,
     payroll_table,
+    to_letter_pdf,
     to_pdf,
     to_xlsx,
 )
-from reports.services import attendance_rows
+from reports.services import attendance_rows, benefits_balance_rows
 
 from .attendance import IsStaffRole
 from .permissions import IsAdministrador, IsBackoffice
@@ -93,6 +97,56 @@ class AttendanceReportView(APIView):
         )
         response = _file_response(attendance_table(rows, date_from, date_to), fmt)
         audit(request.user, "exportar", "Attendance", "", f"asistencia {fmt} {date_from}..{date_to}")
+        return response
+
+
+class BenefitsReportView(APIView):
+    """Lo provisionado frente a lo liquidado, por trabajador y prestación."""
+
+    permission_classes = [IsBackoffice]
+
+    def get(self, request, fmt):
+        date_from, date_to = _parse_date(request, "date_from"), _parse_date(request, "date_to")
+        if date_to < date_from:
+            raise serializers.ValidationError({"detail": "date_to no puede ser menor que date_from."})
+        if date_to - date_from > timedelta(days=MAX_RANGE_DAYS):
+            raise serializers.ValidationError({"detail": f"El rango máximo es de {MAX_RANGE_DAYS} días."})
+
+        employee = None
+        if raw := request.query_params.get("employee"):
+            if not raw.isdigit():
+                raise serializers.ValidationError({"detail": "employee debe ser un número."})
+            employee = get_object_or_404(Employee.objects, pk=raw)
+
+        rows = benefits_balance_rows(date_from, date_to, employee=employee)
+        response = _file_response(benefits_table(rows, date_from, date_to), fmt)
+        audit(
+            request.user, "exportar", "PayrollPeriod", "",
+            f"prestaciones {fmt} {date_from}..{date_to}",
+        )
+        return response
+
+
+class EmploymentCertificateView(APIView):
+    """Certificación laboral de un trabajador, en PDF.
+
+    El salario solo sale si se pide: no toda certificación lo lleva, y la
+    diferencia la decide quien la solicita, no el sistema.
+    """
+
+    permission_classes = [IsBackoffice]
+
+    def get(self, request, pk):
+        employee = get_object_or_404(Employee.objects, pk=pk)
+        con_salario = request.query_params.get("salary") in ("1", "true", "si", "sí")
+        carta = employment_certificate(employee, include_salary=con_salario)
+        response = HttpResponse(to_letter_pdf(carta), content_type=CONTENT_TYPES["pdf"])
+        response["Content-Disposition"] = f'attachment; filename="{carta.filename}.pdf"'
+        response["Cache-Control"] = "no-store"
+        audit(
+            request.user, "exportar", "Employee", employee.pk,
+            f"certificación laboral{' con salario' if con_salario else ''}",
+        )
         return response
 
 

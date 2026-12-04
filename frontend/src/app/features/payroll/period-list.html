@@ -24,7 +24,7 @@
   @if (regimes().length > 1) {
     <label>
       Modo de liquidación
-      <select formControlName="regime">
+      <select formControlName="regime" (change)="regimeChanged()">
         @for (r of regimes(); track r) {
           <option [value]="r">{{ regimeName(r) }}</option>
         }
@@ -32,6 +32,16 @@
     </label>
   }
   <button class="btn btn--primary" type="submit" [disabled]="creating()">Crear periodo</button>
+  @if (esPrestacion()) {
+    <p class="muted form-row__grow">
+      Su costo ya entró mes a mes como provisión, así que al cerrar no se vuelve a cargar a
+      Finanzas.
+      <label>
+        <input type="checkbox" formControlName="posts_expense" />
+        Cargarlo igualmente (si nunca se provisionó)
+      </label>
+    </p>
+  }
   @if (createError(); as message) {
     <p class="alert form-row__grow" role="alert">{{ message }}</p>
   }
@@ -66,7 +76,12 @@
         <tr>
           <td>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</td>
           <td>{{ p.project_name ?? 'Todos' }}</td>
-          <td>{{ regimeName(p.regime) }}</td>
+          <td>
+            {{ regimeName(p.regime) }}
+            @if (p.is_benefit_settlement && !p.charges_finance) {
+              <small class="muted">· sin cargo a Finanzas</small>
+            }
+          </td>
           <td>
             @if (p.status === 'OPEN') {
               <span class="badge badge--warn">Abierto</span>

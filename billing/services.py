@@ -17,6 +17,7 @@ from accounts.services import audit
 from .models import (
     LIMIT_LABELS,
     REGIME_INFORMAL,
+    REGIMENES_PRESTACIONES,
     STATUS_ACTIVE,
     STATUS_CANCELLED,
     STATUS_SUSPENDED,
@@ -118,7 +119,9 @@ def usage_for(company) -> dict:
         or 0,
         "max_payrolls_per_month": PayrollPeriod.all_objects.filter(
             company=company, start_date__year=hoy.year, start_date__month=hoy.month
-        ).count(),
+        )
+        .exclude(regime__in=REGIMENES_PRESTACIONES)
+        .count(),
     }
 
 
@@ -147,21 +150,31 @@ def check_limit(company, limit: str, *, current: int | None = None, adding: int 
         raise PlanLimitExceeded(limit, allowed, current, plan)
 
 
-def check_payrolls_in_month(company, when) -> None:
+def check_payrolls_in_month(company, when, regime: str = REGIME_INFORMAL) -> None:
     """Tope de nóminas del mes **al que pertenece el periodo que se va a crear**.
 
     No del mes en curso: en diciembre se puede dejar preparada la primera quincena
     de enero sin gastar el cupo de diciembre, y al revés, no se puede colar una
     tercera nómina de diciembre solo porque ya estemos en enero.
+
+    Las liquidaciones de prestaciones no entran en la cuenta ni gastan cupo: la
+    prima de junio no es la nómina de junio, y quien tenga una nómina al mes no
+    puede quedarse sin poder pagarla.
     """
     from payroll.models import PayrollPeriod
 
     plan = plan_of(company)
     if plan is None or plan.max_payrolls_per_month is None:
         return
-    actuales = PayrollPeriod.all_objects.filter(
-        company=company, start_date__year=when.year, start_date__month=when.month
-    ).count()
+    if regime in REGIMENES_PRESTACIONES:
+        return
+    actuales = (
+        PayrollPeriod.all_objects.filter(
+            company=company, start_date__year=when.year, start_date__month=when.month
+        )
+        .exclude(regime__in=REGIMENES_PRESTACIONES)
+        .count()
+    )
     if actuales + 1 > plan.max_payrolls_per_month:
         raise PlanLimitExceeded(
             "max_payrolls_per_month", plan.max_payrolls_per_month, actuales, plan

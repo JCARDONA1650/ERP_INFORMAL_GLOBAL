@@ -23,6 +23,7 @@ const LINE = {
 const PERIOD = {
   id: 4, start_date: '2026-11-02', end_date: '2026-11-08', project: null, project_name: null,
   regime: 'informal', status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
+  posts_expense: null, charges_finance: true, is_benefit_settlement: false,
   lines: [LINE], totals: { USD: '140.00' },
 };
 

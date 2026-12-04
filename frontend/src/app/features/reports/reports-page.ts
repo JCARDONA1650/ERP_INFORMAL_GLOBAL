@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { Employee, EmployeesService } from '../../core/employees/employees.service';
 import { PayrollPeriod, PayrollService } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
@@ -24,12 +25,14 @@ export class ReportsPage implements OnInit {
   private readonly reports = inject(ReportsService);
   private readonly payrollApi = inject(PayrollService);
   private readonly projectsApi = inject(ProjectsService);
+  private readonly employeesApi = inject(EmployeesService);
 
   protected readonly canPayroll = computed(() => this.companies.hasAnyRole(['Administrador', 'RRHH']));
   protected readonly canFinance = computed(() => this.companies.hasAnyRole(['Administrador']));
 
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly periods = signal<PayrollPeriod[]>([]);
+  protected readonly employees = signal<Employee[]>([]);
   /** Clave del reporte en curso (ej. 'attendance-xlsx'), para bloquear sus botones. */
   protected readonly busy = signal<string | null>(null);
   protected readonly errors = signal<Record<string, string>>({});
@@ -40,6 +43,15 @@ export class ReportsPage implements OnInit {
     project: this.fb.control<number | null>(null),
   });
   protected readonly payroll = this.fb.group({ period: this.fb.control<number | null>(null) });
+  protected readonly benefits = this.fb.group({
+    date_from: this.fb.nonNullable.control(''),
+    date_to: this.fb.nonNullable.control(''),
+    employee: this.fb.control<number | null>(null),
+  });
+  protected readonly certificate = this.fb.group({
+    employee: this.fb.control<number | null>(null),
+    salary: this.fb.nonNullable.control(false),
+  });
   protected readonly finance = this.fb.group({
     project: this.fb.control<number | null>(null),
     date_from: this.fb.nonNullable.control(''),
@@ -50,6 +62,9 @@ export class ReportsPage implements OnInit {
     this.projectsApi.list().subscribe((p) => this.projects.set(p.results));
     if (this.canPayroll()) {
       this.payrollApi.list().subscribe((p) => this.periods.set(p.results));
+      this.employeesApi
+        .list({ active: 'true', pageSize: 200 })
+        .subscribe({ next: (p) => this.employees.set(p.results), error: () => undefined });
     }
   }
 
@@ -63,6 +78,26 @@ export class ReportsPage implements OnInit {
     const id = this.payroll.getRawValue().period;
     if (!id) return this.fail('payroll', 'Elige un periodo.');
     this.run('payroll', fmt, this.reports.payroll(id, fmt), `nomina_${id}`);
+  }
+
+  protected downloadBenefits(fmt: ReportFormat): void {
+    const { date_from, date_to, employee } = this.benefits.getRawValue();
+    if (!date_from || !date_to) return this.fail('benefits', 'Indica la fecha inicial y la final.');
+    this.run(
+      'benefits', fmt,
+      this.reports.benefits(fmt, { date_from, date_to, employee }),
+      `prestaciones_${date_from}_${date_to}`,
+    );
+  }
+
+  protected downloadCertificate(): void {
+    const { employee, salary } = this.certificate.getRawValue();
+    if (!employee) return this.fail('certificate', 'Elige un trabajador.');
+    this.run(
+      'certificate', 'pdf',
+      this.reports.employmentCertificate(employee, salary),
+      `certificacion_${employee}`,
+    );
   }
 
   protected downloadFinance(fmt: ReportFormat): void {
