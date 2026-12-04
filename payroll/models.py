@@ -8,6 +8,17 @@ from django.db import models
 from core.constants import CURRENCY_CHOICES
 from tenants.models import TenantModel
 
+# Modo de liquidación del periodo. Es del periodo y no de la empresa: una
+# empresa colombiana puede liquidar un mes informal y el siguiente formal.
+REGIME_INFORMAL = "informal"
+REGIME_US_HOURLY = "us_hourly"
+REGIME_CO_FORMAL = "co_formal"
+REGIME_CHOICES = [
+    (REGIME_INFORMAL, "Informal (horas × tarifa)"),
+    (REGIME_US_HOURLY, "Estados Unidos por hora"),
+    (REGIME_CO_FORMAL, "Colombia nómina legal"),
+]
+
 STATUS_OPEN = "OPEN"
 STATUS_CLOSED = "CLOSED"
 PERIOD_STATUS = ((STATUS_OPEN, "Abierta"), (STATUS_CLOSED, "Cerrada"))
@@ -25,6 +36,9 @@ class PayrollPeriod(TenantModel):
         verbose_name="Proyecto (opcional)",
     )
     status = models.CharField(max_length=10, choices=PERIOD_STATUS, default=STATUS_OPEN)
+    regime = models.CharField(
+        "Modo de liquidación", max_length=20, choices=REGIME_CHOICES, default=REGIME_INFORMAL
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
@@ -87,6 +101,9 @@ class PayrollLine(TenantModel):
     )
     adjustment = models.DecimalField("Ajuste (+/-)", **MONEY, default=Decimal("0.00"))
     notes = models.CharField("Motivo del ajuste", max_length=200, blank=True)
+    # Avisos del cálculo: no bloquean el pago, lo señalan. Por ejemplo, una tarifa
+    # por debajo del salario mínimo del estado.
+    warnings = models.JSONField("Avisos del cálculo", default=list, blank=True)
 
     class Meta:
         ordering = ["employee__full_name"]
@@ -116,3 +133,61 @@ class PayrollLine(TenantModel):
 
     def __str__(self):
         return f"{self.period} • {self.employee} • {self.hours_hhmm} → {self.currency} {self.total}"
+
+
+class PayrollConcept(models.Model):
+    """Catálogo de conceptos de nómina: horas ordinarias, extras, deducciones…
+
+    El detalle por concepto es lo que hace auditable un pago: el desprendible y
+    el reporte se arman leyendo lo que quedó guardado, no recalculando. Si el
+    cálculo cambia el año que viene, lo ya liquidado sigue explicándose igual.
+    """
+
+    EARNING = "earning"
+    DEDUCTION = "deduction"
+    EMPLOYER = "employer"
+    PROVISION = "provision"
+    KIND_CHOICES = [
+        (EARNING, "Devengado"),
+        (DEDUCTION, "Deducción"),
+        (EMPLOYER, "Aporte del empleador"),
+        (PROVISION, "Provisión"),
+    ]
+
+    code = models.SlugField("Código", max_length=40, unique=True)
+    name = models.CharField("Nombre", max_length=120)
+    kind = models.CharField("Tipo", max_length=12, choices=KIND_CHOICES, default=EARNING)
+    # "ALL" = sirve en cualquier país.
+    country = models.CharField("País", max_length=3, default="ALL")
+    sort_order = models.PositiveIntegerField("Orden", default=0)
+
+    class Meta:
+        verbose_name = "Concepto de nómina"
+        verbose_name_plural = "Conceptos de nómina"
+        ordering = ["sort_order", "code"]
+
+    def __str__(self):
+        return self.name
+
+
+class PayrollLineConcept(models.Model):
+    """Una partida del cálculo de una línea: cuánto, a qué tarifa y por qué."""
+
+    line = models.ForeignKey(PayrollLine, on_delete=models.CASCADE, related_name="concepts")
+    concept = models.ForeignKey(PayrollConcept, on_delete=models.PROTECT, related_name="+")
+    # Horas, días o unidades, según el concepto.
+    quantity = models.DecimalField("Cantidad", max_digits=12, decimal_places=4, default=Decimal("0"))
+    rate = models.DecimalField("Tarifa aplicada", **MONEY, default=Decimal("0.00"))
+    amount = models.DecimalField("Importe", **MONEY, default=Decimal("0.00"))
+    detail = models.CharField("Detalle", max_length=160, blank=True)
+
+    class Meta:
+        verbose_name = "Partida de la línea"
+        verbose_name_plural = "Partidas de la línea"
+        ordering = ["concept__sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["line", "concept"], name="uniq_line_concept")
+        ]
+
+    def __str__(self):
+        return f"{self.line_id} · {self.concept.code} = {self.amount}"

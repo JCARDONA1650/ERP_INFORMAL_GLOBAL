@@ -7,16 +7,38 @@ import { Page } from '../models/page';
 
 export type PeriodStatus = 'OPEN' | 'CLOSED';
 
+/** Modo de liquidación del periodo. Lo que permite cada plan viene de «Mi plan». */
+export type PayrollRegime = 'informal' | 'us_hourly' | 'co_formal';
+
+export const REGIME_NAMES: Record<PayrollRegime, string> = {
+  informal: 'Informal (horas × tarifa)',
+  us_hourly: 'Estados Unidos por hora',
+  co_formal: 'Colombia nómina legal',
+};
+
 export interface PayrollPeriod {
   id: number;
   start_date: string;
   end_date: string;
   project: number | null;
   project_name: string | null;
+  regime: PayrollRegime;
   status: PeriodStatus;
   created_at: string;
   closed_at: string | null;
   closed_by: string | null;
+}
+
+/** Una partida del cálculo: lo que explica de dónde sale el pago. */
+export interface LineConcept {
+  id: number;
+  code: string;
+  name: string;
+  kind: 'earning' | 'deduction' | 'employer' | 'provision';
+  quantity: string;
+  rate: string;
+  amount: string;
+  detail: string;
 }
 
 export interface PayrollLine {
@@ -31,6 +53,9 @@ export interface PayrollLine {
   adjustment: string;
   notes: string;
   total: string;
+  /** Avisos del cálculo: no bloquean el pago, lo señalan. */
+  warnings: string[];
+  concepts: LineConcept[];
 }
 
 export interface PayrollPeriodDetail extends PayrollPeriod {
@@ -42,6 +67,7 @@ export interface NewPeriod {
   start_date: string;
   end_date: string;
   project: number | null;
+  regime?: PayrollRegime;
 }
 
 @Injectable({ providedIn: 'root' })

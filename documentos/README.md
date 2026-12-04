@@ -10,6 +10,7 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [FASE_2_LOCALIZACION.md](FASE_2_LOCALIZACION.md) | Cierre de la Fase 2: zona horaria, moneda, idioma y calendario de festivos por país |
 | [FASE_3_PLANES.md](FASE_3_PLANES.md) | Cierre de la Fase 3: planes con límites y precios en dos monedas, suscripciones y panel de Super Admin |
 | [FASE_4_VENCIMIENTO.md](FASE_4_VENCIMIENTO.md) | Cierre de la Fase 4: avisos antes del vencimiento, bloqueo del acceso y reactivación |
+| [FASE_5_REGIMENES.md](FASE_5_REGIMENES.md) | Cierre de la Fase 5: modos de liquidación por periodo, horas extra de Estados Unidos y detalle auditable del pago |
 
 ## Origen del código
 
@@ -25,7 +26,8 @@ se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
 - **Fase 2 — Localización:** hecha (zona horaria, moneda, idioma y festivos por país).
 - **Fase 3 — Planes y suscripciones:** hecha (catálogo de planes, límites y panel de Super Admin).
 - **Fase 4 — Vencimiento y bloqueo:** hecha (avisos, bloqueo con 402 y reactivación).
-- Siguiente: Fase 5 — motor de nómina por régimen y horas extra de Estados Unidos.
+- **Fase 5 — Motor por régimen:** hecha (modo por periodo, horas extra FLSA y detalle del cálculo).
+- Siguiente: Fase 6 — nómina formal de Colombia. **Es la más delicada: decide pagos reales.**
 
 ## Ramas
 

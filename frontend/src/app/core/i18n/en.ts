@@ -5,6 +5,20 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Modos de liquidación ──
+  'Modo de liquidación': 'Payroll mode',
+  Modo: 'Mode',
+  'Ver cálculo': 'Show breakdown',
+  'Ocultar cálculo': 'Hide breakdown',
+  Cantidad: 'Quantity',
+  Tarifa: 'Rate',
+  Importe: 'Amount',
+  'Horas ordinarias': 'Regular hours',
+  'Horas extra': 'Overtime',
+  'Pago por día': 'Day rate',
+  'tarifa media del periodo': 'average rate for the period',
+  'tarifa media de la semana': 'average rate for the week',
+
   // ── Avisos y bloqueo ──
   Avisos: 'Notifications',
   'No tienes avisos.': 'You have no notifications.',

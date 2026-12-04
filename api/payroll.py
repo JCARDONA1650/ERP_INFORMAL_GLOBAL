@@ -8,8 +8,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from billing.services import check_payrolls_in_month
-from payroll.models import PayrollLine, PayrollPeriod
+from billing.services import assert_regime_allowed, check_payrolls_in_month
+from payroll.models import REGIME_INFORMAL, PayrollLine, PayrollLineConcept, PayrollPeriod
 from payroll.services import (
     PayrollError,
     close_period,
@@ -23,16 +23,31 @@ from .fields import CompanyScopedPrimaryKeyRelatedField
 from .permissions import IsAdministrador, IsBackoffice
 
 
+class LineConceptSerializer(serializers.ModelSerializer):
+    """Una partida del cálculo: es lo que hace explicable el pago."""
+
+    code = serializers.CharField(source="concept.code", read_only=True)
+    name = serializers.CharField(source="concept.name", read_only=True)
+    kind = serializers.CharField(source="concept.kind", read_only=True)
+
+    class Meta:
+        model = PayrollLineConcept
+        fields = ["id", "code", "name", "kind", "quantity", "rate", "amount", "detail"]
+        read_only_fields = fields
+
+
 class PayrollLineSerializer(serializers.ModelSerializer):
     employee = serializers.SerializerMethodField()
     hours = serializers.CharField(source="hours_hhmm", read_only=True)
     total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    concepts = LineConceptSerializer(many=True, read_only=True)
 
     class Meta:
         model = PayrollLine
         fields = [
             "id", "employee", "minutes", "hours", "days", "hourly_rate",
             "currency", "base_amount", "adjustment", "notes", "total",
+            "warnings", "concepts",
         ]
         read_only_fields = fields
 
@@ -52,7 +67,7 @@ class PayrollPeriodSerializer(serializers.ModelSerializer):
         model = PayrollPeriod
         fields = [
             "id", "start_date", "end_date", "project", "project_name",
-            "status", "created_at", "closed_at", "closed_by",
+            "regime", "status", "created_at", "closed_at", "closed_by",
         ]
         read_only_fields = ["id", "status", "created_at", "closed_at", "closed_by"]
         # La unicidad (incluido "todos los proyectos") la valida el modelo y la API la
@@ -100,7 +115,7 @@ class PayrollPeriodViewSet(
     def get_queryset(self):
         qs = PayrollPeriod.objects.select_related("project", "closed_by")
         if self.action == "retrieve":
-            qs = qs.prefetch_related("lines__employee")
+            qs = qs.prefetch_related("lines__employee", "lines__concepts__concept")
         p = self.request.query_params
         if (st := p.get("status")) in ("OPEN", "CLOSED"):
             qs = qs.filter(status=st)
@@ -121,13 +136,18 @@ class PayrollPeriodViewSet(
         return PayrollPeriodSerializer
 
     def perform_create(self, serializer):
-        check_payrolls_in_month(
-            self.request.company, serializer.validated_data["start_date"]
-        )
+        company = self.request.company
+        check_payrolls_in_month(company, serializer.validated_data["start_date"])
+        # El modo de liquidación tiene que estar incluido en el plan contratado.
+        assert_regime_allowed(company, serializer.validated_data.get("regime") or REGIME_INFORMAL)
         serializer.save(created_by=self.request.user)
 
     def _detail(self, period):
-        fresh = self.get_queryset().prefetch_related("lines__employee").get(pk=period.pk)
+        fresh = (
+            self.get_queryset()
+            .prefetch_related("lines__employee", "lines__concepts__concept")
+            .get(pk=period.pk)
+        )
         return Response(PayrollPeriodDetailSerializer(fresh).data)
 
     @action(detail=True, methods=["post"])
