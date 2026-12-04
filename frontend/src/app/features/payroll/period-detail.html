@@ -108,8 +108,59 @@
               @if (isOpen()) {
                 <button class="btn btn--ghost btn--sm" type="button" (click)="openAdjust(l)">Ajustar</button>
               }
+              @if (l.concepts.length) {
+                <button
+                  class="btn btn--ghost btn--sm"
+                  type="button"
+                  [attr.aria-expanded]="isExpanded(l.id)"
+                  (click)="toggleDetail(l.id)"
+                >
+                  {{ isExpanded(l.id) ? 'Ocultar cálculo' : 'Ver cálculo' }}
+                </button>
+              }
             </td>
           </tr>
+
+          <!-- De dónde sale el pago: cantidad, tarifa e importe de cada partida. -->
+          @if (isExpanded(l.id)) {
+            <tr class="line-detail">
+              <td colspan="9">
+                <table class="concepts">
+                  <thead>
+                    <tr>
+                      <th>Concepto</th><th class="num">Cantidad</th>
+                      <th class="num">Tarifa</th><th class="num">Importe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of l.concepts; track c.id) {
+                      <tr>
+                        <td>
+                          {{ c.name }}
+                          @if (c.detail) {
+                            <small class="muted">{{ c.detail }}</small>
+                          }
+                        </td>
+                        <td class="num">{{ quantity(c.quantity) }}</td>
+                        <td class="num">{{ money(c.rate, l.currency) }}</td>
+                        <td class="num">{{ money(c.amount, l.currency) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          }
+
+          @if (l.warnings.length) {
+            <tr class="line-warning">
+              <td colspan="9">
+                @for (w of l.warnings; track w) {
+                  <p>{{ w }}</p>
+                }
+              </td>
+            </tr>
+          }
         } @empty {
           <tr><td colspan="9" class="empty">Sin líneas. Usa «Recalcular desde asistencia».</td></tr>
         }

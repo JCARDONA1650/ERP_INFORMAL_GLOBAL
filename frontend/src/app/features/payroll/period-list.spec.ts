@@ -9,13 +9,13 @@ import { PeriodList } from './period-list';
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
 const PERIOD = {
   id: 4, start_date: '2026-11-02', end_date: '2026-11-08', project: null, project_name: null,
-  status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
+  regime: 'informal', status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
 };
 
 describe('PeriodList', () => {
   let http: HttpTestingController;
 
-  const setup = () => {
+  const setup = (regimes: string[] = ['informal']) => {
     TestBed.configureTestingModule({
       imports: [PeriodList],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -25,6 +25,13 @@ describe('PeriodList', () => {
     const fixture = TestBed.createComponent(PeriodList);
     fixture.detectChanges();
     http.expectOne((r) => r.url === '/api/projects/').flush(page([]));
+    // El selector de modo de liquidación muestra lo que incluye el plan.
+    http.expectOne((r) => r.url === '/api/billing/status/').flush({
+      has_plan: true,
+      company: 'demo',
+      plan: { code: 'us-pro', name: 'US Pro', description: '', regimes, features: {} },
+      limits: [],
+    });
     http.expectOne((r) => r.url === '/api/payroll/periods/').flush(page([PERIOD]));
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
@@ -66,10 +73,38 @@ describe('PeriodList', () => {
     to.value = '2026-11-15'; to.dispatchEvent(new Event('input'));
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     const req = http.expectOne((r) => r.method === 'POST');
-    expect(req.request.body).toEqual({ start_date: '2026-11-09', end_date: '2026-11-15', project: null });
+    expect(req.request.body).toEqual({
+      start_date: '2026-11-09',
+      end_date: '2026-11-15',
+      project: null,
+      regime: 'informal',
+    });
     req.flush({ ...PERIOD, id: 8 });
     fixture.detectChanges();
     expect(navigate).toHaveBeenCalledWith(['/', 'demo', 'nomina', 8]);
+  });
+
+  it('el selector de modo solo aparece si el plan incluye más de uno', () => {
+    const solo = setup();
+    expect(solo.el.querySelector('select[formcontrolname="regime"]')).toBeNull();
+  });
+
+  it('con varios modos se pueden elegir y se envía el escogido', () => {
+    const { fixture, el } = setup(['informal', 'us_hourly']);
+    const selector = el.querySelector('select[formcontrolname="regime"]') as HTMLSelectElement;
+    expect(Array.from(selector.options).map((o) => o.value)).toEqual(['informal', 'us_hourly']);
+
+    selector.value = 'us_hourly';
+    selector.dispatchEvent(new Event('change'));
+    const [from, to] = Array.from(el.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    from.value = '2026-11-09'; from.dispatchEvent(new Event('input'));
+    to.value = '2026-11-15'; to.dispatchEvent(new Event('input'));
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    const req = http.expectOne((r) => r.method === 'POST');
+    expect(req.request.body.regime).toBe('us_hourly');
+    req.flush({ ...PERIOD, id: 9, regime: 'us_hourly' });
+    fixture.detectChanges();
   });
 
   it('muestra el error del servidor al duplicar un periodo', () => {

@@ -8,14 +8,19 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PeriodDetail } from './period-detail';
 import { signInAs } from '../../core/testing/tenant-spec';
 
+const CONCEPT = {
+  id: 1, code: 'regular_hours', name: 'Horas ordinarias', kind: 'earning',
+  quantity: '7.0000', rate: '20.00', amount: '140.00', detail: '',
+};
 const LINE = {
   id: 11, employee: { id: 1, full_name: 'Ana Gomez', document_id: null },
   minutes: 420, hours: '07:00', days: 1, hourly_rate: '20.00', currency: 'USD',
   base_amount: '140.00', adjustment: '0.00', notes: '', total: '140.00',
+  warnings: [], concepts: [CONCEPT],
 };
 const PERIOD = {
   id: 4, start_date: '2026-11-02', end_date: '2026-11-08', project: null, project_name: null,
-  status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
+  regime: 'informal', status: 'OPEN', created_at: '', closed_at: null, closed_by: null,
   lines: [LINE], totals: { USD: '140.00' },
 };
 
@@ -108,6 +113,26 @@ describe('PeriodDetail', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Abierto');
     expect(buttonByText('Recalcular')).toBeDefined();
+  });
+
+  it('el detalle del cálculo se despliega y explica el total', () => {
+    setup(['RRHH']);
+    expect(el.querySelector('.concepts')).toBeNull();
+
+    buttonByText('Ver cálculo')?.click();
+    fixture.detectChanges();
+
+    const detalle = el.querySelector('.concepts') as HTMLElement;
+    expect(detalle.textContent).toContain('Horas ordinarias');
+    expect(detalle.textContent).toContain('7');
+  });
+
+  it('los avisos del cálculo se ven junto a la línea', () => {
+    setup(['RRHH'], {
+      ...PERIOD,
+      lines: [{ ...LINE, warnings: ['La tarifa aplicada está por debajo del salario mínimo.'] }],
+    });
+    expect(el.querySelector('.line-warning')?.textContent).toContain('salario mínimo');
   });
 
   it('ajusta una línea con motivo y recarga el periodo', () => {

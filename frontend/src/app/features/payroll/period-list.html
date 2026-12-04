@@ -21,6 +21,16 @@
       }
     </select>
   </label>
+  @if (regimes().length > 1) {
+    <label>
+      Modo de liquidación
+      <select formControlName="regime">
+        @for (r of regimes(); track r) {
+          <option [value]="r">{{ regimeName(r) }}</option>
+        }
+      </select>
+    </label>
+  }
   <button class="btn btn--primary" type="submit" [disabled]="creating()">Crear periodo</button>
   @if (createError(); as message) {
     <p class="alert form-row__grow" role="alert">{{ message }}</p>
@@ -49,13 +59,14 @@
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Periodo</th><th>Proyecto</th><th>Estado</th><th>Cerrado por</th><th></th></tr>
+      <tr><th>Periodo</th><th>Proyecto</th><th>Modo</th><th>Estado</th><th>Cerrado por</th><th></th></tr>
     </thead>
     <tbody>
       @for (p of data()?.results; track p.id) {
         <tr>
           <td>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</td>
           <td>{{ p.project_name ?? 'Todos' }}</td>
+          <td>{{ regimeName(p.regime) }}</td>
           <td>
             @if (p.status === 'OPEN') {
               <span class="badge badge--warn">Abierto</span>
@@ -67,7 +78,7 @@
           <td><a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina', p.id)">Abrir</a></td>
         </tr>
       } @empty {
-        <tr><td colspan="5" class="empty">{{ loading() ? 'Cargando…' : 'No hay periodos.' }}</td></tr>
+        <tr><td colspan="6" class="empty">{{ loading() ? 'Cargando…' : 'No hay periodos.' }}</td></tr>
       }
     </tbody>
   </table>

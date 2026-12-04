@@ -611,9 +611,9 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 5 — Motor de nómina por régimen + régimen Estados Unidos
+### Fase 5 — Motor de nómina por régimen + régimen Estados Unidos ✅ *(hecha)*
 
-**Rama:** `feature/payroll-regimes`
+**Rama:** `feature/payroll-regimes` · detalle en [FASE_5_REGIMENES.md](FASE_5_REGIMENES.md)
 
 | Tarea | Detalle |
 |---|---|
@@ -625,12 +625,13 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 | App `legal` con `LegalParameterSet` y carga de parámetros de EE. UU. | §4.3, §6.3 |
 | Selector de régimen al crear el periodo | `features/payroll/period-list` |
 
-**Criterios de aceptación**
+**Criterios de aceptación** — todos cumplidos
 
-- Las pruebas de nómina que ya existen pasan **sin cambios de resultado** con `informal`.
-- Un trabajador con 45 h en una semana en régimen `us_hourly` cobra 40 h normales + 5 h a 1.5×.
-- Una tarifa por debajo del mínimo de Florida muestra advertencia, no bloquea.
-- El detalle de la línea lista cada concepto con cantidad, tarifa e importe.
+- [x] Las pruebas de nómina que ya existen pasan **sin cambios de resultado** con `informal`.
+- [x] Un trabajador con 45 h en una semana en régimen `us_hourly` cobra 40 h normales + 5 h a 1.5×.
+- [x] Una tarifa por debajo del mínimo de Florida muestra advertencia, no bloquea.
+- [x] El detalle de la línea lista cada concepto con cantidad, tarifa e importe, y suma el total.
+- [x] La tarifa de la hora extra es el promedio ponderado de la semana, como pide la FLSA.
 
 ---
 
@@ -712,7 +713,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 | 2 — Localización ✅ | Transversal pero acotado | Medio (zona horaria afecta la asistencia histórica) |
 | 3 — Planes ✅ | Apps nuevas, poco acoplamiento | Bajo |
 | 4 — Vencimiento y bloqueo ✅ | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
-| 5 — Motor por régimen | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |
+| 5 — Motor por régimen ✅ | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |
 | 6 — Nómina Colombia | La fase más grande y la más delicada | **Alto** (afecta pagos reales) |
 | 7 — Prestaciones | Depende de la 6 | Alto |
 | 8 — Cierre | Integración | Bajo |

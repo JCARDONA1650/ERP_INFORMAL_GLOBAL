@@ -1,4 +1,9 @@
-"""Reglas de negocio de nómina: cálculo, ajustes y cierre de periodos."""
+"""Nómina: orquestación del cálculo, ajustes y cierre de periodos.
+
+Las reglas de cada país viven en `payroll/regimes/`. Lo de aquí es lo que no
+cambia de un país a otro: recoger la asistencia, guardar las líneas con su
+detalle, conservar los ajustes, cerrar el periodo y llevarlo a Finanzas.
+"""
 import logging
 from collections import defaultdict
 from decimal import ROUND_FLOOR, Decimal
@@ -12,7 +17,15 @@ from core.money import money, quantum_for
 from workers.models import PAY_DAILY
 from workers.services import rate_for
 
-from .models import STATUS_CLOSED, STATUS_OPEN, PayrollLine, PayrollPeriod
+from .models import (
+    STATUS_CLOSED,
+    STATUS_OPEN,
+    PayrollConcept,
+    PayrollLine,
+    PayrollLineConcept,
+    PayrollPeriod,
+)
+from .regimes import get_regime
 
 logger = logging.getLogger(__name__)
 
@@ -26,65 +39,103 @@ def _ensure_open(period: PayrollPeriod):
         raise PayrollError("El periodo está cerrado y no admite cambios.")
 
 
-@transaction.atomic
-def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
-    """Recalcula las líneas del periodo desde la asistencia.
-
-    - Por hora: suma día a día minutos * tarifa vigente ese día (soporta cambios
-      de tarifa a mitad de periodo).
-    - Por día (supervisores): días con horas/ingreso registrados * valor diario.
-    - Se conservan los ajustes existentes; una línea sin asistencia pero con
-      ajuste se mantiene en cero base para no perder el ajuste.
-    """
-    _ensure_open(period)
-
+def _attendances_for(period: PayrollPeriod):
     qs = Attendance.objects.select_related("employee", "project").filter(
         date__range=(period.start_date, period.end_date)
     )
     if period.project_id:
         qs = qs.filter(project=period.project)
+    return qs
 
-    minutes = defaultdict(int)
-    days = defaultdict(set)
-    amounts = defaultdict(lambda: Decimal("0"))
-    employees = {}
 
-    for att in qs:
-        emp = att.employee
-        worked = att.worked_minutes()
-        if worked <= 0 and not att.check_in:
-            continue
-        employees[emp.pk] = emp
-        minutes[emp.pk] += worked
-        if att.date not in days[emp.pk]:
-            days[emp.pk].add(att.date)
-            if emp.pay_type == PAY_DAILY:
-                amounts[emp.pk] += emp.daily_rate
-        if emp.pay_type != PAY_DAILY:
-            amounts[emp.pk] += Decimal(worked) / Decimal(60) * rate_for(emp, att.date)
+def _concept_map(codes) -> dict:
+    """Conceptos del catálogo que hacen falta, por código."""
+    return {c.code: c for c in PayrollConcept.objects.filter(code__in=set(codes))}
+
+
+def _write_concepts(line: PayrollLine, partidas, catalogo: dict) -> None:
+    """Guarda el detalle del cálculo de una línea.
+
+    Cada partida se redondea a la moneda y la diferencia que deje el redondeo se
+    carga a la partida más grande: el detalle tiene que sumar exactamente el total
+    de la línea, o deja de explicarlo.
+    """
+    line.concepts.all().delete()
+    if not partidas:
+        return
+
+    importes = [money(p.amount, line.currency) for p in partidas]
+    diferencia = line.base_amount - sum(importes)
+    if diferencia:
+        mayor = max(range(len(importes)), key=lambda i: abs(importes[i]))
+        importes[mayor] += diferencia
+
+    PayrollLineConcept.objects.bulk_create(
+        [
+            PayrollLineConcept(
+                line=line,
+                concept=catalogo[partida.code],
+                quantity=partida.quantity.quantize(Decimal("0.0001")),
+                rate=money(partida.rate, line.currency),
+                amount=importe,
+                detail=partida.detail,
+            )
+            for partida, importe in zip(partidas, importes)
+            if partida.code in catalogo
+        ]
+    )
+
+
+@transaction.atomic
+def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
+    """Recalcula las líneas del periodo desde la asistencia, según su régimen.
+
+    El régimen decide cómo se convierte el tiempo en dinero; esto escribe el
+    resultado. Se conservan los ajustes ya hechos: una línea sin asistencia pero
+    con ajuste se deja en cero base para no perderlo.
+    """
+    _ensure_open(period)
+    regimen = get_regime(period.regime)
+    resultados = regimen.compute(period, list(_attendances_for(period)))
 
     existing = {line.employee_id: line for line in period.lines.select_related("employee")}
 
     for emp_id, line in existing.items():
-        if emp_id not in employees:
-            if line.adjustment:
-                line.minutes, line.days, line.base_amount = 0, 0, Decimal("0.00")
-                line.save()
-            else:
-                line.delete()
+        if emp_id in resultados:
+            continue
+        if line.adjustment:
+            line.minutes, line.days, line.base_amount = 0, 0, Decimal("0.00")
+            line.warnings = []
+            line.save()
+            line.concepts.all().delete()
+        else:
+            line.delete()
 
-    for emp_id, emp in employees.items():
-        line = existing.get(emp_id) or PayrollLine(period=period, employee=emp)
-        line.minutes = minutes[emp_id]
-        line.days = len(days[emp_id])
-        line.hourly_rate = rate_for(emp, period.end_date)
-        line.currency = emp.currency or period.company.currency
+    catalogo = _concept_map(
+        partida.code for resultado in resultados.values() for partida in resultado.concepts
+    )
+
+    for emp_id, resultado in resultados.items():
+        empleado = resultado.employee
+        line = existing.get(emp_id) or PayrollLine(period=period, employee=empleado)
+        line.minutes = resultado.minutes
+        line.days = resultado.days
+        line.hourly_rate = rate_for(empleado, period.end_date)
+        line.currency = empleado.currency or period.company.currency
         # El redondeo depende de la moneda: en pesos no hay centavos que repartir.
-        line.base_amount = money(amounts[emp_id], line.currency)
+        line.base_amount = money(resultado.amount, line.currency)
+        line.warnings = resultado.warnings
         line.save()
+        _write_concepts(line, resultado.concepts, catalogo)
 
-    audit(user, "recalcular", "PayrollPeriod", period.pk, f"{len(employees)} trabajadores")
-    logger.info("Nómina recalculada: periodo=%s trabajadores=%s", period.pk, len(employees))
+    audit(
+        user, "recalcular", "PayrollPeriod", period.pk,
+        f"{len(resultados)} trabajadores · régimen {period.regime}",
+    )
+    logger.info(
+        "Nómina recalculada: periodo=%s regimen=%s trabajadores=%s",
+        period.pk, period.regime, len(resultados),
+    )
     return period
 
 
@@ -103,10 +154,14 @@ def set_adjustment(line: PayrollLine, amount, reason: str, user=None) -> Payroll
 
 
 def _amounts_by_project(period: PayrollPeriod) -> dict:
-    """{empleado_id: {proyecto_id: monto}} según la asistencia del periodo (mismas reglas que el cálculo)."""
-    qs = Attendance.objects.select_related("employee").filter(date__range=(period.start_date, period.end_date))
-    if period.project_id:
-        qs = qs.filter(project=period.project)
+    """{empleado_id: {proyecto_id: peso}} para repartir el pago entre las obras.
+
+    Son **pesos de reparto**, no el pago en sí: el total que se reparte siempre es
+    el de la línea ya liquidada. Se usan las horas a tarifa ordinaria porque es lo
+    que mide cuánto trabajó la persona en cada obra; lo que añade el régimen por
+    encima (las horas extra, por ejemplo) se reparte en esa misma proporción.
+    """
+    qs = _attendances_for(period).select_related("employee")
     result: dict = defaultdict(lambda: defaultdict(lambda: Decimal("0")))
     seen_days = defaultdict(set)
     for att in qs.order_by("date", "project_id"):

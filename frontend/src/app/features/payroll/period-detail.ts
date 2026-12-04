@@ -31,11 +31,29 @@ export class PeriodDetail implements OnInit {
   protected readonly confirmingClose = signal(false);
   protected readonly confirmingReopen = signal(false);
   protected readonly adjusting = signal<PayrollLine | null>(null);
+  /** Líneas con el detalle del cálculo desplegado. */
+  private readonly expanded = signal<ReadonlySet<number>>(new Set());
 
   protected readonly isOpen = computed(() => this.period()?.status === 'OPEN');
   /** Solo el Administrador (o SuperAdmin) cierra: es irreversible. */
   protected readonly canClose = computed(() => this.companies.hasAnyRole(['Administrador']));
   protected readonly totals = computed(() => Object.entries(this.period()?.totals ?? {}));
+
+  protected isExpanded(lineId: number): boolean {
+    return this.expanded().has(lineId);
+  }
+
+  protected toggleDetail(lineId: number): void {
+    const siguiente = new Set(this.expanded());
+    if (!siguiente.delete(lineId)) siguiente.add(lineId);
+    this.expanded.set(siguiente);
+  }
+
+  /** Horas y días sin ceros de relleno: «40» y no «40.0000». */
+  protected quantity(value: string): string {
+    const numero = Number(value);
+    return Number.isFinite(numero) ? String(Number(numero.toFixed(2))) : value;
+  }
 
   // Un <input type="number"> entrega number al editarlo y string al precargarlo.
   protected readonly adjustForm = this.fb.nonNullable.group({
