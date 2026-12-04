@@ -132,21 +132,40 @@
                       <th class="num">Tarifa</th><th class="num">Importe</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    @for (c of l.concepts; track c.id) {
+                  <!-- Un bloque por tipo: devengado, deducciones, aportes y provisiones -->
+                  @for (grupo of grupos(l); track grupo.kind) {
+                    <tbody>
+                      <tr class="concepts__group">
+                        <th colspan="3">{{ grupo.label }}</th>
+                        <th class="num">{{ money(grupo.total, l.currency) }}</th>
+                      </tr>
+                      @for (c of grupo.items; track c.id) {
+                        <tr>
+                          <td>
+                            {{ c.name }}
+                            @if (c.detail) {
+                              <small class="muted">{{ c.detail }}</small>
+                            }
+                          </td>
+                          <td class="num">{{ quantity(c.quantity) }}</td>
+                          <td class="num">{{ money(c.rate, l.currency) }}</td>
+                          <td class="num">{{ money(c.amount, l.currency) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  }
+                  <tfoot>
+                    <tr>
+                      <th colspan="3">Neto a pagar</th>
+                      <th class="num">{{ money(l.base_amount, l.currency) }}</th>
+                    </tr>
+                    @if (l.employer_cost !== l.total) {
                       <tr>
-                        <td>
-                          {{ c.name }}
-                          @if (c.detail) {
-                            <small class="muted">{{ c.detail }}</small>
-                          }
-                        </td>
-                        <td class="num">{{ quantity(c.quantity) }}</td>
-                        <td class="num">{{ money(c.rate, l.currency) }}</td>
-                        <td class="num">{{ money(c.amount, l.currency) }}</td>
+                        <th colspan="3">Costo para la empresa</th>
+                        <th class="num">{{ money(l.employer_cost, l.currency) }}</th>
                       </tr>
                     }
-                  </tbody>
+                  </tfoot>
                 </table>
               </td>
             </tr>

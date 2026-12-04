@@ -147,6 +147,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/employees/employees-page').then((m) => m.EmployeesPage),
       },
       {
+        path: 'novedades',
+        canActivate: [roleGuard('Administrador', 'RRHH')],
+        title: 'Novedades de nómina · INFORMAL ERP',
+        loadComponent: () =>
+          import('./features/payroll/novelties-page').then((m) => m.NoveltiesPage),
+      },
+      {
         path: 'parametros-legales',
         canActivate: [roleGuard('Administrador', 'RRHH')],
         title: 'Parámetros legales · INFORMAL ERP',

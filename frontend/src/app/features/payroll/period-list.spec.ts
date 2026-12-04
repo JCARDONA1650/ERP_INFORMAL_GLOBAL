@@ -91,6 +91,9 @@ describe('PeriodList', () => {
 
   it('con varios modos se pueden elegir y se envía el escogido', () => {
     const { fixture, el } = setup(['informal', 'us_hourly']);
+    // Sin esto la navegación al detalle se resuelve de verdad contra un router
+    // sin rutas y deja una promesa rechazada colgando al final de la suite.
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selector = el.querySelector('select[formcontrolname="regime"]') as HTMLSelectElement;
     expect(Array.from(selector.options).map((o) => o.value)).toEqual(['informal', 'us_hourly']);
 

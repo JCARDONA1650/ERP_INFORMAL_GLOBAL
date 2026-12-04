@@ -44,6 +44,9 @@
       <select formControlName="pay_type">
         <option value="hourly">Por hora</option>
         <option value="daily">Por día</option>
+        @if (esColombia()) {
+          <option value="monthly">Salario mensual</option>
+        }
       </select>
     </label>
     <label>
@@ -53,6 +56,62 @@
         <option value="COP">COP</option>
       </select>
     </label>
+    <!-- Datos que solo pide la nómina formal colombiana. -->
+    @if (esColombia()) {
+      <fieldset class="formal">
+        <legend>Nómina formal</legend>
+        <label>
+          Salario mensual
+          <input type="number" step="1" min="0" formControlName="monthly_salary" />
+        </label>
+        <label>
+          Tipo de contrato
+          <select formControlName="contract_type">
+            <option value="">Sin indicar</option>
+            <option value="indefinido">Término indefinido</option>
+            <option value="fijo">Término fijo</option>
+            <option value="obra_labor">Obra o labor</option>
+            <option value="aprendiz">Aprendizaje (SENA)</option>
+          </select>
+        </label>
+        <label>
+          Clase de riesgo (ARL)
+          <select formControlName="arl_risk_class">
+            <option value="">Sin indicar</option>
+            <option value="i">I — mínimo</option>
+            <option value="ii">II — bajo</option>
+            <option value="iii">III — medio</option>
+            <option value="iv">IV — alto</option>
+            <option value="v">V — máximo (construcción)</option>
+          </select>
+        </label>
+        <label class="formal__check">
+          <input type="checkbox" formControlName="integral_salary" />
+          Salario integral
+        </label>
+        <label>
+          EPS
+          <input type="text" maxlength="120" formControlName="eps" />
+        </label>
+        <label>
+          Fondo de pensiones
+          <input type="text" maxlength="120" formControlName="afp" />
+        </label>
+        <label>
+          Caja de compensación
+          <input type="text" maxlength="120" formControlName="ccf" />
+        </label>
+        <label>
+          Fecha de ingreso
+          <input type="date" formControlName="hire_date" />
+        </label>
+        <label>
+          Fecha de retiro
+          <input type="date" formControlName="termination_date" />
+        </label>
+      </fieldset>
+    }
+
     @if (form.controls.pay_type.value === 'daily') {
       <label>
         Valor por día

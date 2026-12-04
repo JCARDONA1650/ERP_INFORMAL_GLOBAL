@@ -96,8 +96,26 @@ class PayrollLine(TenantModel):
     )
     # La fija el cálculo a partir del trabajador; si faltara, la de la empresa.
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, blank=True)
+    # Neto a pagar: devengado menos deducciones. En los regímenes sin deducciones
+    # coincide con el devengado, que es como estaba antes.
     base_amount = models.DecimalField(
         **MONEY, default=Decimal("0.00"), validators=[MinValueValidator(Decimal("0"))]
+    )
+    earnings_amount = models.DecimalField(
+        "Devengado", **MONEY, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0"))],
+    )
+    deductions_amount = models.DecimalField(
+        "Deducciones", **MONEY, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0"))],
+    )
+    employer_amount = models.DecimalField(
+        "Aportes de la empresa", **MONEY, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0"))],
+    )
+    provisions_amount = models.DecimalField(
+        "Provisiones", **MONEY, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0"))],
     )
     adjustment = models.DecimalField("Ajuste (+/-)", **MONEY, default=Decimal("0.00"))
     notes = models.CharField("Motivo del ajuste", max_length=200, blank=True)
@@ -117,7 +135,22 @@ class PayrollLine(TenantModel):
 
     @property
     def total(self) -> Decimal:
+        """Lo que se le paga al trabajador: neto más el ajuste."""
         return (self.base_amount + self.adjustment).quantize(Decimal("0.01"))
+
+    @property
+    def employer_cost(self) -> Decimal:
+        """Lo que le cuesta a la empresa: devengado, aportes y provisiones.
+
+        Es lo que va a Finanzas. En los regímenes sin aportes coincide con lo que
+        se paga, así que el gasto registrado no cambia para ellos.
+        """
+        return (
+            self.earnings_amount
+            + self.employer_amount
+            + self.provisions_amount
+            + self.adjustment
+        ).quantize(Decimal("0.01"))
 
     def clean(self):
         if self.adjustment and not self.notes.strip():
@@ -191,3 +224,8 @@ class PayrollLineConcept(models.Model):
 
     def __str__(self):
         return f"{self.line_id} · {self.concept.code} = {self.amount}"
+
+
+# Las novedades viven en su propio módulo por tamaño, pero son modelos de esta
+# app: se importan aquí para que Django las descubra.
+from .novelties import PayrollNovelty  # noqa: E402,F401  (import al final a propósito)

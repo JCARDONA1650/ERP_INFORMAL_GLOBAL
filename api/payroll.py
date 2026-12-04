@@ -40,6 +40,7 @@ class PayrollLineSerializer(serializers.ModelSerializer):
     employee = serializers.SerializerMethodField()
     hours = serializers.CharField(source="hours_hhmm", read_only=True)
     total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    employer_cost = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     concepts = LineConceptSerializer(many=True, read_only=True)
 
     class Meta:
@@ -47,6 +48,8 @@ class PayrollLineSerializer(serializers.ModelSerializer):
         fields = [
             "id", "employee", "minutes", "hours", "days", "hourly_rate",
             "currency", "base_amount", "adjustment", "notes", "total",
+            "earnings_amount", "deductions_amount", "employer_amount",
+            "provisions_amount", "employer_cost",
             "warnings", "concepts",
         ]
         read_only_fields = fields

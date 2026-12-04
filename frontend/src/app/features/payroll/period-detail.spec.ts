@@ -16,6 +16,8 @@ const LINE = {
   id: 11, employee: { id: 1, full_name: 'Ana Gomez', document_id: null },
   minutes: 420, hours: '07:00', days: 1, hourly_rate: '20.00', currency: 'USD',
   base_amount: '140.00', adjustment: '0.00', notes: '', total: '140.00',
+  earnings_amount: '140.00', deductions_amount: '0.00', employer_amount: '0.00',
+  provisions_amount: '0.00', employer_cost: '140.00',
   warnings: [], concepts: [CONCEPT],
 };
 const PERIOD = {
@@ -125,6 +127,51 @@ describe('PeriodDetail', () => {
     const detalle = el.querySelector('.concepts') as HTMLElement;
     expect(detalle.textContent).toContain('Horas ordinarias');
     expect(detalle.textContent).toContain('7');
+  });
+
+  it('el desprendible agrupa las partidas por tipo y cierra con el neto', () => {
+    const colombiana = {
+      ...PERIOD,
+      regime: 'co_formal',
+      lines: [
+        {
+          ...LINE,
+          currency: 'COP',
+          base_amount: '627000', total: '627000',
+          earnings_amount: '675000', deductions_amount: '48000',
+          employer_amount: '218760', provisions_amount: '137757',
+          employer_cost: '1031517',
+          concepts: [
+            { ...CONCEPT, id: 1, code: 'salario_basico', name: 'Salario básico', kind: 'earning', amount: '600000' },
+            { ...CONCEPT, id: 2, code: 'auxilio_transporte', name: 'Auxilio de transporte', kind: 'earning', amount: '75000' },
+            { ...CONCEPT, id: 3, code: 'salud_empleado', name: 'Salud (trabajador)', kind: 'deduction', amount: '24000' },
+            { ...CONCEPT, id: 4, code: 'pension_empleado', name: 'Pensión (trabajador)', kind: 'deduction', amount: '24000' },
+            { ...CONCEPT, id: 5, code: 'arl', name: 'ARL', kind: 'employer', amount: '41760' },
+            { ...CONCEPT, id: 6, code: 'prov_prima', name: 'Provisión de prima', kind: 'provision', amount: '56228' },
+          ],
+        },
+      ],
+    };
+    setup(['RRHH'], colombiana);
+    buttonByText('Ver cálculo')?.click();
+    fixture.detectChanges();
+
+    const titulos = Array.from(el.querySelectorAll('.concepts__group th:first-child')).map((t) =>
+      t.textContent?.trim(),
+    );
+    expect(titulos).toEqual(['Devengado', 'Deducciones', 'Aportes de la empresa', 'Provisiones']);
+
+    const pie = el.querySelector('.concepts tfoot')?.textContent ?? '';
+    expect(pie).toContain('Neto a pagar');
+    // Lo que cuesta la persona no es lo que se le paga, y se dice.
+    expect(pie).toContain('Costo para la empresa');
+  });
+
+  it('sin deducciones no se habla de costo aparte', () => {
+    setup(['RRHH']);
+    buttonByText('Ver cálculo')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.concepts tfoot')?.textContent).not.toContain('Costo para la empresa');
   });
 
   it('los avisos del cálculo se ven junto a la línea', () => {

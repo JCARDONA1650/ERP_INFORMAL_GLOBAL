@@ -635,9 +635,9 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 6 — Nómina formal de Colombia
+### Fase 6 — Nómina formal de Colombia ✅ *(hecha en desarrollo)*
 
-**Rama:** `feature/payroll-colombia`
+**Rama:** `feature/payroll-colombia` · detalle en [FASE_6_NOMINA_COLOMBIA.md](FASE_6_NOMINA_COLOMBIA.md)
 
 | Tarea | Detalle |
 |---|---|
@@ -714,7 +714,7 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 | 3 — Planes ✅ | Apps nuevas, poco acoplamiento | Bajo |
 | 4 — Vencimiento y bloqueo ✅ | Middleware + cron + frontend | Medio (bloquear de más deja a un cliente fuera) |
 | 5 — Motor por régimen ✅ | Refactor del cálculo existente | Medio (no debe cambiar resultados actuales) |
-| 6 — Nómina Colombia | La fase más grande y la más delicada | **Alto** (afecta pagos reales) |
+| 6 — Nómina Colombia ✅ | La fase más grande y la más delicada | **Alto** (afecta pagos reales) — pendiente la validación con nómina |
 | 7 — Prestaciones | Depende de la 6 | Alto |
 | 8 — Cierre | Integración | Bajo |
 

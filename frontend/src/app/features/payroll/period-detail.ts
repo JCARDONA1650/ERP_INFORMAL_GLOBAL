@@ -4,7 +4,13 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { PayrollLine, PayrollPeriodDetail, PayrollService } from '../../core/payroll/payroll.service';
+import {
+  CONCEPT_KIND_NAMES,
+  LineConcept,
+  PayrollLine,
+  PayrollPeriodDetail,
+  PayrollService,
+} from '../../core/payroll/payroll.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { CompanyService } from '../../core/tenant/company.service';
@@ -47,6 +53,27 @@ export class PeriodDetail implements OnInit {
     const siguiente = new Set(this.expanded());
     if (!siguiente.delete(lineId)) siguiente.add(lineId);
     this.expanded.set(siguiente);
+  }
+
+  /**
+   * Las partidas agrupadas por tipo, en el orden del desprendible: primero lo
+   * que se devenga, luego lo que se descuenta, después lo que paga la empresa
+   * por encima y al final lo que se provisiona.
+   */
+  protected grupos(linea: PayrollLine): {
+    kind: LineConcept['kind'];
+    label: string;
+    total: string;
+    items: LineConcept[];
+  }[] {
+    const orden: LineConcept['kind'][] = ['earning', 'deduction', 'employer', 'provision'];
+    return orden
+      .map((kind) => {
+        const items = linea.concepts.filter((c) => c.kind === kind);
+        const total = items.reduce((suma, c) => suma + Number(c.amount), 0);
+        return { kind, label: CONCEPT_KIND_NAMES[kind], total: String(total), items };
+      })
+      .filter((grupo) => grupo.items.length > 0);
   }
 
   /** Horas y días sin ceros de relleno: «40» y no «40.0000». */

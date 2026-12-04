@@ -59,6 +59,9 @@ COLOMBIA = [
 
     Field("jornada_semanal_horas", "Jornada semanal (horas)", HOURS, "Jornada",
           "Ley 2101 de 2021: 44 h desde julio de 2025 y 42 h desde julio de 2026."),
+    Field("jornada_diaria_horas", "Jornada diaria (horas)", HOURS, "Jornada",
+          "A partir de aquí la hora es extra. Si se deja vacío, la semanal dividida entre 6.",
+          required=False),
     Field("hora_nocturna_desde", "La noche empieza a las", TIME, "Jornada",
           "Ley 2466 de 2025."),
     Field("hora_nocturna_hasta", "La noche termina a las", TIME, "Jornada"),

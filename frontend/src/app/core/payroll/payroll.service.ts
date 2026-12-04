@@ -52,11 +52,26 @@ export interface PayrollLine {
   base_amount: string;
   adjustment: string;
   notes: string;
+  /** Lo que se le paga: neto más el ajuste. */
   total: string;
+  earnings_amount: string;
+  deductions_amount: string;
+  employer_amount: string;
+  provisions_amount: string;
+  /** Lo que le cuesta a la empresa: devengado, aportes y provisiones. */
+  employer_cost: string;
   /** Avisos del cálculo: no bloquean el pago, lo señalan. */
   warnings: string[];
   concepts: LineConcept[];
 }
+
+/** Nombre de cada tipo de partida en el desprendible. */
+export const CONCEPT_KIND_NAMES: Record<LineConcept['kind'], string> = {
+  earning: 'Devengado',
+  deduction: 'Deducciones',
+  employer: 'Aportes de la empresa',
+  provision: 'Provisiones',
+};
 
 export interface PayrollPeriodDetail extends PayrollPeriod {
   lines: PayrollLine[];

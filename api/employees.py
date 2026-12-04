@@ -30,6 +30,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "id", "document_id", "full_name", "position", "pay_type",
             "hourly_rate", "daily_rate", "currency", "active",
             "initial_rate", "confirm_duplicate",
+            # Nómina formal (Colombia). Quedan vacíos en los demás casos.
+            "contract_type", "monthly_salary", "integral_salary", "arl_risk_class",
+            "eps", "afp", "ccf", "hire_date", "termination_date",
         ]
         read_only_fields = ["id", "active"]
 

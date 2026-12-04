@@ -4,12 +4,15 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
+  ArlClass,
+  ContractType,
   Employee,
   EmployeeBody,
   EmployeesService,
   PayType,
   RateEntry,
 } from '../../core/employees/employees.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { Page } from '../../core/models/page';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
@@ -30,6 +33,7 @@ interface SimilarEmployee {
 export class EmployeesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(EmployeesService);
+  private readonly companies = inject(CompanyService);
 
   protected readonly money = formatMoney;
   protected readonly data = signal<Page<Employee> | null>(null);
@@ -65,7 +69,20 @@ export class EmployeesPage implements OnInit {
     daily_rate: this.fb.nonNullable.control<string | number>(''),
     currency: 'USD',
     initial_rate: this.fb.nonNullable.control<string | number>(''),
+    // Nómina formal: solo se piden en empresas colombianas.
+    monthly_salary: this.fb.nonNullable.control<string | number>(''),
+    contract_type: '' as ContractType | '',
+    integral_salary: false,
+    arl_risk_class: '' as ArlClass | '',
+    eps: '',
+    afp: '',
+    ccf: '',
+    hire_date: '',
+    termination_date: '',
   });
+
+  /** La nómina formal solo existe en Colombia: en EE. UU. estos campos estorban. */
+  protected readonly esColombia = computed(() => this.companies.current()?.country === 'CO');
 
   protected readonly rateForm = this.fb.nonNullable.group({
     rate: this.fb.nonNullable.control<string | number>(''),
@@ -92,7 +109,12 @@ export class EmployeesPage implements OnInit {
     this.ratesFor.set(null);
     this.similar.set([]);
     this.formError.set(null);
-    this.form.reset({ full_name: '', document_id: '', position: '', pay_type: 'hourly', daily_rate: '', currency: 'USD', initial_rate: '' });
+    this.form.reset({
+      full_name: '', document_id: '', position: '', pay_type: 'hourly',
+      daily_rate: '', currency: 'USD', initial_rate: '',
+      monthly_salary: '', contract_type: '', integral_salary: false,
+      arl_risk_class: '', eps: '', afp: '', ccf: '', hire_date: '', termination_date: '',
+    });
     this.formOpen.set(true);
   }
 
@@ -109,6 +131,15 @@ export class EmployeesPage implements OnInit {
       daily_rate: e.daily_rate,
       currency: e.currency,
       initial_rate: '',
+      monthly_salary: e.monthly_salary ?? '',
+      contract_type: e.contract_type ?? '',
+      integral_salary: e.integral_salary ?? false,
+      arl_risk_class: e.arl_risk_class ?? '',
+      eps: e.eps ?? '',
+      afp: e.afp ?? '',
+      ccf: e.ccf ?? '',
+      hire_date: e.hire_date ?? '',
+      termination_date: e.termination_date ?? '',
     });
     this.formOpen.set(true);
   }
@@ -135,6 +166,20 @@ export class EmployeesPage implements OnInit {
     const editing = this.editing();
     if (!editing && v.pay_type === 'hourly' && String(v.initial_rate).trim() !== '') {
       body.initial_rate = String(v.initial_rate);
+    }
+    if (this.esColombia()) {
+      body.contract_type = v.contract_type;
+      body.integral_salary = v.integral_salary;
+      body.arl_risk_class = v.arl_risk_class;
+      body.eps = v.eps.trim();
+      body.afp = v.afp.trim();
+      body.ccf = v.ccf.trim();
+      // Las fechas vacías van como nulas: el servidor no acepta cadena vacía.
+      body.hire_date = v.hire_date || null;
+      body.termination_date = v.termination_date || null;
+      if (String(v.monthly_salary).trim() !== '') {
+        body.monthly_salary = String(v.monthly_salary);
+      }
     }
     if (confirmDuplicate) body.confirm_duplicate = true;
 
