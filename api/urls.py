@@ -12,6 +12,7 @@ from .billing import BillingStatusView
 from .dashboard import DashboardView
 from .employees import EmployeeViewSet
 from .geocode import AddressReverseView, AddressSearchView
+from .legal import CompanyLegalParametersView
 from .finance import ExpenseViewSet, FinanceOverviewView, IncomeViewSet, ProjectFinanceSummaryView
 from .payroll import PayrollLineAdjustView, PayrollPeriodViewSet
 from .manual_scan import ManualScanContextView, ManualScanView
@@ -50,6 +51,11 @@ urlpatterns = [
     path("geocode/reverse/", AddressReverseView.as_view(), name="api-geocode-reverse"),
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
     path("billing/status/", BillingStatusView.as_view(), name="api-billing-status"),
+    path(
+        "legal/parameters/",
+        CompanyLegalParametersView.as_view(),
+        name="api-legal-parameters",
+    ),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),
     path("users/<int:pk>/", UserDetailView.as_view(), name="api-user-detail"),
