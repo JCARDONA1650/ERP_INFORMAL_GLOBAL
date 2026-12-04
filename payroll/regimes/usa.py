@@ -38,7 +38,8 @@ class UsHourlyRegime(PayrollRegime):
     name = "Estados Unidos por hora"
 
     def compute(self, period, attendances) -> dict[int, EmployeeResult]:
-        valores = parameters_for("US", period.end_date)
+        # Los de la empresa mandan sobre los del país, si los tiene.
+        valores = parameters_for("US", period.end_date, period.company)
         umbral = get_decimal(valores, "overtime.weekly_threshold_hours", UMBRAL_POR_DEFECTO)
         multiplicador = get_decimal(valores, "overtime.multiplier", MULTIPLICADOR_POR_DEFECTO)
         inicio_semana = int(
