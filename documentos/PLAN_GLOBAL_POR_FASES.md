@@ -421,6 +421,10 @@ Liquidaciones que no son mensuales y necesitan su propio periodo:
 | Vacaciones | por solicitud | 15 días hábiles por año trabajado |
 | Liquidación final | al terminar el contrato | todo lo anterior + indemnización si aplica |
 
+La indemnización **no se calcula**: depende de la causa de la terminación, que no se
+registra. Se añade como ajuste de la línea, con su motivo. Ver
+[FASE_7_PRESTACIONES.md](FASE_7_PRESTACIONES.md).
+
 ---
 
 ## 7. Planes, límites y bloqueo
@@ -666,23 +670,31 @@ manager por defecto ya filtra; se exige `all_tenants()` explícito y la revisió
 
 ---
 
-### Fase 7 — Prima, cesantías, vacaciones y liquidación final
+### Fase 7 — Prima, cesantías, vacaciones y liquidación final ✅ *(hecha en desarrollo)*
 
-**Rama:** `feature/payroll-co-prestaciones`
+**Rama:** `feature/payroll-prestaciones` · cierre en
+[FASE_7_PRESTACIONES.md](FASE_7_PRESTACIONES.md)
 
-| Tarea | Detalle |
+| Tarea | Cómo quedó |
 |---|---|
-| `PayrollPeriod.kind`: `regular`, `prima`, `cesantias`, `intereses`, `vacaciones`, `liquidacion` | — |
-| Cálculo de cada liquidación según §6.5 | `regimes/colombia_prestaciones.py` |
-| Liquidación final de contrato con indemnización | — |
-| Certificado laboral y certificado de ingresos y retenciones | `reports/` |
-| Reportes: provisión acumulada por trabajador y por proyecto | — |
+| Un modo de liquidación por prestación | `co_prima`, `co_cesantias`, `co_intereses`, `co_vacaciones`, `co_liquidacion` en `payroll/regimes/prestaciones.py`. No hizo falta un campo nuevo: el régimen del periodo ya decía qué se liquida, y ahora entra en su unicidad |
+| Cálculo de cada liquidación según §6.5 | Fórmulas del CST (días ÷ 360 y ÷ 720), base con el promedio de lo variable ya liquidado |
+| Liquidación final de contrato | Prima del semestre, cesantías e intereses del año y vacaciones de todo el contrato, en un periodo por mes de retiros |
+| Certificado laboral | `reports/exports.py` + `GET reports/certificate/<id>/`, con el salario solo si se pide |
+| Reporte de provisionado frente a liquidado | `GET reports/benefits/<fmt>/`, por trabajador y prestación |
 
 **Criterios de aceptación**
 
-- La prima del semestre de un trabajador con salario variable usa el promedio correcto.
-- Las provisiones mensuales acumuladas cuadran con la liquidación semestral (diferencia < 1 peso).
-- La liquidación final de un contrato a término fijo terminado antes de tiempo incluye la indemnización.
+- ✅ La prima del semestre de un trabajador con salario variable usa el promedio correcto
+  (prueba: 300.000 de extras en el semestre suben la base de 1.350.000 a 1.400.000).
+- ⚠️ **Las provisiones acumuladas no cuadran al peso con la liquidación si el porcentaje
+  cargado es 8,33**: doce provisiones dan el 99,96 % de un mes. Es el parámetro, no el motor
+  —con 8,3333 cuadra—, y el reporte de prestaciones lo hace visible en vez de esconderlo.
+- ❌ **La indemnización no se calcula.** Depende de la causa de la terminación, que no se
+  registra; un número automático sería una cifra legal inventada. La liquidación lo avisa y se
+  registra como ajuste con su motivo. Queda pendiente decidir si se modela la causa.
+- ❌ **El certificado de ingresos y retenciones (formulario 220) queda fuera**: necesita la
+  retención en la fuente sobre salarios, que sigue fuera de alcance.
 
 *(Fuera de esta fase, a evaluar después: nómina electrónica DIAN — Resolución 000013 de 2021 —
 y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnológico.)*

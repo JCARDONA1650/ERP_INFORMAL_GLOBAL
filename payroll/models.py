@@ -13,11 +13,35 @@ from tenants.models import TenantModel
 REGIME_INFORMAL = "informal"
 REGIME_US_HOURLY = "us_hourly"
 REGIME_CO_FORMAL = "co_formal"
+# Prestaciones sociales de Colombia. Cada una es un periodo propio porque se
+# paga aparte, en su fecha y sobre un tiempo distinto del mes que se liquida.
+REGIME_CO_PRIMA = "co_prima"
+REGIME_CO_CESANTIAS = "co_cesantias"
+REGIME_CO_INTERESES = "co_intereses"
+REGIME_CO_VACACIONES = "co_vacaciones"
+REGIME_CO_LIQUIDACION = "co_liquidacion"
 REGIME_CHOICES = [
     (REGIME_INFORMAL, "Informal (horas × tarifa)"),
     (REGIME_US_HOURLY, "Estados Unidos por hora"),
     (REGIME_CO_FORMAL, "Colombia nómina legal"),
+    (REGIME_CO_PRIMA, "Colombia · prima de servicios"),
+    (REGIME_CO_CESANTIAS, "Colombia · cesantías"),
+    (REGIME_CO_INTERESES, "Colombia · intereses de cesantías"),
+    (REGIME_CO_VACACIONES, "Colombia · vacaciones"),
+    (REGIME_CO_LIQUIDACION, "Colombia · liquidación definitiva"),
 ]
+
+# Los que liquidan prestaciones y no el mes: no consumen el cupo de nóminas del
+# plan y, por defecto, no vuelven a cargar el costo a Finanzas.
+REGIMENES_PRESTACIONES = frozenset(
+    {
+        REGIME_CO_PRIMA,
+        REGIME_CO_CESANTIAS,
+        REGIME_CO_INTERESES,
+        REGIME_CO_VACACIONES,
+        REGIME_CO_LIQUIDACION,
+    }
+)
 
 STATUS_OPEN = "OPEN"
 STATUS_CLOSED = "CLOSED"
@@ -40,6 +64,15 @@ class PayrollPeriod(TenantModel):
         "Modo de liquidación", max_length=20, choices=REGIME_CHOICES, default=REGIME_INFORMAL
     )
 
+    # Nulo = lo que corresponda al régimen. El mes se carga a la obra; una prima
+    # no, porque su costo ya entró como provisión mes a mes y cargarlo otra vez
+    # haría que el proyecto la pagara dos veces. Se puede forzar en ambos
+    # sentidos: una empresa que empieza a usar el sistema a mitad de año no
+    # provisionó nada y sí necesita que el pago llegue a Finanzas.
+    posts_expense = models.BooleanField(
+        "Llevar el costo a Finanzas", null=True, blank=True, default=None
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_payroll_periods"
@@ -54,11 +87,12 @@ class PayrollPeriod(TenantModel):
         ordering = ["-start_date"]
         constraints = [
             models.UniqueConstraint(
-                fields=["company", "start_date", "end_date", "project"], name="uniq_period_project"
+                fields=["company", "start_date", "end_date", "project", "regime"],
+                name="uniq_period_project",
             ),
             # En PostgreSQL NULL != NULL: se refuerza el caso "todos los proyectos".
             models.UniqueConstraint(
-                fields=["company", "start_date", "end_date"],
+                fields=["company", "start_date", "end_date", "regime"],
                 condition=models.Q(project__isnull=True),
                 name="uniq_period_all_projects",
             ),
@@ -73,6 +107,18 @@ class PayrollPeriod(TenantModel):
     @property
     def is_open(self) -> bool:
         return self.status == STATUS_OPEN
+
+    @property
+    def is_benefit_settlement(self) -> bool:
+        """¿Liquida una prestación social en vez del mes trabajado?"""
+        return self.regime in REGIMENES_PRESTACIONES
+
+    @property
+    def charges_finance(self) -> bool:
+        """¿El cierre registra el costo como gasto del proyecto?"""
+        if self.posts_expense is None:
+            return not self.is_benefit_settlement
+        return bool(self.posts_expense)
 
     def save(self, *args, **kwargs):
         if not self.company_id and self.project_id:

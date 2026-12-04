@@ -76,7 +76,7 @@ class ColombiaFormalRegime(PayrollRegime):
 
     def compute(self, period, attendances) -> dict[int, EmployeeResult]:
         valores = parameters_for("CO", period.end_date, period.company)
-        contexto = _Contexto(valores, period)
+        contexto = Contexto(valores, period)
 
         jornadas = defaultdict(list)
         for asistencia in attendances:
@@ -359,22 +359,26 @@ class ColombiaFormalRegime(PayrollRegime):
     # ── provisiones ──
 
     def _provisiones(self, resultado, ctx, empleado, devengado, dias) -> None:
-        if empleado.integral_salary:
-            resultado.warnings.append(
-                "Salario integral: no causa prestaciones sociales ni auxilio de transporte."
-            )
-            return
-
         # Prima y cesantías se liquidan sobre el salario más el auxilio de transporte.
         baseConAuxilio = devengado.salarial + devengado.no_salarial_prestacional
         baseSinAuxilio = devengado.salarial
 
-        cesantias = CERO
-        for codigo, base, tasa in (
+        # El salario integral ya incluye las prestaciones, salvo las vacaciones:
+        # el artículo 132 del CST las deja fuera del pacto, así que se provisionan.
+        provisiones = (
             ("prov_prima", baseConAuxilio, ctx.prima),
             ("prov_cesantias", baseConAuxilio, ctx.cesantias),
             ("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),
-        ):
+        )
+        if empleado.integral_salary:
+            resultado.warnings.append(
+                "Salario integral: no causa prima, cesantías ni auxilio de transporte. "
+                "Las vacaciones sí se causan y quedan provisionadas."
+            )
+            provisiones = (("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),)
+
+        cesantias = CERO
+        for codigo, base, tasa in provisiones:
             if tasa is None or base <= 0:
                 continue
             valor = base * tasa
@@ -463,7 +467,7 @@ class _Dias:
         self.con_auxilio = self.salario
 
 
-class _Contexto:
+class Contexto:
     """Los parámetros legales ya leídos, para no releerlos por cada trabajador."""
 
     def __init__(self, valores: dict, period):

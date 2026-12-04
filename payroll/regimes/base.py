@@ -55,6 +55,9 @@ class PayrollRegime:
 
     code: str = ""
     name: str = ""
+    # Las liquidaciones de prestaciones no miran la asistencia: no tiene sentido
+    # recorrer medio año de marcaciones para calcular una prima.
+    uses_attendance: bool = True
 
     def compute(self, period, attendances) -> dict[int, EmployeeResult]:
         """{employee_id: resultado} a partir de la asistencia del periodo."""

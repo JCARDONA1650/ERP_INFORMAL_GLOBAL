@@ -26,7 +26,12 @@ from finance.models import ProjectExpense, ProjectIncome
 from payroll.models import PayrollPeriod
 from tenants.context import current_company
 
-from .services import attendance_totals, payroll_rows, payroll_totals
+from .services import (
+    attendance_totals,
+    benefits_balance_totals,
+    payroll_rows,
+    payroll_totals,
+)
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -201,12 +206,120 @@ def finance_ledger_table(project=None, date_from=None, date_to=None) -> Table:
     )
 
 
+def benefits_table(rows: list[dict], date_from, date_to) -> Table:
+    """Lo provisionado frente a lo liquidado, por trabajador y prestación.
+
+    La diferencia no es necesariamente un error: mientras no se pague la prima,
+    todo lo provisionado del semestre aparece como diferencia. Lo que sí avisa
+    es lo contrario —pagar más de lo provisionado— y el desfase que deja un
+    porcentaje redondeado: provisionar el 8,33 % doce veces no llega al mes
+    completo que se paga, y la diferencia se ve aquí.
+    """
+    totales = benefits_balance_totals(rows)
+    filas_totales = [
+        ["", "", f"Total · {prestacion}", provisionado, liquidado, provisionado - liquidado, moneda]
+        for (prestacion, moneda), (provisionado, liquidado) in sorted(totales.items())
+    ]
+    return Table(
+        title="Prestaciones: provisionado y liquidado",
+        context=[
+            f"Rango: {date_from:%d/%m/%Y} a {date_to:%d/%m/%Y}",
+            "Solo entran los periodos que caben enteros dentro del rango.",
+        ],
+        headers=[
+            "Trabajador", "Documento", "Prestación", "Provisionado", "Liquidado",
+            "Diferencia", "Moneda",
+        ],
+        rows=[
+            [r["employee"], r["document_id"], r["benefit"], r["accrued"], r["settled"],
+             r["difference"], r["currency"]]
+            for r in rows
+        ],
+        money_cols={3, 4, 5},
+        totals=filas_totales,
+        filename=f"prestaciones_{date_from:%Y%m%d}_{date_to:%Y%m%d}",
+    )
+
+
+# ───────────────────────── Certificación laboral ─────────────────────────
+
+
+@dataclass
+class Letter:
+    """Un documento de texto, no una tabla: una carta que alguien va a firmar."""
+
+    title: str
+    paragraphs: list[str]
+    facts: list[tuple[str, str]] = field(default_factory=list)
+    footer: str = ""
+    filename: str = "certificado"
+
+
+def employment_certificate(employee, *, include_salary: bool, today=None) -> Letter:
+    """Certificación laboral de un trabajador, con o sin el salario.
+
+    El salario va aparte porque no siempre se quiere: una certificación para un
+    trámite de visa o de arriendo suele pedirlo, y una para otra cosa, no. Lo
+    que no se hace es inventar nada: lo que no está en la ficha no se escribe.
+    """
+    company = current_company()
+    hoy = today or timezone.localdate()
+    nombre = employee.full_name
+    documento = employee.document_id or "sin documento registrado"
+
+    if employee.hire_date and employee.termination_date:
+        vinculo = (
+            f"laboró en esta empresa desde el {employee.hire_date:%d/%m/%Y} "
+            f"hasta el {employee.termination_date:%d/%m/%Y}"
+        )
+    elif employee.hire_date:
+        vinculo = f"labora en esta empresa desde el {employee.hire_date:%d/%m/%Y}"
+    else:
+        vinculo = "labora en esta empresa"
+
+    emisor = company.name if company else ""
+    if company and company.tax_id:
+        emisor += f", identificada con NIT {company.tax_id},"
+
+    hechos = [("Documento", documento)]
+    if employee.position:
+        hechos.append(("Cargo", employee.position))
+    if employee.contract_type:
+        hechos.append(("Tipo de contrato", employee.get_contract_type_display()))
+    if employee.hire_date:
+        hechos.append(("Fecha de ingreso", f"{employee.hire_date:%d/%m/%Y}"))
+    if employee.termination_date:
+        hechos.append(("Fecha de retiro", f"{employee.termination_date:%d/%m/%Y}"))
+    if include_salary and employee.monthly_salary:
+        etiqueta = "Salario integral mensual" if employee.integral_salary else "Salario mensual"
+        hechos.append((etiqueta, f"{employee.currency or ''} {employee.monthly_salary:,.0f}".strip()))
+
+    cargo = f", desempeñando el cargo de {employee.position}" if employee.position else ""
+    return Letter(
+        title="Certificación laboral",
+        paragraphs=[
+            f"{emisor} certifica que {nombre}, identificado(a) con documento "
+            f"{documento}, {vinculo}{cargo}.",
+            f"Se expide a solicitud del interesado el {hoy:%d/%m/%Y}.",
+        ],
+        facts=hechos,
+        footer=(company.address or "") if company else "",
+        filename=f"certificacion_{(employee.document_id or str(employee.pk))}",
+    )
+
+
 # ───────────────────────────── Renderizadores ─────────────────────────────
+
+def _sheet_name(title: str) -> str:
+    """Excel no admite : \ / ? * [ ] en el nombre de la hoja, ni más de 31 letras."""
+    limpio = "".join(" " if c in r':\/?*[]' else c for c in title)
+    return limpio.strip()[:31] or "Reporte"
+
 
 def to_xlsx(table: Table) -> bytes:
     wb = Workbook()
     ws = wb.active
-    ws.title = table.title[:31]
+    ws.title = _sheet_name(table.title)
 
     ws.append([table.title])
     ws["A1"].font = Font(bold=True, size=14)
@@ -251,6 +364,44 @@ def _fmt(value, money: bool) -> str:
     if isinstance(value, Decimal):
         return f"{value:,.2f}"
     return "" if value is None else str(value)
+
+
+def to_letter_pdf(letter: Letter) -> bytes:
+    """Una carta en vertical: párrafos, unos datos y sitio para la firma."""
+    styles = getSampleStyleSheet()
+    cuerpo = styles["BodyText"]
+    cuerpo.fontSize = 10.5
+    cuerpo.leading = 15
+
+    out = BytesIO()
+    doc = SimpleDocTemplate(
+        out, pagesize=A4, leftMargin=2.5 * cm, rightMargin=2.5 * cm,
+        topMargin=2.5 * cm, bottomMargin=2.5 * cm, title=letter.title,
+    )
+    story = [Paragraph(escape(letter.title), styles["Title"]), Spacer(1, 0.8 * cm)]
+    for parrafo in letter.paragraphs:
+        story += [Paragraph(escape(parrafo), cuerpo), Spacer(1, 0.4 * cm)]
+
+    if letter.facts:
+        datos = PdfTable(
+            [[Paragraph(f"<b>{escape(k)}</b>", cuerpo), Paragraph(escape(v), cuerpo)]
+             for k, v in letter.facts],
+            colWidths=[5.5 * cm, 9.5 * cm],
+        )
+        datos.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story += [datos, Spacer(1, 1.6 * cm)]
+
+    story += [
+        Paragraph("_" * 40, cuerpo),
+        Paragraph("Firma autorizada", cuerpo),
+    ]
+    if letter.footer:
+        story += [Spacer(1, 0.6 * cm), Paragraph(escape(letter.footer), styles["Normal"])]
+    doc.build(story)
+    return out.getvalue()
 
 
 def to_pdf(table: Table) -> bytes:

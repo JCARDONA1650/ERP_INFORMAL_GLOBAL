@@ -419,12 +419,15 @@ class RecargosTests(Base):
 
 
 class CasosEspecialesTests(Base):
-    def test_el_salario_integral_no_causa_prestaciones_ni_auxilio(self):
+    def test_el_salario_integral_no_causa_prima_ni_cesantias_pero_si_vacaciones(self):
+        """El artículo 132 del CST deja las vacaciones fuera del pacto integral."""
         self.trabajador(salario="14000000", integral_salary=True)
         partidas = self.partidas(self.liquidar().lines.get())
         self.assertNotIn("auxilio_transporte", partidas)
         self.assertNotIn("prov_prima", partidas)
         self.assertNotIn("prov_cesantias", partidas)
+        self.assertNotIn("prov_intereses_cesantias", partidas)
+        self.assertIn("prov_vacaciones", partidas)
 
     def test_el_salario_integral_cotiza_sobre_el_setenta_por_ciento(self):
         self.trabajador(salario="14000000", integral_salary=True)

@@ -29,17 +29,40 @@ INTERVAL_CHOICES = [
     (INTERVAL_YEARLY, "Anual"),
 ]
 
-# Regímenes de liquidación que un plan puede habilitar. El motor que los aplica
-# llega en la fase 5; aquí solo se declara qué permite cada plan.
+# Regímenes de liquidación que un plan puede habilitar. Aquí solo se declara qué
+# permite cada plan; quien los aplica es `payroll.regimes`. La lista se repite
+# para que facturación no dependa de nómina, y una prueba vigila que no se
+# separen (`billing/tests_plans.py`).
 REGIME_INFORMAL = "informal"
 REGIME_US_HOURLY = "us_hourly"
 REGIME_CO_FORMAL = "co_formal"
+REGIME_CO_PRIMA = "co_prima"
+REGIME_CO_CESANTIAS = "co_cesantias"
+REGIME_CO_INTERESES = "co_intereses"
+REGIME_CO_VACACIONES = "co_vacaciones"
+REGIME_CO_LIQUIDACION = "co_liquidacion"
 REGIME_CHOICES = [
     (REGIME_INFORMAL, "Informal (horas × tarifa)"),
     (REGIME_US_HOURLY, "Estados Unidos por hora"),
     (REGIME_CO_FORMAL, "Colombia nómina legal"),
+    (REGIME_CO_PRIMA, "Colombia · prima de servicios"),
+    (REGIME_CO_CESANTIAS, "Colombia · cesantías"),
+    (REGIME_CO_INTERESES, "Colombia · intereses de cesantías"),
+    (REGIME_CO_VACACIONES, "Colombia · vacaciones"),
+    (REGIME_CO_LIQUIDACION, "Colombia · liquidación definitiva"),
 ]
 REGIME_CODES = {code for code, _ in REGIME_CHOICES}
+
+# Liquidan una prestación, no el mes trabajado: no gastan cupo de nóminas.
+REGIMENES_PRESTACIONES = frozenset(
+    {
+        REGIME_CO_PRIMA,
+        REGIME_CO_CESANTIAS,
+        REGIME_CO_INTERESES,
+        REGIME_CO_VACACIONES,
+        REGIME_CO_LIQUIDACION,
+    }
+)
 
 # Límites del plan. La clave es el nombre del campo; el valor, el texto que ve
 # el usuario cuando lo alcanza.

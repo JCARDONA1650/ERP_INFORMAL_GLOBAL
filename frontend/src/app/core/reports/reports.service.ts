@@ -33,6 +33,19 @@ export class ReportsService {
     return this.download(`/reports/finance/${projectId}/${fmt}/`, params);
   }
 
+  /** Prestaciones: lo provisionado frente a lo liquidado, por trabajador. */
+  benefits(fmt: ReportFormat, p: { date_from: string; date_to: string; employee?: number | null }): Observable<Blob> {
+    let params = new HttpParams().set('date_from', p.date_from).set('date_to', p.date_to);
+    if (p.employee) params = params.set('employee', p.employee);
+    return this.download(`/reports/benefits/${fmt}/`, params);
+  }
+
+  /** Certificación laboral de un trabajador. El salario solo va si se pide. */
+  employmentCertificate(employeeId: number, withSalary: boolean): Observable<Blob> {
+    const params = withSalary ? new HttpParams().set('salary', '1') : undefined;
+    return this.download(`/reports/certificate/${employeeId}/`, params);
+  }
+
   /** Registro detallado de ingresos y gastos; sin proyecto = todos los proyectos. */
   financeLedger(fmt: ReportFormat, f: { project?: number | null; date_from?: string; date_to?: string } = {}): Observable<Blob> {
     let params = new HttpParams();
