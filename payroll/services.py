@@ -53,37 +53,37 @@ def _concept_map(codes) -> dict:
     return {c.code: c for c in PayrollConcept.objects.filter(code__in=set(codes))}
 
 
-def _write_concepts(line: PayrollLine, partidas, catalogo: dict) -> None:
-    """Guarda el detalle del cálculo de una línea.
+def _write_concepts(line: PayrollLine, partidas, catalogo: dict) -> dict:
+    """Guarda el detalle del cálculo y devuelve los totales por tipo de partida.
 
-    Cada partida se redondea a la moneda y la diferencia que deje el redondeo se
-    carga a la partida más grande: el detalle tiene que sumar exactamente el total
-    de la línea, o deja de explicarlo.
+    Los totales de la línea se arman sumando el detalle **ya redondeado**, no al
+    revés: así lo que se guarda como total es exactamente lo que suman las
+    partidas que lo explican, sin cuadres posteriores.
     """
     line.concepts.all().delete()
+    totales: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     if not partidas:
-        return
+        return totales
 
-    importes = [money(p.amount, line.currency) for p in partidas]
-    diferencia = line.base_amount - sum(importes)
-    if diferencia:
-        mayor = max(range(len(importes)), key=lambda i: abs(importes[i]))
-        importes[mayor] += diferencia
-
-    PayrollLineConcept.objects.bulk_create(
-        [
+    filas = []
+    for partida in partidas:
+        concepto = catalogo.get(partida.code)
+        if concepto is None:
+            continue
+        importe = money(partida.amount, line.currency)
+        totales[concepto.kind] += importe
+        filas.append(
             PayrollLineConcept(
                 line=line,
-                concept=catalogo[partida.code],
+                concept=concepto,
                 quantity=partida.quantity.quantize(Decimal("0.0001")),
                 rate=money(partida.rate, line.currency),
                 amount=importe,
                 detail=partida.detail,
             )
-            for partida, importe in zip(partidas, importes)
-            if partida.code in catalogo
-        ]
-    )
+        )
+    PayrollLineConcept.objects.bulk_create(filas)
+    return totales
 
 
 @transaction.atomic
@@ -124,9 +124,12 @@ def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
         line.currency = empleado.currency or period.company.currency
         # El redondeo depende de la moneda: en pesos no hay centavos que repartir.
         line.base_amount = money(resultado.amount, line.currency)
-        line.warnings = resultado.warnings
+        line.warnings = list(resultado.warnings)
         line.save()
-        _write_concepts(line, resultado.concepts, catalogo)
+
+        totales = _write_concepts(line, resultado.concepts, catalogo)
+        if totales:
+            _aplicar_totales(line, totales)
 
     audit(
         user, "recalcular", "PayrollPeriod", period.pk,
@@ -137,6 +140,31 @@ def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
         period.pk, period.regime, len(resultados),
     )
     return period
+
+
+def _aplicar_totales(line: PayrollLine, totales: dict) -> None:
+    """Pasa a la línea lo que suman sus partidas, separado por tipo."""
+    line.earnings_amount = totales.get(PayrollConcept.EARNING, Decimal("0.00"))
+    line.deductions_amount = totales.get(PayrollConcept.DEDUCTION, Decimal("0.00"))
+    line.employer_amount = totales.get(PayrollConcept.EMPLOYER, Decimal("0.00"))
+    line.provisions_amount = totales.get(PayrollConcept.PROVISION, Decimal("0.00"))
+
+    neto = line.earnings_amount - line.deductions_amount
+    if neto < 0:
+        # No debería pasar; si pasa, se deja en cero y se dice, en vez de guardar
+        # un pago negativo que nadie sabría interpretar.
+        line.warnings = [
+            *line.warnings,
+            "Las deducciones superan lo devengado: el neto quedó en cero. Revísalo.",
+        ]
+        neto = Decimal("0.00")
+    line.base_amount = neto
+    line.save(
+        update_fields=[
+            "earnings_amount", "deductions_amount", "employer_amount",
+            "provisions_amount", "base_amount", "warnings",
+        ]
+    )
 
 
 @transaction.atomic
@@ -198,9 +226,13 @@ def _split_amount(total: Decimal, weights: dict, currency: str) -> dict:
 
 
 def payroll_by_project(period: PayrollPeriod) -> dict:
-    """{(proyecto_id, moneda): total} que el periodo cerrado aporta como gasto de cada proyecto.
-    El base de cada trabajador se reparte según la asistencia; su ajuste (+/-) va al proyecto
-    donde generó más. Suma exactamente el total de las líneas."""
+    """{(proyecto_id, moneda): total} que el periodo cerrado aporta como gasto de cada obra.
+
+    Lo que se reparte es **lo que le cuesta a la empresa**: el devengado más los
+    aportes y las provisiones. En los regímenes sin aportes coincide con lo que se
+    paga, así que el gasto no cambia para ellos; en la nómina colombiana sí, y
+    tiene que ser así: lo que sale de caja por un trabajador no es su neto.
+    """
     by_emp = _amounts_by_project(period)
     totals: dict = defaultdict(lambda: Decimal("0"))
     for line in period.lines.select_related("employee"):
@@ -216,7 +248,9 @@ def payroll_by_project(period: PayrollPeriod) -> dict:
                     "no se puede cargar su pago a ningún proyecto."
                 )
             weights = {fallback: Decimal("1")}
-        parts = _split_amount(line.base_amount, weights, line.currency)
+        # El ajuste no se reparte: va entero a la obra donde la persona más
+        # trabajó, como estaba decidido. Lo que se reparte es el costo sin él.
+        parts = _split_amount(line.employer_cost - line.adjustment, weights, line.currency)
         main = max(weights, key=lambda k: (weights[k], -k))
         parts[main] = parts.get(main, Decimal("0")) + line.adjustment
         for project_id, amount in parts.items():

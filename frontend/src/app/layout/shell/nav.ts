@@ -1,10 +1,12 @@
-import { Role } from '../../core/auth/auth.models';
+import { CountryCode, Role } from '../../core/auth/auth.models';
 
 export interface NavItem {
   label: string;
   path: string;
   /** Roles que ven el ítem. Vacío = todos los autenticados. */
   roles: readonly Role[];
+  /** Países donde tiene sentido. Vacío = en todos. */
+  countries?: readonly CountryCode[];
 }
 
 /** Menú lateral. Las rutas son relativas a la empresa: /<empresa>/<path>. */
@@ -19,6 +21,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Reportes', path: 'reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },
   { label: 'Trabajadores', path: 'trabajadores', roles: ['Administrador', 'RRHH'] },
   { label: 'Usuarios', path: 'usuarios', roles: ['Administrador'] },
+  // Las novedades solo cuentan en la nómina formal colombiana.
+  { label: 'Novedades', path: 'novedades', roles: ['Administrador', 'RRHH'], countries: ['CO'] },
   { label: 'Parámetros legales', path: 'parametros-legales', roles: ['Administrador', 'RRHH'] },
   { label: 'Mi plan', path: 'mi-plan', roles: [] },
 ] as const;

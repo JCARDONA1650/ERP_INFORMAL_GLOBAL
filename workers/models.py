@@ -10,9 +10,33 @@ from tenants.models import TenantModel
 
 PAY_HOURLY = "hourly"
 PAY_DAILY = "daily"
+PAY_MONTHLY = "monthly"
 PAY_TYPE_CHOICES = [
     (PAY_HOURLY, "Por hora"),
     (PAY_DAILY, "Por día"),
+    (PAY_MONTHLY, "Salario mensual"),
+]
+
+# Datos que solo pide la nómina formal colombiana. Quedan vacíos en una empresa
+# de Estados Unidos o en una colombiana que liquide informal.
+CONTRACT_INDEFINIDO = "indefinido"
+CONTRACT_FIJO = "fijo"
+CONTRACT_OBRA = "obra_labor"
+CONTRACT_APRENDIZ = "aprendiz"
+CONTRACT_CHOICES = [
+    (CONTRACT_INDEFINIDO, "Término indefinido"),
+    (CONTRACT_FIJO, "Término fijo"),
+    (CONTRACT_OBRA, "Obra o labor"),
+    (CONTRACT_APRENDIZ, "Aprendizaje (SENA)"),
+]
+
+# Clase de riesgo de la ARL. La construcción suele ir en la V.
+ARL_CHOICES = [
+    ("i", "I — riesgo mínimo"),
+    ("ii", "II — riesgo bajo"),
+    ("iii", "III — riesgo medio"),
+    ("iv", "IV — riesgo alto"),
+    ("v", "V — riesgo máximo"),
 ]
 
 name_validator = RegexValidator(
@@ -66,6 +90,28 @@ class Employee(TenantModel):
         "Moneda", max_length=3, choices=CURRENCY_CHOICES, blank=True
     )
 
+    # ── nómina formal (Colombia) ──
+    contract_type = models.CharField(
+        "Tipo de contrato", max_length=15, choices=CONTRACT_CHOICES, blank=True
+    )
+    monthly_salary = models.DecimalField(
+        "Salario mensual", max_digits=14, decimal_places=2, default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="Para quien se liquida con salario mensual.",
+    )
+    integral_salary = models.BooleanField(
+        "Salario integral", default=False,
+        help_text="Desde 13 SMMLV. No causa prestaciones ni auxilio de transporte.",
+    )
+    arl_risk_class = models.CharField(
+        "Clase de riesgo (ARL)", max_length=3, choices=ARL_CHOICES, blank=True
+    )
+    eps = models.CharField("EPS", max_length=120, blank=True)
+    afp = models.CharField("Fondo de pensiones", max_length=120, blank=True)
+    ccf = models.CharField("Caja de compensación", max_length=120, blank=True)
+    hire_date = models.DateField("Fecha de ingreso", null=True, blank=True)
+    termination_date = models.DateField("Fecha de retiro", null=True, blank=True)
+
     active = models.BooleanField("Activo", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -98,6 +144,16 @@ class Employee(TenantModel):
 
     def clean(self):
         self._normalize()
+        if self.hire_date and self.termination_date and self.termination_date < self.hire_date:
+            raise ValidationError(
+                {"termination_date": "El retiro no puede ser anterior al ingreso."}
+            )
+
+    @property
+    def daily_salary(self) -> Decimal:
+        """Salario de un día. En Colombia el mes de nómina son 30 días siempre,
+        tenga 28 o 31: es la base legal para prorratear."""
+        return (self.monthly_salary / Decimal(30)) if self.monthly_salary else Decimal("0")
 
     def save(self, *args, **kwargs):
         # Se normaliza antes de validar para que los validadores vean el valor final.

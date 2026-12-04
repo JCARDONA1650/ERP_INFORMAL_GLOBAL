@@ -16,6 +16,7 @@ from .legal import CompanyLegalParametersView
 from .finance import ExpenseViewSet, FinanceOverviewView, IncomeViewSet, ProjectFinanceSummaryView
 from .payroll import PayrollLineAdjustView, PayrollPeriodViewSet
 from .manual_scan import ManualScanContextView, ManualScanView
+from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
 from .reports import AttendanceReportView, FinanceLedgerReportView, FinanceReportView, PayrollReportView
 from .scan import ScanContextView, ScanView
@@ -32,6 +33,7 @@ router.register("employees", EmployeeViewSet, basename="employee")
 router.register("projects", ProjectViewSet, basename="project")
 router.register("attendance", AttendanceViewSet, basename="attendance")
 router.register("payroll/periods", PayrollPeriodViewSet, basename="payroll-period")
+router.register("payroll/novelties", NoveltyViewSet, basename="payroll-novelty")
 router.register("finance/incomes", IncomeViewSet, basename="finance-income")
 router.register("finance/expenses", ExpenseViewSet, basename="finance-expense")
 

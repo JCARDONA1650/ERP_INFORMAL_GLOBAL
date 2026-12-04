@@ -33,9 +33,14 @@ export class Shell {
   protected readonly others = computed(() =>
     this.companies.available().filter((c) => c.slug !== this.companies.slug()),
   );
-  protected readonly items = computed(() =>
-    NAV_ITEMS.filter((item) => item.roles.length === 0 || this.companies.hasAnyRole(item.roles)),
-  );
+  protected readonly items = computed(() => {
+    const pais = this.companies.current()?.country;
+    return NAV_ITEMS.filter(
+      (item) =>
+        (item.roles.length === 0 || this.companies.hasAnyRole(item.roles)) &&
+        (!item.countries || (pais !== undefined && item.countries.includes(pais))),
+    );
+  });
 
   protected logout(): void {
     this.auth.logout();

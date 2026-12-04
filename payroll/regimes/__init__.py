@@ -3,11 +3,13 @@
 Añadir un país es añadir una estrategia aquí; el motor de nómina no cambia.
 """
 from .base import ConceptAmount, EmployeeResult, PayrollRegime
+from .colombia import ColombiaFormalRegime
 from .informal import InformalRegime
 from .usa import UsHourlyRegime
 
 _REGIMENES: dict[str, PayrollRegime] = {
-    regimen.code: regimen for regimen in (InformalRegime(), UsHourlyRegime())
+    regimen.code: regimen
+    for regimen in (InformalRegime(), UsHourlyRegime(), ColombiaFormalRegime())
 }
 
 
@@ -32,6 +34,7 @@ __all__ = [
     "PayrollRegime",
     "InformalRegime",
     "UsHourlyRegime",
+    "ColombiaFormalRegime",
     "UnknownRegime",
     "get_regime",
     "available_regimes",

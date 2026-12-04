@@ -5,9 +5,26 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../config/api';
 import { Page } from '../models/page';
 
-export type PayType = 'hourly' | 'daily';
+export type PayType = 'hourly' | 'daily' | 'monthly';
 
-export interface Employee {
+export type ContractType = 'indefinido' | 'fijo' | 'obra_labor' | 'aprendiz';
+/** Clase de riesgo de la ARL. La construcción suele ir en la V. */
+export type ArlClass = 'i' | 'ii' | 'iii' | 'iv' | 'v';
+
+/** Datos que solo pide la nómina formal colombiana. */
+export interface FormalPayrollFields {
+  contract_type: ContractType | '';
+  monthly_salary: string;
+  integral_salary: boolean;
+  arl_risk_class: ArlClass | '';
+  eps: string;
+  afp: string;
+  ccf: string;
+  hire_date: string | null;
+  termination_date: string | null;
+}
+
+export interface Employee extends FormalPayrollFields {
   id: number;
   document_id: string | null;
   full_name: string;
@@ -19,7 +36,7 @@ export interface Employee {
   active: boolean;
 }
 
-export interface EmployeeBody {
+export interface EmployeeBody extends Partial<FormalPayrollFields> {
   full_name: string;
   document_id: string | null;
   position: string;

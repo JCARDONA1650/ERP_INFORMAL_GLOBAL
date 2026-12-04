@@ -5,9 +5,23 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Employee } from '../../core/employees/employees.service';
 import { EmployeesPage } from './employees-page';
 
+/** Los campos de nómina formal van vacíos: esta empresa de prueba es de EE. UU. */
+const SIN_NOMINA_FORMAL = {
+  contract_type: '' as const,
+  monthly_salary: '0.00',
+  integral_salary: false,
+  arl_risk_class: '' as const,
+  eps: '',
+  afp: '',
+  ccf: '',
+  hire_date: null,
+  termination_date: null,
+};
+
 const ANA: Employee = {
   id: 3, document_id: 'A-1', full_name: 'Ana Gomez', position: 'Oficial', pay_type: 'hourly',
   hourly_rate: '20.00', daily_rate: '0.00', currency: 'USD', active: true,
+  ...SIN_NOMINA_FORMAL,
 };
 const page = (results: Employee[]) => ({ count: results.length, next: null, previous: null, results });
 
