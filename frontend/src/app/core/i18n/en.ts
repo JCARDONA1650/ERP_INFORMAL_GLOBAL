@@ -5,6 +5,27 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Parámetros legales ──
+  'Parámetros legales': 'Legal parameters',
+  'Vigentes el': 'In force on',
+  'Cambia la fecha para ver o editar los valores de otro año.':
+    'Change the date to see or edit another year’s values.',
+  'Valor de la empresa': 'Company value',
+  'volver al oficial': 'back to official',
+  heredado: 'inherited',
+  falta: 'missing',
+  Descartar: 'Discard',
+  'Bases del año': 'Yearly base figures',
+  Jornada: 'Working hours',
+  'Recargos y horas extra': 'Premiums and overtime',
+  'Seguridad social': 'Social security',
+  'Riesgos laborales (ARL)': 'Occupational risk (ARL)',
+  Parafiscales: 'Payroll taxes',
+  Prestaciones: 'Statutory benefits',
+  Topes: 'Caps',
+  'Horas extra (FLSA)': 'Overtime (FLSA)',
+  'Salario mínimo': 'Minimum wage',
+
   // ── Modos de liquidación ──
   'Modo de liquidación': 'Payroll mode',
   Modo: 'Mode',
