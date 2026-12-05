@@ -14,6 +14,7 @@ PASSWORD = "Clave-de-prueba-123"
 
 class ApiAuthTests(TenantAPITestCase):
     def setUp(self):
+        super().setUp()
         cache.clear()  # reinicia el límite de peticiones entre pruebas
         User = get_user_model()
         self.client = APIClient()
@@ -68,6 +69,7 @@ class ApiAuthTests(TenantAPITestCase):
 
 class PermissionTests(TenantAPITestCase):
     def setUp(self):
+        super().setUp()
         User = get_user_model()
         self.rf = RequestFactory()
         self.sup = User.objects.create_user("sup", password="x")

@@ -26,6 +26,7 @@ def png(name="f.png", size=(4, 4)):
 @override_settings(MEDIA_ROOT=_MEDIA)
 class ScanApiTests(TenantAPITestCase):
     def setUp(self):
+        super().setUp()
         cache.clear()
         self.project = Project.objects.create(name="Montego")
         self.site = ProjectSite.objects.create(

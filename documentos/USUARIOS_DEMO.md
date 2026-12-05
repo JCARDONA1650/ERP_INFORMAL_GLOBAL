@@ -14,6 +14,9 @@ docker compose exec web python manage.py seed_demo
 ```
 
 El comando es idempotente: si los datos ya existen, los actualiza en lugar de duplicarlos.
+Además de las empresas, deja **asistencia de noviembre y diciembre de 2026 y las nóminas
+ya liquidadas**: la semana de la FLSA en la empresa de Estados Unidos y, en la colombiana,
+noviembre en informal, la primera quincena de diciembre en formal y la prima del semestre.
 
 ---
 
@@ -46,7 +49,7 @@ vencimiento de todas las empresas. **No** entra a la operación diaria de ningun
 | Zona horaria | `America/New_York` (Florida) |
 | Idioma inicial | `en` (English) |
 | EIN | `00-0000000` (ficticio) |
-| Régimen por defecto | `us_hourly` |
+| Modos que incluye su plan | `informal` y `us_hourly` (el modo se elige en cada periodo) |
 | URL | `http://localhost:4200/ambugroup/inicio` |
 
 ### Suscripción
@@ -109,7 +112,7 @@ debe liquidar **40 h a tarifa normal + 5 h a 1.5×** (FLSA, 29 U.S.C. §207).
 | Zona horaria | `America/Bogota` |
 | Idioma inicial | `es` (Español) |
 | NIT | `900.000.000-0` (ficticio) |
-| Régimen por defecto | `co_formal` |
+| Modos que incluye su plan | `informal`, `co_formal` y las prestaciones (el modo se elige en cada periodo) |
 | URL | `http://localhost:4200/construandinas/inicio` |
 
 ### Suscripción

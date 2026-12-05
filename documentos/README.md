@@ -14,6 +14,8 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [PARAMETROS_LEGALES.md](PARAMETROS_LEGALES.md) | Las cifras legales como datos que mantiene el área de nómina, en dos niveles y por fecha de vigencia |
 | [FASE_6_NOMINA_COLOMBIA.md](FASE_6_NOMINA_COLOMBIA.md) | Cierre de la Fase 6: nómina formal colombiana, novedades y costo real para la empresa |
 | [FASE_7_PRESTACIONES.md](FASE_7_PRESTACIONES.md) | Cierre de la Fase 7: prima, cesantías, intereses, vacaciones y liquidación definitiva como periodos propios |
+| [FASE_8_CIERRE.md](FASE_8_CIERRE.md) | Cierre de la Fase 8: datos de demostración, los dos recorridos completos, la revisión de seguridad y el despliegue |
+| [MANUAL_SUPER_ADMIN.md](MANUAL_SUPER_ADMIN.md) | Manual de quien administra la plataforma: empresas, planes, vencimientos y bloqueo |
 
 ## Origen del código
 
@@ -36,7 +38,11 @@ se le aplica ningún cambio. Todo el trabajo de la versión global ocurre aquí.
 - **Fase 7 — Prestaciones sociales:** hecha en desarrollo (prima, cesantías, intereses,
   vacaciones y liquidación definitiva como periodos propios, reporte de provisionado frente a
   liquidado y certificación laboral). **Misma advertencia: se valida antes de desplegarla.**
-- Siguiente: Fase 8 — datos de demostración, pruebas de extremo a extremo y despliegue.
+- **Fase 8 — Cierre:** hecha (comando `seed_demo`, los dos recorridos completos de extremo a
+  extremo, revisión de aislamiento entre empresas y despliegue revisado).
+
+Las ocho fases del plan están cerradas. **La nómina colombiana y sus prestaciones no se
+despliegan sin validarlas con el área de nómina sobre periodos reales.**
 
 ## Ramas
 

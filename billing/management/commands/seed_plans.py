@@ -7,7 +7,27 @@ Admin, no desde el código. El comando es idempotente: se puede volver a correr.
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from billing.models import REGIME_CO_FORMAL, REGIME_INFORMAL, REGIME_US_HOURLY, Plan
+from billing.models import (
+    REGIME_CO_CESANTIAS,
+    REGIME_CO_FORMAL,
+    REGIME_CO_INTERESES,
+    REGIME_CO_LIQUIDACION,
+    REGIME_CO_PRIMA,
+    REGIME_CO_VACACIONES,
+    REGIME_INFORMAL,
+    REGIME_US_HOURLY,
+    Plan,
+)
+
+# Quien liquida nómina legal colombiana también paga prima, cesantías y
+# liquidaciones: no tendría sentido venderle lo uno sin lo otro.
+PRESTACIONES_CO = [
+    REGIME_CO_PRIMA,
+    REGIME_CO_CESANTIAS,
+    REGIME_CO_INTERESES,
+    REGIME_CO_VACACIONES,
+    REGIME_CO_LIQUIDACION,
+]
 
 PLANES = [
     {
@@ -23,7 +43,7 @@ PLANES = [
         "description": "Varias obras a la vez y nómina legal colombiana.",
         "max_projects": 10, "max_supervisors": 8, "max_admins": 2, "max_hr_users": 2,
         "max_employees_total": 300, "max_employees_per_project": 60, "max_payrolls_per_month": 2,
-        "allowed_regimes": [REGIME_INFORMAL, REGIME_CO_FORMAL],
+        "allowed_regimes": [REGIME_INFORMAL, REGIME_CO_FORMAL, *PRESTACIONES_CO],
         "features": {"finance": True, "reports_pdf": True},
     },
     {
@@ -31,7 +51,7 @@ PLANES = [
         "description": "Sin tope de obras ni de personal.",
         "max_projects": None, "max_supervisors": None, "max_admins": 5, "max_hr_users": 5,
         "max_employees_total": None, "max_employees_per_project": None, "max_payrolls_per_month": 4,
-        "allowed_regimes": [REGIME_INFORMAL, REGIME_CO_FORMAL],
+        "allowed_regimes": [REGIME_INFORMAL, REGIME_CO_FORMAL, *PRESTACIONES_CO],
         "features": {"finance": True, "reports_pdf": True, "api": True},
     },
     {
@@ -58,12 +78,16 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        hablar = options.get("verbosity", 1) >= 1
         for datos in PLANES:
             plan, creado = Plan.objects.update_or_create(
                 code=datos["code"], defaults={k: v for k, v in datos.items() if k != "code"}
             )
             verbo = "creado" if creado else "actualizado"
-            self.stdout.write(f"{verbo}: {plan.code} · {plan.name}")
+            if hablar:
+                self.stdout.write(f"{verbo}: {plan.code} · {plan.name}")
+        if not hablar:
+            return
         self.stdout.write(
             self.style.WARNING(
                 "Los planes quedan SIN PRECIO. Cárgalos desde el panel de Super Admin "

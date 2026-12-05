@@ -19,6 +19,7 @@ TZ = ZoneInfo("America/New_York")
 
 class ReportTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.project = Project.objects.create(name="Montego")
         self.a = Employee.objects.create(full_name="Ana Gomez", hourly_rate="20")

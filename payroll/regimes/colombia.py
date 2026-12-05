@@ -236,9 +236,11 @@ class ColombiaFormalRegime(PayrollRegime):
             ("recargo_dominical", franjas.ordinarias[DOMINICAL_DIURNA], ctx.recargo_dominical,
              "recargo sobre la hora ordinaria"),
         ]
-        # Una hora dominical nocturna lleva los dos recargos.
+        # Una hora dominical nocturna lleva los dos recargos. Si falta alguno de
+        # los dos no se inventa la mitad: se deja sin liquidar y lo dice el aviso
+        # de parámetros incompletos.
         nocturnaDominical = franjas.ordinarias[DOMINICAL_NOCTURNA]
-        if nocturnaDominical > 0:
+        if nocturnaDominical > 0 and None not in (ctx.recargo_dominical, ctx.recargo_nocturno):
             recargos.append(
                 ("recargo_dominical", nocturnaDominical,
                  ctx.recargo_dominical + ctx.recargo_nocturno, "dominical y nocturna"),

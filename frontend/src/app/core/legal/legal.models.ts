@@ -16,6 +16,8 @@ export interface LegalField {
   group: string;
   help: string;
   required: boolean;
+  /** Tope del porcentaje. Nulo = el de siempre, 100. */
+  maximum: string | null;
 }
 
 export interface LegalSetSummary {

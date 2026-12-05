@@ -240,6 +240,30 @@ class PanelSuperAdminTests(TenantAPITestCase):
     def test_sin_sesion_tampoco(self):
         self.assertEqual(self.client.get(f"{ADMIN}/plans/").status_code, 401)
 
+    def test_crear_una_empresa_no_obliga_a_teclear_lo_que_decide_el_pais(self):
+        """Moneda, zona horaria e idioma salen del país: pedirlos permitiría una
+        empresa de Florida que cobra en pesos."""
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/",
+            {"name": "AmbuGroup LLC", "slug": "ambugroup", "country": "US"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["currency"], "USD")
+        self.assertEqual(r.data["timezone"], "America/New_York")
+        self.assertEqual(r.data["language"], "en")
+
+    def test_una_moneda_inventada_se_rechaza_con_400(self):
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/",
+            {"name": "Rara", "slug": "rara", "country": "US", "currency": "XXX"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("currency", r.data)
+
     def test_crea_un_plan_y_lo_cotiza_en_dos_monedas(self):
         self.client.force_authenticate(self.root)
         r = self.client.post(

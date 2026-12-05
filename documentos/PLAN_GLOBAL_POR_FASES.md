@@ -701,19 +701,29 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 
 ---
 
-### Fase 8 — Cierre: datos demo, pruebas de extremo a extremo y despliegue
+### Fase 8 — Cierre: datos demo, pruebas de extremo a extremo y despliegue ✅ *(hecha)*
 
-**Rama:** `feature/global-release`
+**Rama:** `feature/global-release` · cierre en [FASE_8_CIERRE.md](FASE_8_CIERRE.md)
 
-| Tarea | Detalle |
+| Tarea | Cómo quedó |
 |---|---|
-| Comando `seed_demo` que crea las dos empresas de `USUARIOS_DEMO.md` | `tenants/management/commands/seed_demo.py` |
-| Pruebas de extremo a extremo de los dos recorridos (CO y US) | — |
-| Revisión de seguridad: fuga entre empresas, 402, límites | `/security-review` |
-| Cobertura ≥ la actual, CI en verde | `.github/workflows/ci.yml` |
-| `docker-compose.prod.yml` con el cron de vencimientos | `deploy/` |
-| README global y manual de Super Admin | `documentos/` |
-| Actualización del documento académico con el alcance multipaís | — |
+| Comando `seed_demo` que crea las dos empresas de `USUARIOS_DEMO.md` | `tenants/management/commands/seed_demo.py`, idempotente y **bloqueado con `DJANGO_DEBUG=0`** |
+| Pruebas de extremo a extremo de los dos recorridos (CO y US) | `api/tests_e2e.py`: de crear la empresa a pagar la nómina, por la API y sin atajos |
+| Revisión de seguridad: fuga entre empresas, 402, límites | La barrida de aislamiento cubre 30 rutas de lectura y 8 de escritura; cinco defectos encontrados y corregidos |
+| Cobertura ≥ la actual, CI en verde | 681 pruebas de backend y 211 de frontend; CI sin cambios |
+| `docker-compose.prod.yml` con el cron de vencimientos | Ya existía desde la Fase 4 (servicio `notifier`); revisado entero |
+| README global y manual de Super Admin | [README](../README.md) y [MANUAL_SUPER_ADMIN.md](MANUAL_SUPER_ADMIN.md) |
+| Actualización del documento académico con el alcance multipaís | **Pendiente**: vive fuera de este repositorio |
+
+**Defectos que encontró la revisión** (todos con prueba de regresión)
+
+- La zona horaria de la empresa se perdía al liquidar fuera de una petición: un turno diurno
+  de Bogotá salía con horas nocturnas inventadas.
+- El middleware desactivaba la zona horaria al terminar en vez de devolver la anterior.
+- Un domingo de noche sin recargos cargados tumbaba la liquidación entera.
+- Los porcentajes estaban topados en 100 y el recargo dominical nocturno del 150 % no se
+  podía escribir.
+- Crear una empresa exigía teclear la moneda y la zona horaria que ya decide el país.
 
 ---
 

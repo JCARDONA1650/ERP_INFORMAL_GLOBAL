@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from billing.models import Plan, PlanPrice, Subscription, SubscriptionEvent
+from core.constants import CURRENCY_CHOICES
 from billing.services import current_subscription, usage_for
 from tenants.models import Company
 
@@ -35,6 +36,13 @@ class CompanySerializer(serializers.ModelSerializer):
     subscription = serializers.SerializerMethodField()
     usage = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
+    # La moneda sale del país si no se manda, igual que la zona horaria y el
+    # idioma, que el modelo ya deja opcionales. Pedirla obligatoria hacía teclear
+    # lo que ya se sabe y abría la puerta a una empresa de Florida que cobra en
+    # pesos. Sigue siendo una lista cerrada: lo que no se puede es omitirla.
+    currency = serializers.ChoiceField(
+        choices=CURRENCY_CHOICES, required=False, allow_blank=True
+    )
 
     class Meta:
         model = Company

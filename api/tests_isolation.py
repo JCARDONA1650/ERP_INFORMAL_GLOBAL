@@ -101,6 +101,11 @@ class CrossCompanyIsolationTests(TenantAPITestCase):
             "reports/attendance/xlsx/",
             "reports/finance/ledger/xlsx/",
             f"reports/finance/{self.proj_b.pk}/xlsx/",
+            "reports/benefits/xlsx/?date_from=2026-01-01&date_to=2026-12-31",
+            f"reports/certificate/{self.emp_b.pk}/",
+            "legal/parameters/",
+            "payroll/novelties/",
+            "billing/status/",
             "dashboard/",
             "users/",
             f"users/{self.adm_b.pk}/",
@@ -124,6 +129,11 @@ class CrossCompanyIsolationTests(TenantAPITestCase):
             ("post", "finance/incomes/", {"project": self.proj_b.pk, "date": "2026-12-01", "amount": "1"}),
             ("patch", f"employees/{self.emp_b.pk}/", {"position": "x"}),
             ("post", f"users/{self.adm_b.pk}/reset-password/", {}),
+            ("post", "payroll/novelties/", {
+                "employee": self.emp_b.pk, "kind": "vacaciones",
+                "start_date": "2026-12-01", "end_date": "2026-12-05",
+            }),
+            ("put", "legal/parameters/", {"effective_from": "2026-01-01", "values": {}}),
         ]
         for method, ruta, payload in casos:
             with self.subTest(ruta=f"{method} {ruta}"):

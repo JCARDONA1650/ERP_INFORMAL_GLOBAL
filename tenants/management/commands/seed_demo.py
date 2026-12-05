@@ -1,0 +1,464 @@
+"""Crea las dos empresas de demostración de `documentos/USUARIOS_DEMO.md`.
+
+Una de Estados Unidos y una de Colombia, con sus usuarios, obras, trabajadores,
+asistencia y nóminas, para poder ver funcionando la multiempresa, los planes,
+el vencimiento y los dos regímenes de nómina sin teclear nada.
+
+    python manage.py seed_demo
+
+Es idempotente: se puede volver a correr y actualiza en vez de duplicar.
+
+**Solo para desarrollo.** Las contraseñas están en el repositorio, así que el
+comando se niega a ejecutarse con `DJANGO_DEBUG=0`. Las cifras legales que
+carga para Colombia son de demostración —el decreto del año lo carga el área de
+nómina desde la aplicación— y están marcadas como tales.
+"""
+import datetime as dt
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from attendance.models import Attendance
+from billing.models import Plan
+from billing.services import activate, current_subscription
+from legal.models import LegalParameterSet
+from payroll.models import (
+    REGIME_CO_FORMAL,
+    REGIME_CO_PRIMA,
+    REGIME_INFORMAL,
+    REGIME_US_HOURLY,
+    PayrollPeriod,
+)
+from payroll.novelties import INCAPACIDAD_GENERAL, PayrollNovelty
+from payroll.services import recalculate_period
+from projects.models import Project, ProjectSite
+from tenants.context import tenant_context
+from tenants.models import ROLE_ADMINISTRADOR, ROLE_RRHH, ROLE_SUPERVISOR, Company
+from tenants.services import set_role
+from workers.models import (
+    CONTRACT_APRENDIZ,
+    CONTRACT_INDEFINIDO,
+    CONTRACT_OBRA,
+    PAY_DAILY,
+    PAY_HOURLY,
+    PAY_MONTHLY,
+    Employee,
+    RateHistory,
+)
+
+User = get_user_model()
+
+SUPERADMIN = ("superadmin", "SuperAdmin.Demo-2026", "superadmin@informalerp.test")
+
+# Salario mínimo de demostración. Es el del decreto de 2025: sirve para que las
+# cifras de la demo sean verosímiles, no para liquidar. El del año lo carga el
+# área de nómina en «Parámetros legales».
+SMMLV = Decimal("1423500")
+AUXILIO = Decimal("200000")
+
+DICIEMBRE = dt.date(2026, 12, 1)
+QUINCENA = (dt.date(2026, 12, 1), dt.date(2026, 12, 15))
+SEMANA_FLSA = (dt.date(2026, 12, 7), dt.date(2026, 12, 13))
+NOVIEMBRE = (dt.date(2026, 11, 1), dt.date(2026, 11, 30))
+SEMESTRE_2 = (dt.date(2026, 7, 1), dt.date(2026, 12, 31))
+
+
+# ───────────────── Estados Unidos ─────────────────
+
+AMBU = {
+    "name": "AmbuGroup LLC", "slug": "ambugroup", "country": "US", "language": "en",
+    "tax_id": "00-0000000", "address": "Miami, FL",
+    "contact_email": "office@ambugroup.test",
+}
+AMBU_USUARIOS = [
+    ("us.admin", ROLE_ADMINISTRADOR, None),
+    ("us.hr", ROLE_RRHH, None),
+    ("us.sup1", ROLE_SUPERVISOR, "montego-bay-residences"),
+    ("us.sup2", ROLE_SUPERVISOR, "doral-warehouse"),
+]
+AMBU_CLAVE = "Ambu.Demo-2026"
+AMBU_OBRAS = [
+    ("Montego Bay Residences", "montego-bay-residences", "480000",
+     "25.7617", "-80.1918", 150, "Miami, FL"),
+    ("Doral Warehouse", "doral-warehouse", "310000",
+     "25.8195", "-80.3553", 200, "Doral, FL"),
+    ("Hialeah Remodel", "hialeah-remodel", "95000",
+     "25.8576", "-80.2781", 120, "Hialeah, FL"),
+]
+# código, nombre, tarifa/hora, obra
+AMBU_TRABAJADORES = [
+    ("US-001", "John Carter", "26.00", 0),
+    ("US-002", "Maria Lopez", "24.00", 0),
+    ("US-003", "David Brooks", "22.00", 0),
+    ("US-004", "Samuel Pierce", "20.00", 0),   # cambio de tarifa a mitad de quincena
+    ("US-005", "Anthony Ruiz", "19.00", 1),
+    ("US-006", "Peter Navarro", "18.00", 1),
+    ("US-007", "Luis Ferrer", "21.00", 1),
+    ("US-008", "Kevin Doyle", "18.50", 2),
+]
+AMBU_POR_DIA = [
+    ("US-101", "Robert Keane", "220.00", 0),
+    ("US-102", "Thomas Hale", "220.00", 1),
+]
+
+
+# ───────────────── Colombia ─────────────────
+
+ANDINAS = {
+    "name": "Construcciones Andinas S.A.S.", "slug": "construandinas", "country": "CO",
+    "language": "es", "tax_id": "900.000.000-0", "address": "Bogotá D.C.",
+    "contact_email": "contacto@construandinas.test",
+}
+ANDINAS_USUARIOS = [
+    ("co.admin", ROLE_ADMINISTRADOR, None),
+    ("co.rrhh", ROLE_RRHH, None),
+    ("co.sup1", ROLE_SUPERVISOR, "torre-chapinero"),
+    ("co.sup2", ROLE_SUPERVISOR, "via-soacha-tramo-2"),
+]
+ANDINAS_CLAVE = "Andinas.Demo-2026"
+ANDINAS_OBRAS = [
+    ("Torre Chapinero", "torre-chapinero", "2400000000",
+     "4.6486", "-74.0628", 150, "Bogotá D.C."),
+    ("Vía Soacha Tramo 2", "via-soacha-tramo-2", "1150000000",
+     "4.5794", "-74.2168", 300, "Soacha, Cundinamarca"),
+    ("Remodelación Kennedy", "remodelacion-kennedy", "180000000",
+     "4.6280", "-74.1500", 120, "Bogotá D.C."),
+]
+# código, nombre, salario (en SMMLV), contrato, obra, qué prueba
+ANDINAS_MENSUALES = [
+    ("CO-001", "Carlos Mejía", 1, CONTRACT_INDEFINIDO, 0, "auxilio y aportes completos"),
+    ("CO-002", "Diana Restrepo", Decimal("2.5"), CONTRACT_INDEFINIDO, 0, "sin auxilio: supera 2 SMMLV"),
+    ("CO-003", "Jorge Patiño", Decimal("1.2"), CONTRACT_OBRA, 1, "liquidación al terminar la obra"),
+    ("CO-004", "Marta Quintero", 1, CONTRACT_INDEFINIDO, 0, "recargos nocturnos y extras"),
+    ("CO-005", "Hernán Lozano", 1, CONTRACT_INDEFINIDO, 1, "tres días de incapacidad general"),
+    ("CO-006", "Paula Guzmán", 5, CONTRACT_INDEFINIDO, 0, "Fondo de Solidaridad Pensional"),
+    ("CO-007", "Ricardo Salas", 14, CONTRACT_INDEFINIDO, 0, "salario integral"),
+    ("CO-008", "Laura Bernal", 1, CONTRACT_APRENDIZ, 2, "contrato de aprendizaje"),
+]
+# código, nombre, tarifa/hora, obra  → se liquidan en régimen informal
+ANDINAS_POR_HORA = [
+    ("CO-009", "Andrés Vela", "9500", 1),
+    ("CO-010", "Sofía Cárdenas", "9000", 1),
+    ("CO-011", "Mauricio Peña", "10500", 2),
+    ("CO-012", "Elena Rojas", "8800", 2),
+]
+EPS, AFP, CCF = "Sura", "Porvenir", "Compensar"
+
+# Lo que cambia con el decreto del año y por eso no está en `seed_legal`.
+LEGAL_DEMO_CO = {
+    "smmlv": str(SMMLV),
+    "auxilio_transporte": str(AUXILIO),
+    "jornada_semanal_horas": "48",
+    "jornada_diaria_horas": "8",
+}
+
+
+class Command(BaseCommand):
+    help = "Crea las dos empresas de demostración (solo con DJANGO_DEBUG=1)."
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        self.verbose = options.get("verbosity", 1) >= 1
+        if not settings.DEBUG:
+            raise CommandError(
+                "seed_demo solo corre en desarrollo: sus contraseñas están en el "
+                "repositorio. Con DJANGO_DEBUG=0 no se ejecuta."
+            )
+
+        call_command("seed_plans", verbosity=0)
+        # Con --force porque la demo necesita el juego completo: si el entorno
+        # tiene uno a medias, la nómina colombiana no podría liquidar.
+        call_command("seed_legal", "--force", verbosity=0)
+
+        self._superadmin()
+        ambu = self._ambugroup()
+        andinas = self._andinas()
+        self._resumen(ambu, andinas)
+
+    def say(self, texto, estilo=None):
+        """Respeta --verbosity 0: el comando también se llama desde las pruebas."""
+        if self.verbose:
+            self.stdout.write(estilo(texto) if estilo else texto)
+
+    # ── cuentas ──
+
+    def _superadmin(self):
+        username, clave, correo = SUPERADMIN
+        usuario, _ = User.objects.update_or_create(
+            username=username,
+            defaults={"email": correo, "is_staff": True, "is_superuser": True},
+        )
+        usuario.set_password(clave)
+        usuario.save()
+        self._sin_cambio_de_clave(usuario)
+        self.say(f"Super Admin: {username}")
+        return usuario
+
+    @staticmethod
+    def _sin_cambio_de_clave(usuario):
+        """La demo entra directo. En producción el alta siempre es temporal."""
+        from accounts.models import UserProfile
+
+        UserProfile.objects.update_or_create(
+            user=usuario, defaults={"must_change_password": False}
+        )
+
+    def _usuario(self, username, clave, company, role) -> User:
+        usuario, _ = User.objects.update_or_create(
+            username=username, defaults={"email": f"{username}@informalerp.test"}
+        )
+        usuario.set_password(clave)
+        usuario.save()
+        self._sin_cambio_de_clave(usuario)
+        set_role(usuario, company, role)
+        return usuario
+
+    # ── piezas comunes ──
+
+    def _contratar(self, company, codigo, desde, hasta, grace_days, notas) -> None:
+        """Contrata el plan solo si no está ya contratado igual.
+
+        Volver a llamar a `activate` crearía una suscripción nueva y cancelaría
+        la anterior: el comando dejaría de ser idempotente en la bitácora.
+        """
+        plan = Plan.objects.get(code=codigo)
+        vigente = current_subscription(company)
+        if vigente and vigente.plan_id == plan.pk and vigente.end_date == hasta:
+            return
+        activate(
+            company, plan, start_date=desde, end_date=hasta,
+            grace_days=grace_days, notes=notas,
+        )
+
+    @staticmethod
+    def _empresa(datos) -> Company:
+        company, _ = Company.objects.update_or_create(
+            slug=datos["slug"],
+            defaults={k: v for k, v in datos.items() if k != "slug"},
+        )
+        return company
+
+    @staticmethod
+    def _obra(nombre, slug, valor, lat, lon, radio, direccion) -> Project:
+        proyecto, _ = Project.objects.update_or_create(
+            slug=slug,
+            defaults={
+                "name": nombre, "contract_value": valor,
+                "work_days": [0, 1, 2, 3, 4, 5], "photo_required": False,
+            },
+        )
+        ProjectSite.objects.update_or_create(
+            project=proyecto,
+            defaults={
+                "latitude": lat, "longitude": lon, "radius_m": radio, "address": direccion,
+            },
+        )
+        return proyecto
+
+    @staticmethod
+    def _trabajador(codigo, nombre, obra, **extra) -> Employee:
+        empleado, _ = Employee.objects.update_or_create(
+            document_id=codigo, defaults={"full_name": nombre, **extra}
+        )
+        obra.employees.add(empleado)
+        return empleado
+
+    @staticmethod
+    def _jornada(proyecto, empleado, dia, desde, horas, zona):
+        entrada = dt.datetime.combine(dia, dt.time(desde), tzinfo=zona)
+        salida = entrada + dt.timedelta(hours=horas)
+        Attendance.objects.update_or_create(
+            project=proyecto, employee=empleado, date=dia,
+            defaults={"check_in": entrada, "check_out": salida, "in_zone": True},
+        )
+
+    @staticmethod
+    def _periodo(inicio, fin, regime, usuario, **extra) -> PayrollPeriod:
+        """Se llama dentro de `tenant_context`: la empresa la pone el contexto."""
+        periodo, _ = PayrollPeriod.objects.get_or_create(
+            start_date=inicio, end_date=fin, regime=regime, project=None,
+            defaults={"created_by": usuario, **extra},
+        )
+        if periodo.is_open:
+            recalculate_period(periodo, usuario)
+        return periodo
+
+    # ── Estados Unidos ──
+
+    def _ambugroup(self) -> Company:
+        company = self._empresa(AMBU)
+        self._contratar(
+            company, "us-pro", DICIEMBRE, dt.date(2027, 3, 15), 0,
+            "Suscripción de demostración.",
+        )
+        zona = ZoneInfo(company.timezone)
+
+        with tenant_context(company):
+            obras = [self._obra(*datos) for datos in AMBU_OBRAS]
+            porSlug = {o.slug: o for o in obras}
+
+            usuarios = {}
+            for username, role, obraSlug in AMBU_USUARIOS:
+                usuario = self._usuario(username, AMBU_CLAVE, company, role)
+                usuarios[username] = usuario
+                if obraSlug:
+                    porSlug[obraSlug].supervisors.add(usuario)
+
+            gente = []
+            for codigo, nombre, tarifa, indice in AMBU_TRABAJADORES:
+                gente.append(self._trabajador(
+                    codigo, nombre, obras[indice],
+                    pay_type=PAY_HOURLY, hourly_rate=tarifa, hire_date=dt.date(2026, 1, 15),
+                ))
+            for codigo, nombre, diaria, indice in AMBU_POR_DIA:
+                self._trabajador(
+                    codigo, nombre, obras[indice],
+                    pay_type=PAY_DAILY, daily_rate=diaria, hourly_rate="0",
+                    hire_date=dt.date(2026, 1, 15),
+                )
+
+            # US-004 sube de tarifa a mitad de la quincena: es lo que prueba
+            # que la nómina aplica cada tarifa a los días que le tocan.
+            RateHistory.objects.update_or_create(
+                employee=gente[3], effective_from=dt.date(2026, 12, 9),
+                defaults={"rate": "23.00"},
+            )
+
+            # Semana del 7 al 13: US-002 hace 45 horas pagadas y dispara la extra
+            # de la FLSA. Los turnos llevan una hora de más porque de lunes a
+            # viernes se descuenta el almuerzo.
+            for empleado in gente:
+                turno = 10 if empleado.document_id == "US-002" else 9
+                for i in range(5):
+                    self._jornada(
+                        empleado.projects.first(), empleado,
+                        SEMANA_FLSA[0] + dt.timedelta(days=i), 7, turno, zona,
+                    )
+
+            self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
+        return company
+
+    # ── Colombia ──
+
+    def _andinas(self) -> Company:
+        company = self._empresa(ANDINAS)
+        self._contratar(
+            company, "co-empresarial", DICIEMBRE, dt.date(2026, 12, 31), 3,
+            "Vence pronto a propósito: sirve para ver los avisos y el bloqueo.",
+        )
+        zona = ZoneInfo(company.timezone)
+
+        LegalParameterSet.objects.update_or_create(
+            country="CO", company=company, effective_from=dt.date(2026, 1, 1),
+            defaults={
+                "name": "Colombia 2026 · cifras de demostración",
+                "values": LEGAL_DEMO_CO,
+                "notes": (
+                    "Salario mínimo y auxilio del decreto de 2025, cargados solo para "
+                    "que la demostración cuadre. Antes de liquidar de verdad, cárgalos "
+                    "del decreto del año."
+                ),
+            },
+        )
+
+        with tenant_context(company):
+            obras = [self._obra(*datos) for datos in ANDINAS_OBRAS]
+            porSlug = {o.slug: o for o in obras}
+
+            usuarios = {}
+            for username, role, obraSlug in ANDINAS_USUARIOS:
+                usuario = self._usuario(username, ANDINAS_CLAVE, company, role)
+                usuarios[username] = usuario
+                if obraSlug:
+                    porSlug[obraSlug].supervisors.add(usuario)
+
+            mensuales = {}
+            for codigo, nombre, salarios, contrato, indice, _ in ANDINAS_MENSUALES:
+                mensuales[codigo] = self._trabajador(
+                    codigo, nombre, obras[indice],
+                    pay_type=PAY_MONTHLY, hourly_rate="0",
+                    monthly_salary=(SMMLV * Decimal(salarios)).quantize(Decimal("1")),
+                    integral_salary=(codigo == "CO-007"),
+                    contract_type=contrato, arl_risk_class="v",
+                    eps=EPS, afp=AFP, ccf=CCF, hire_date=dt.date(2026, 1, 15),
+                )
+            porHora = [
+                self._trabajador(
+                    codigo, nombre, obras[indice],
+                    pay_type=PAY_HOURLY, hourly_rate=tarifa, arl_risk_class="v",
+                    eps=EPS, afp=AFP, ccf=CCF, hire_date=dt.date(2026, 1, 15),
+                )
+                for codigo, nombre, tarifa, indice in ANDINAS_POR_HORA
+            ]
+
+            # CO-005: tres días de incapacidad al 66,67 %.
+            PayrollNovelty.objects.update_or_create(
+                employee=mensuales["CO-005"], kind=INCAPACIDAD_GENERAL,
+                start_date=dt.date(2026, 12, 2),
+                defaults={"end_date": dt.date(2026, 12, 4), "percentage": Decimal("66.67")},
+            )
+
+            self._asistencia_colombia(mensuales, porHora, zona)
+
+            # Noviembre informal y diciembre formal: los dos modos conviven.
+            self._periodo(*NOVIEMBRE, REGIME_INFORMAL, usuarios["co.admin"])
+            self._periodo(*QUINCENA, REGIME_CO_FORMAL, usuarios["co.admin"])
+            self._periodo(*SEMESTRE_2, REGIME_CO_PRIMA, usuarios["co.admin"])
+        return company
+
+    def _asistencia_colombia(self, mensuales, porHora, zona):
+        """Noviembre para el periodo informal y la quincena de diciembre para el formal.
+
+        En noviembre solo marcan los de por hora: son los que el régimen
+        informal sabe pagar. Los turnos llevan una hora de más porque de lunes a
+        viernes se descuenta el almuerzo.
+        """
+        for empleado in porHora:
+            obra = empleado.projects.first()
+            for i in range(5):  # última semana de noviembre
+                self._jornada(obra, empleado, dt.date(2026, 11, 23) + dt.timedelta(days=i), 7, 9, zona)
+
+        for empleado in list(mensuales.values()) + porHora:
+            obra = empleado.projects.first()
+            dia = QUINCENA[0]
+            while dia <= QUINCENA[1]:
+                if dia.weekday() < 5:
+                    if empleado.document_id == "CO-004":
+                        # Turno de noche de 20:00 a 6:00: deja recargo nocturno y
+                        # una hora extra sobre la jornada de ocho.
+                        self._jornada(obra, empleado, dia, 20, 10, zona)
+                    else:
+                        self._jornada(obra, empleado, dia, 7, 9, zona)
+                dia += dt.timedelta(days=1)
+
+    # ── salida ──
+
+    def _resumen(self, ambu, andinas):
+        if not self.verbose:
+            return
+        self.stdout.write(self.style.SUCCESS("\nEmpresas de demostración listas.\n"))
+        filas = [
+            ("—", SUPERADMIN[0], SUPERADMIN[1], "Super Admin"),
+            *[(ambu.slug, u, AMBU_CLAVE, r) for u, r, _ in AMBU_USUARIOS],
+            *[(andinas.slug, u, ANDINAS_CLAVE, r) for u, r, _ in ANDINAS_USUARIOS],
+        ]
+        ancho = max(len(f[0]) for f in filas)
+        for empresa, usuario, clave, rol in filas:
+            self.stdout.write(f"  {empresa:<{ancho}}  {usuario:<12} {clave:<22} {rol}")
+        self.stdout.write(
+            f"\n  http://localhost:4200/{ambu.slug}/inicio"
+            f"\n  http://localhost:4200/{andinas.slug}/inicio\n"
+        )
+        self.stdout.write(self.style.WARNING(
+            "Las cifras legales de Colombia son de demostración. Antes de liquidar de "
+            "verdad, carga el decreto del año en «Parámetros legales»."
+        ))
+        self.stdout.write(self.style.WARNING(
+            f"La suscripción de {andinas.slug} vence el 31/12/2026 con 3 días de gracia: "
+            "es a propósito, para ver los avisos y el bloqueo con 402."
+        ))

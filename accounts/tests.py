@@ -51,6 +51,7 @@ class AuthFlowTests(TenantTestCase):
 
 class RolesTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         from django.contrib.auth.models import Group
 
         self.User = get_user_model()

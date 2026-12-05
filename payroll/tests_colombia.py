@@ -515,3 +515,41 @@ class FinanzasTests(Base):
         gasto = periodo.expenses.get()
         self.assertEqual(gasto.amount, linea.employer_cost)
         self.assertNotEqual(gasto.amount, linea.total)
+
+
+class ParametrosIncompletosTests(Base):
+    """Cuando falta un valor legal se avisa; no se revienta ni se inventa."""
+
+    def sin_recargos(self):
+        valores = {k: v for k, v in PARAMETROS.items() if k != "recargos"}
+        LegalParameterSet.objects.filter(country="CO").update(values=valores)
+
+    def test_un_domingo_de_noche_sin_recargos_cargados_no_detiene_la_nomina(self):
+        """Antes se sumaban dos tasas nulas y la liquidación entera se caía."""
+        self.sin_recargos()
+        empleado = self.trabajador()
+        self.jornada(empleado, DOMINGO, 20, 4)  # domingo de 20:00 a medianoche
+
+        linea = self.liquidar().lines.get()
+        partidas = self.partidas(linea)
+        self.assertNotIn("recargo_dominical", partidas)
+        self.assertNotIn("recargo_nocturno", partidas)
+        self.assertTrue(any("Faltan" in a for a in linea.warnings), linea.warnings)
+
+
+class RelojDeLaEmpresaTests(Base):
+    """El cálculo usa la hora de la obra, la pida quien la pida."""
+
+    def test_se_liquida_con_la_hora_local_aunque_nadie_la_active(self):
+        """Un comando o una tarea programada no pasan por el middleware que la
+        activa. Sin esto, las cuatro horas de noche de Bogotá se clasificaban
+        con la hora de Greenwich y el recargo salía donde no era."""
+        empleado = self.trabajador()
+        self.jornada(empleado, LUNES_LLANO, 20, 4)  # 20:00 a medianoche
+
+        with timezone.override(None):
+            periodo = self.liquidar()
+
+        partidas = self.partidas(periodo.lines.get())
+        self.assertEqual(partidas["recargo_nocturno"].quantity, Decimal("4.0000"))
+        self.assertNotIn("recargo_dominical", partidas)

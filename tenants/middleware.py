@@ -41,11 +41,13 @@ class TenantMiddleware:
 
         request.company = company
         token = set_current_company(company)
-        timezone.activate(company.timezone)
         try:
-            return self.get_response(request)
+            # `override` devuelve la zona que hubiera antes en vez de desactivarla
+            # sin más: desactivar a ciegas pisa la que tuviera quien llamó, y en
+            # las pruebas y los comandos eso cambia de día las fechas.
+            with timezone.override(company.timezone):
+                return self.get_response(request)
         finally:
-            timezone.deactivate()
             reset_current_company(token)
 
     def process_view(self, request, view_func, view_args, view_kwargs):

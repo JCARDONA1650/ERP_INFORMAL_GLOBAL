@@ -95,6 +95,15 @@ def recalculate_period(period: PayrollPeriod, user=None) -> PayrollPeriod:
     con ajuste se deja en cero base para no perderlo.
     """
     _ensure_open(period)
+    # El cálculo se hace con el reloj de la empresa. En una petición lo activa el
+    # middleware, pero un comando o una tarea programada no pasan por ahí, y una
+    # hora nocturna de Bogotá clasificada en UTC se paga mal.
+    zona = period.company.timezone or timezone.get_current_timezone()
+    with timezone.override(zona):
+        return _recalculate(period, user)
+
+
+def _recalculate(period: PayrollPeriod, user) -> PayrollPeriod:
     regimen = get_regime(period.regime)
     # Una prestación se calcula sobre el tiempo vinculado, no sobre marcaciones:
     # recorrer un semestre de asistencia para eso sería trabajo en balde.
