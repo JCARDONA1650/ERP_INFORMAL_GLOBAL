@@ -36,9 +36,6 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
     @if (error(); as mensaje) {
       <p class="alert" role="alert">{{ mensaje }}</p>
     }
-    @if (guardado(); as mensaje) {
-      <p class="alert alert--ok">{{ mensaje }}</p>
-    }
 
     @if (datos(); as d) {
       <p class="muted sources">
@@ -126,11 +123,15 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
           @if (hayCambios()) {
             <button class="btn btn--ghost" type="button" (click)="descartar()">Descartar</button>
           }
-          <span class="muted">
-            Lo que guardes rige desde esa fecha en adelante. La mayoría de las cifras
-            cambian el 1 de enero, pero no todas: en Colombia la jornada y los recargos
-            cambian a mitad de año.
-          </span>
+          @if (guardado(); as mensaje) {
+            <span class="acciones__hecho" role="status">{{ mensaje }}</span>
+          } @else {
+            <span class="muted">
+              Lo que guardes rige desde esa fecha en adelante. La mayoría de las cifras
+              cambian el 1 de enero, pero no todas: en Colombia la jornada y los recargos
+              cambian a mitad de año.
+            </span>
+          }
         </div>
       </form>
     } @else if (!error()) {
@@ -222,6 +223,10 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
       display: flex;
       flex-direction: column;
       gap: 4px;
+      font-size: 13px;
+    }
+    .acciones__hecho {
+      color: var(--accent);
       font-size: 13px;
     }
     .acciones {
@@ -391,6 +396,7 @@ export class LegalParametersPage implements OnInit {
   }
 
   protected devolver(campo: LegalField): void {
+    this.guardado.set(null);
     this.api.revert(this.fecha(), campo.path).subscribe({
       next: () => {
         this.guardado.set(`«${campo.label}» vuelve al valor oficial del país.`);

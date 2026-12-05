@@ -11,6 +11,8 @@ export const GLOBAL_ENDPOINTS = [
   `${API_URL}/auth/`,
   `${API_URL}/health/`,
   `${API_URL}/admin/`,
+  // Los avisos son de la persona, no de una empresa: puede tenerlos de varias.
+  `${API_URL}/notifications/`,
 ];
 
 export const isGlobalEndpoint = (url: string): boolean =>

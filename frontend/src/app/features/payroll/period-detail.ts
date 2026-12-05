@@ -46,6 +46,17 @@ export class PeriodDetail implements OnInit {
    * ¿El pago sale de horas? En la nómina mensual y en las prestaciones no, y
    * entonces «Horas» y «Tarifa/h» solo enseñan ceros.
    */
+  /** «1 dic. al 15 dic. 2026», con los meses del idioma que se esté usando. */
+  protected rango(desde: string, hasta: string): string {
+    const dia = (iso: string, conAnio = false) =>
+      new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
+        day: 'numeric',
+        month: 'short',
+        ...(conAnio ? { year: 'numeric' } : {}),
+      });
+    return `${dia(desde)} — ${dia(hasta, true)}`;
+  }
+
   protected readonly regimeName = (code: string) =>
     REGIME_NAMES[code as PayrollRegime] ?? code;
 

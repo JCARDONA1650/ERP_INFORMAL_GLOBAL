@@ -101,3 +101,18 @@ class DatosDeDemostracionTests(TestCase):
         self.assertEqual(diciembre["recargos"]["dominical_festivo"], "90")
         # Lo de enero no se pierde al crear el juego de julio.
         self.assertEqual(diciembre["smmlv"], enero["smmlv"])
+
+    def test_reset_deja_la_base_como_recien_sembrada(self):
+        """Después de una revisión quedan empresas y obras de prueba: --reset
+        las borra y vuelve a crear solo la demostración."""
+        otra = Company.objects.create(name="QA Prueba", slug="qa-prueba", country="CO")
+        with tenant_context(otra):
+            Project.objects.create(name="Obra de prueba")
+
+        call_command("seed_demo", "--reset", verbosity=0)
+
+        self.assertFalse(Company.objects.filter(slug="qa-prueba").exists())
+        self.assertEqual(
+            set(Company.objects.values_list("slug", flat=True)),
+            {"ambugroup", "construandinas"},
+        )

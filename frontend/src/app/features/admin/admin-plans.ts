@@ -145,14 +145,14 @@ const LIMITES: { key: keyof Plan; label: string }[] = [
         <h2>Precio de {{ p.name }}</h2>
         <div class="field">
           <label for="currency">Moneda</label>
-          <select id="currency" formControlName="currency">
+          <select id="currency" formControlName="currency" (change)="traerPrecio()">
             <option value="COP">COP — peso colombiano</option>
             <option value="USD">USD — dólar</option>
           </select>
         </div>
         <div class="field">
           <label for="interval">Periodicidad</label>
-          <select id="interval" formControlName="interval">
+          <select id="interval" formControlName="interval" (change)="traerPrecio()">
             <option value="monthly">Mensual</option>
             <option value="yearly">Anual</option>
           </select>
@@ -302,16 +302,27 @@ export class AdminPlans implements OnInit {
   protected abrirPrecio(plan: Plan): void {
     this.error.set(null);
     this.ok.set(null);
-    // Con el precio que ya tiene: abrir en cero invita a teclear de nuevo lo
-    // que no se quería cambiar.
-    const moneda = plan.country === 'US' ? 'USD' : 'COP';
-    const actual = plan.prices?.find((p) => p.currency === moneda && p.interval === 'monthly');
     this.priceForm.reset({
-      currency: moneda,
+      currency: plan.country === 'US' ? 'USD' : 'COP',
       interval: 'monthly',
-      amount: Number(actual?.amount ?? 0),
+      amount: 0,
     });
     this.conPrecio.set(plan);
+    this.traerPrecio();
+  }
+
+  /**
+   * Trae a la casilla el precio que el plan ya tiene en esa moneda e
+   * intervalo. Se llama al abrir y cada vez que se cambia uno de los dos: sin
+   * esto, cambiar de pesos a dólares dejaba el importe en pesos y guardarlo
+   * ponía 450.000 dólares.
+   */
+  protected traerPrecio(): void {
+    const plan = this.conPrecio();
+    if (!plan) return;
+    const { currency, interval } = this.priceForm.getRawValue();
+    const actual = plan.prices?.find((p) => p.currency === currency && p.interval === interval);
+    this.priceForm.patchValue({ amount: Number(actual?.amount ?? 0) }, { emitEvent: false });
   }
 
   protected guardarPrecio(): void {

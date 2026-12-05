@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ManualProject, ManualScanService } from '../../core/attendance/manual-scan.service';
 import { haversineM } from '../../core/util/geo';
 import { CameraCapture } from '../../shared/camera-capture/camera-capture';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 /**
  * Marcación asistida: el Supervisor (de sus proyectos) o el Administrador registra ingreso
@@ -13,7 +14,7 @@ import { CameraCapture } from '../../shared/camera-capture/camera-capture';
  */
 @Component({
   selector: 'app-assisted-mark',
-  imports: [ReactiveFormsModule, CameraCapture],
+  imports: [ReactiveFormsModule, CameraCapture, PageHeader],
   templateUrl: './assisted-mark.html',
   styleUrl: './assisted-mark.scss',
 })

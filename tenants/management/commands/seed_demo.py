@@ -173,6 +173,17 @@ DESDE_JULIO = dt.date(2026, 7, 16)
 class Command(BaseCommand):
     help = "Crea las dos empresas de demostración (solo con DJANGO_DEBUG=1)."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset",
+            action="store_true",
+            help=(
+                "Borra antes TODAS las empresas y las vuelve a crear desde cero. "
+                "Sirve para dejar la demostración limpia después de una revisión: "
+                "se lleva por delante lo que se haya creado probando."
+            ),
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
         self.verbose = options.get("verbosity", 1) >= 1
@@ -181,6 +192,9 @@ class Command(BaseCommand):
                 "seed_demo solo corre en desarrollo: sus contraseñas están en el "
                 "repositorio. Con DJANGO_DEBUG=0 no se ejecuta."
             )
+
+        if options.get("reset"):
+            self._borrar_todo()
 
         call_command("seed_plans", verbosity=0)
         # Con --force porque la demo necesita el juego completo: si el entorno
@@ -191,6 +205,53 @@ class Command(BaseCommand):
         ambu = self._ambugroup()
         andinas = self._andinas()
         self._resumen(ambu, andinas)
+
+    def _borrar_todo(self) -> None:
+        """Deja la base sin empresas. Solo con --reset y solo en desarrollo.
+
+        El modelo protege a la empresa con `PROTECT` para que nadie borre un
+        cliente con nóminas dentro, así que hay que vaciarla por orden, de lo
+        que depende a lo que sostiene. Si mañana se añade un modelo colgado de
+        la empresa, hay que añadirlo aquí: la prueba
+        `test_reset_deja_la_base_como_recien_sembrada` falla si no se hace.
+        """
+        from attendance.models import Attendance, AttendanceScan, ProjectLunchRule
+        from billing.models import Subscription
+        from finance.models import ProjectExpense, ProjectIncome
+        from legal.models import LegalParameterSet
+        from payroll.models import PayrollLine, PayrollPeriod
+        from payroll.novelties import PayrollNovelty
+        from projects.models import Project, ProjectSite
+        from tenants.models import Membership
+        from workers.models import Employee, RateHistory
+
+        # De las hojas al tronco. Lo que cuelga por `CASCADE` de otra fila
+        # —las partidas de una línea, los eventos de una suscripción— se va con
+        # ella y no hace falta nombrarlo.
+        EN_ORDEN = (
+            AttendanceScan,
+            Attendance,
+            ProjectLunchRule,
+            # El gasto de nómina apunta a su periodo, así que va antes que él.
+            ProjectExpense,
+            ProjectIncome,
+            PayrollLine,
+            PayrollPeriod,
+            PayrollNovelty,
+            RateHistory,
+            Employee,
+            ProjectSite,
+            Project,
+            LegalParameterSet,
+            Subscription,
+            Membership,
+        )
+        for empresa in Company.objects.all():
+            for modelo in EN_ORDEN:
+                gestor = getattr(modelo, "all_objects", modelo.objects)
+                gestor.filter(company=empresa).delete()
+            self.say(f"borrada: {empresa.slug} · {empresa.name}", self.style.WARNING)
+            empresa.delete()
 
     def say(self, texto, estilo=None):
         """Respeta --verbosity 0: el comando también se llama desde las pruebas."""

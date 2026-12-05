@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -7,7 +7,10 @@ import { AppFooter } from '../../shared/footer/app-footer';
 import { LangSwitch } from '../../shared/lang-switch/lang-switch';
 import { NotificationsBell } from '../../shared/notifications-bell/notifications-bell';
 import { Logo } from '../../shared/logo/logo';
+import { NavIcon } from './nav-icon';
 import { NAV_ITEMS } from './nav';
+
+const MENU_PLEGADO = 'informal.menu.plegado';
 
 @Component({
   selector: 'app-shell',
@@ -19,12 +22,34 @@ import { NAV_ITEMS } from './nav';
     AppFooter,
     LangSwitch,
     NotificationsBell,
+    NavIcon,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
 export class Shell {
   private readonly auth = inject(AuthService);
+
+  /** Menú a iconos. Se recuerda: quien lo pliega lo quiere plegado mañana. */
+  protected readonly plegado = signal(this.leerPlegado());
+
+  protected alternarMenu(): void {
+    const nuevo = !this.plegado();
+    this.plegado.set(nuevo);
+    try {
+      localStorage.setItem(MENU_PLEGADO, nuevo ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: dura lo que la pestaña */
+    }
+  }
+
+  private leerPlegado(): boolean {
+    try {
+      return localStorage.getItem(MENU_PLEGADO) === '1';
+    } catch {
+      return false;
+    }
+  }
 
   protected readonly companies = inject(CompanyService);
   protected readonly user = this.auth.user;

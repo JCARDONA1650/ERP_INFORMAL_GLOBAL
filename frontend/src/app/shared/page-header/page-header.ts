@@ -1,4 +1,12 @@
-import { Component, input } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  afterNextRender,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /** Enlace de vuelta: «‹ Nómina» encima del título. */
@@ -27,7 +35,10 @@ export interface HeaderBack {
   selector: 'app-page-header',
   imports: [RouterLink],
   template: `
-    <header class="page-header">
+    <!-- Testigo: cuando sale de la pantalla, la cabecera está pegada arriba. -->
+    <div #testigo class="page-header__testigo" aria-hidden="true"></div>
+
+    <header class="page-header" [class.page-header--pegada]="pegada()">
       @if (back(); as volver) {
         <nav class="page-header__back">
           <a [routerLink]="volver.link">‹ {{ volver.label }}</a>
@@ -94,6 +105,26 @@ export interface HeaderBack {
       font-size: 0.9rem;
     }
 
+    .page-header__testigo {
+      height: 1px;
+    }
+
+    /* Pegada arriba se queda con lo imprescindible: en una pantalla larga, la
+       explicación ya se leyó y lo que hace falta es el título y los botones. */
+    .page-header--pegada {
+      padding-top: 0.6rem;
+      box-shadow: 0 6px 16px -12px #000;
+
+      .page-header__subtitle,
+      .page-header__back {
+        display: none;
+      }
+
+      .page-header__title {
+        font-size: 1.15rem;
+      }
+    }
+
     /* Vacío no ocupa: una pantalla sin distintivos no gana una fila en blanco. */
     .page-header__meta:not(:empty) {
       display: flex;
@@ -116,8 +147,29 @@ export interface HeaderBack {
     }
   `,
 })
-export class PageHeader {
+export class PageHeader implements OnDestroy {
   readonly title = input.required<string>();
   readonly subtitle = input('');
   readonly back = input<HeaderBack | null>(null);
+
+  /** Pegada arriba al desplazar: entonces se queda solo con el título. */
+  protected readonly pegada = signal(false);
+
+  private readonly testigo = viewChild.required<ElementRef<HTMLElement>>('testigo');
+  private observador?: IntersectionObserver;
+
+  constructor() {
+    afterNextRender(() => {
+      if (typeof IntersectionObserver === 'undefined') return;
+      this.observador = new IntersectionObserver(
+        ([entrada]) => this.pegada.set(!entrada.isIntersecting),
+        { threshold: 0 },
+      );
+      this.observador.observe(this.testigo().nativeElement);
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.observador?.disconnect();
+  }
 }

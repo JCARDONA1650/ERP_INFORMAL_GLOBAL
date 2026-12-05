@@ -41,7 +41,8 @@
       @for (c of currencies(); track c) {
         <p class="fin">
           <strong>{{ c }}</strong>
-          Ingresos {{ amount(f.incomes, c) }} · Gastos {{ amount(f.expenses, c) }}
+          <span>Ingresos {{ amount(f.incomes, c) }}</span> ·
+          <span>Gastos {{ amount(f.expenses, c) }}</span>
         </p>
       } @empty {
         <p class="muted">Aún no hay movimientos.</p>

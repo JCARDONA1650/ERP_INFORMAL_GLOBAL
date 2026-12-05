@@ -56,7 +56,8 @@
         <h2>Balance {{ cur }}</h2>
         <p class="card__value">{{ money(o.totals.balance[cur], cur) }}</p>
         <p class="muted">
-          Ingresos {{ money(o.totals.incomes[cur] ?? 0, cur) }} · Gastos {{ money(o.totals.expenses[cur] ?? 0, cur) }}
+          <span>Ingresos {{ money(o.totals.incomes[cur] ?? 0, cur) }}</span> ·
+          <span>Gastos {{ money(o.totals.expenses[cur] ?? 0, cur) }}</span>
         </p>
       </article>
     }

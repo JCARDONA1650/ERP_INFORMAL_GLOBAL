@@ -4,7 +4,7 @@
 
 @if (period(); as p) {
   <app-page-header
-    [title]="(p.start_date | date: 'd MMM') + ' al ' + (p.end_date | date: 'd MMM y')"
+    [title]="rango(p.start_date, p.end_date)"
     [subtitle]="p.project_name ?? 'Todos los proyectos'"
     [back]="{ label: 'Nómina', link: companies.link('nomina') }"
   >

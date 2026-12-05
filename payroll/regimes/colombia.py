@@ -15,7 +15,7 @@ actual de la empresa y que los revise quien hace la nómina.
 """
 import datetime as dt
 from collections import defaultdict
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
@@ -52,8 +52,14 @@ def tiene_salario_mensual(empleado) -> bool:
 
 
 def pesos(valor: Decimal) -> str:
-    """Un importe como se escribe en el detalle: 1.646.999, no 1646999."""
-    return f"{Decimal(valor):,.0f}".replace(",", ".")
+    """Un importe como se escribe en el detalle: 1.646.999, no 1646999.
+
+    Redondea como el resto de la aplicación —hacia arriba en el medio—, no como
+    Python por defecto: si no, el texto decía un peso menos que la columna de
+    al lado y parecía un error de cálculo.
+    """
+    entero = Decimal(valor).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    return f"{entero:,}".replace(",", ".")
 
 
 def porcentaje(tasa: Decimal) -> str:

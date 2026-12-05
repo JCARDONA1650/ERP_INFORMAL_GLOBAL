@@ -68,7 +68,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
                 }
               </td>
               <td class="usage">
-                {{ c.usage['max_projects'] }} obras · {{ c.usage['max_employees_total'] }} trabajadores
+                {{ c.usage['max_projects'] }} {{ c.usage['max_projects'] === 1 ? 'obra' : 'obras' }} ·
+                {{ c.usage['max_employees_total'] }}
+                {{ c.usage['max_employees_total'] === 1 ? 'trabajador' : 'trabajadores' }}
               </td>
               <td class="row-actions">
                 <button class="btn btn--ghost btn--sm" type="button" (click)="abrir('plan', c)">
@@ -105,7 +107,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
         <h2>Nueva empresa</h2>
         <div class="field">
           <label for="name">Nombre</label>
-          <input id="name" formControlName="name" />
+          <input id="name" formControlName="name" (input)="sugerirSlug()" />
         </div>
         <div class="field">
           <label for="slug">Identificador en la URL</label>
@@ -257,6 +259,25 @@ export class AdminCompanies implements OnInit {
       next: (c) => this.companies.set(c),
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),
     });
+  }
+
+  /**
+   * Propone el identificador a partir del nombre, mientras nadie lo haya
+   * tecleado a mano: «Construcciones Andinas S.A.S.» → «construcciones-andinas».
+   */
+  protected sugerirSlug(): void {
+    const slug = this.companyForm.controls.slug;
+    if (slug.dirty) return;
+    const propuesta = (this.companyForm.controls.name.value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .split('-')
+      .slice(0, 2)
+      .join('-');
+    slug.setValue(propuesta, { emitEvent: false });
   }
 
   protected abrir(dialogo: Exclude<Dialogo, null>, company?: AdminCompany): void {

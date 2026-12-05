@@ -423,6 +423,8 @@ export const EN_EXACT: Record<string, string> = {
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',
   Neto: 'Net',
+  'Plegar el menú': 'Collapse the menu',
+  'Desplegar el menú': 'Expand the menu',
   Acumulado: 'Cumulative',
   'La de la empresa.': "The company's.",
   'Precio contratado': 'Contracted price',
@@ -563,6 +565,7 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  [/^‹ (.+)$/, (m) => `‹ ${EN_EXACT[m[1]] ?? m[1]}`],
   [/^Gastos (.+)$/, 'Expenses {0}'],
   [/^por (.+) el (.+)$/, 'by {0} on {1}'],
   [/^más de (.+) h\/semana \(FLSA\)$/, 'over {0} h/week (FLSA)'],
