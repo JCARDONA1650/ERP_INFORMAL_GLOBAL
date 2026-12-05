@@ -113,7 +113,8 @@ describe('guards', () => {
   it('companyGuard rechaza una empresa a la que no se tiene acceso', () => {
     setUser('Administrador', ['demo']);
     const result = run(companyGuard, '/ajena/inicio', routeWith('ajena')) as UrlTree;
-    expect(router.serializeUrl(result)).toBe('/empresas');
+    // Lleva el slug pedido para poder decir a qué empresa no se tiene acceso.
+    expect(router.serializeUrl(result)).toBe('/empresas?sinAcceso=ajena');
     expect(companies.slug()).toBe('');
   });
 

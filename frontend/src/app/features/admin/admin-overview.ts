@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -7,7 +8,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
 
 @Component({
   selector: 'app-admin-overview',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   template: `
     <header class="page-head">
       <h1>Resumen de la plataforma</h1>
@@ -58,7 +59,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
                 <tr>
                   <td>{{ s.company_slug }}</td>
                   <td>{{ s.plan_name }}</td>
-                  <td>{{ s.end_date }}</td>
+                  <td>{{ s.end_date | date: 'dd/MM/yyyy' }}</td>
                   <td>{{ dias(s) }}</td>
                   <td>
                     <a class="btn btn--ghost btn--sm" routerLink="/_admin/empresas">Gestionar</a>
@@ -90,7 +91,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
                 <tr>
                   <td>{{ s.company_slug }}</td>
                   <td>{{ s.plan_name }}</td>
-                  <td>{{ s.end_date }}</td>
+                  <td>{{ s.end_date | date: 'dd/MM/yyyy' }}</td>
                   <td><span class="badge badge--danger">{{ estado(s) }}</span></td>
                   <td>
                     <a class="btn btn--ghost btn--sm" routerLink="/_admin/empresas">Reactivar</a>

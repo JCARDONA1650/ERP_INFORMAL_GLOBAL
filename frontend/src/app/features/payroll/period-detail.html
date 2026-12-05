@@ -8,7 +8,7 @@
   <header class="page-head" style="margin-top: 1rem">
     <h1>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</h1>
     <p class="muted">
-      {{ p.project_name ?? 'Todos los proyectos' }} ·
+      <span>{{ p.project_name ?? 'Todos los proyectos' }}</span> ·
       @if (p.status === 'OPEN') {
         <span class="badge badge--warn">Abierto</span>
       } @else {

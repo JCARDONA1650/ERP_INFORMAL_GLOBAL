@@ -423,6 +423,8 @@ export const EN_EXACT: Record<string, string> = {
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',
   Neto: 'Net',
+  abierto: 'open',
+  cerrado: 'closed',
   'Estás dentro de': 'You are inside',
   'como Super Admin, para dar soporte. Lo que hagas aquí lo hace la empresa y queda en su bitácora.':
     'as Super Admin, for support. What you do here is done by the company and stays in its audit log.',

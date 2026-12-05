@@ -1,7 +1,9 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { BillingService } from '../../core/billing/billing.service';
 import { BillingStatus, PlanLimit } from '../../core/billing/billing.models';
+import { PayrollRegime, REGIME_NAMES } from '../../core/payroll/payroll.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
@@ -11,6 +13,7 @@ const AVISO_DIAS = 30;
 
 @Component({
   selector: 'app-plan-page',
+  imports: [DatePipe],
   template: `
     <header class="page-head">
       <h1>Mi plan</h1>
@@ -45,7 +48,7 @@ const AVISO_DIAS = 30;
             </div>
             <div>
               <dt>Vence</dt>
-              <dd>{{ s.subscription?.end_date }}</dd>
+              <dd>{{ s.subscription?.end_date | date: 'dd/MM/yyyy' }}</dd>
             </div>
             @if (s.subscription?.price_amount) {
               <div>
@@ -82,7 +85,7 @@ const AVISO_DIAS = 30;
 
         <h2 class="plan-section">Nómina</h2>
         <p class="muted">
-          Regímenes de liquidación incluidos: {{ regimenes() }}
+          <span>Regímenes de liquidación incluidos:</span> {{ regimenes() }}
         </p>
       }
     } @else {
@@ -165,13 +168,8 @@ export class PlanPage implements OnInit {
   });
 
   protected readonly regimenes = computed(() => {
-    const nombres: Record<string, string> = {
-      informal: 'Informal (horas × tarifa)',
-      us_hourly: 'Estados Unidos por hora',
-      co_formal: 'Colombia nómina legal',
-    };
     const lista = this.status()?.plan?.regimes ?? [];
-    return lista.map((r) => nombres[r] ?? r).join(' · ') || '—';
+    return lista.map((r) => REGIME_NAMES[r as PayrollRegime] ?? r).join(' · ') || '—';
   });
 
   /** Aviso en pantalla según lo que falte para el vencimiento. */

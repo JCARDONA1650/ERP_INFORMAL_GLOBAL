@@ -1,9 +1,9 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { I18n } from '../../core/i18n/i18n.service';
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
 import { PayrollPeriod, PayrollService } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
@@ -14,7 +14,7 @@ import { CompanyService } from '../../core/tenant/company.service';
 
 @Component({
   selector: 'app-reports-page',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule],
   templateUrl: './reports-page.html',
   styleUrl: './reports-page.scss',
 })
@@ -22,6 +22,7 @@ export class ReportsPage implements OnInit {
   protected readonly companies = inject(CompanyService);
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18n);
   private readonly reports = inject(ReportsService);
   private readonly payrollApi = inject(PayrollService);
   private readonly projectsApi = inject(ProjectsService);
@@ -66,6 +67,20 @@ export class ReportsPage implements OnInit {
         .list({ active: 'true', pageSize: 200 })
         .subscribe({ next: (p) => this.employees.set(p.results), error: () => undefined });
     }
+  }
+
+  /**
+   * «1/12/2026 – 15/12/2026 (Todos, abierto)», ya en el idioma activo.
+   *
+   * Se arma aquí y no en la plantilla porque dentro de un `<option>` no se
+   * pueden separar los trozos, y el traductor compara textos enteros.
+   */
+  protected etiquetaPeriodo(p: PayrollPeriod): string {
+    const t = (texto: string) => this.i18n.t(texto);
+    const fecha = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString();
+    const obra = p.project_name ?? t('Todos');
+    const estado = t(p.status === 'OPEN' ? 'abierto' : 'cerrado');
+    return `${fecha(p.start_date)} – ${fecha(p.end_date)} (${obra}, ${estado})`;
   }
 
   protected downloadAttendance(fmt: ReportFormat): void {

@@ -1,5 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { CompanyService } from '../../core/tenant/company.service';
@@ -20,7 +20,13 @@ const COUNTRY_NAMES: Record<string, string> = { CO: 'Colombia', US: 'Estados Uni
   template: `
     <div class="picker">
       <main class="picker__card">
-        <h1 class="brand-row"><app-logo [size]="36" />INFORMAL <span>ERP</span></h1>
+        <h1 class="brand-row"><app-logo [size]="36" />ERP INFORMAL <span>GLOBAL</span></h1>
+
+        @if (sinAcceso()) {
+          <p class="alert" role="alert">
+            No tienes acceso a «{{ sinAcceso() }}». Estas son tus empresas.
+          </p>
+        }
 
         @if (companies().length) {
           <p class="picker__lead">Elige la empresa con la que vas a trabajar.</p>
@@ -111,6 +117,11 @@ export class CompanyPicker {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly companyService = inject(CompanyService);
+
+  /** Empresa que se pidió sin tener acceso, si se llegó aquí por eso. */
+  protected readonly sinAcceso = signal(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('sinAcceso') ?? '',
+  );
 
   protected readonly companies = computed(() => this.companyService.available());
 

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -10,7 +11,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
 
 @Component({
   selector: 'app-admin-companies',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DatePipe],
   template: `
     <header class="page-head">
       <h1>Empresas</h1>
@@ -45,7 +46,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
             <tr>
               <td>
                 <strong>{{ c.name }}</strong>
-                <small class="muted">/{{ c.slug }} · {{ c.members }} usuarios</small>
+                <small class="muted">
+                  /{{ c.slug }} · {{ c.members }} {{ c.members === 1 ? 'usuario' : 'usuarios' }}
+                </small>
               </td>
               <td>{{ c.country }} · {{ c.currency }}</td>
               <td>
@@ -160,7 +163,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
     @if (dialogo() === 'renovar' && seleccionada(); as c) {
       <form class="panel" [formGroup]="renewForm" (ngSubmit)="renovar()">
         <h2>Renovar {{ c.name }}</h2>
-        <p class="muted">Vence hoy el {{ c.subscription?.end_date }}.</p>
+        <p class="muted">Vence el {{ c.subscription?.end_date | date: 'dd/MM/yyyy' }}.</p>
         <div class="field">
           <label for="until">Nueva fecha de vencimiento</label>
           <input id="until" type="date" formControlName="until" />

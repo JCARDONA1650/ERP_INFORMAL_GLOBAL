@@ -31,7 +31,7 @@ from django.db.models import Sum
 from legal.services import parameters_for
 
 from .base import EmployeeResult, PayrollRegime
-from .colombia import CERO, MES_NOMINA, Contexto, dias_nomina, peso_dia
+from .colombia import CERO, MES_NOMINA, Contexto, dias_nomina, peso_dia, porcentaje
 
 # El año de nómina son 360 días (12 meses de 30). Las vacaciones son 15 días
 # hábiles por año, que en dinero se expresan como el salario por los días
@@ -431,7 +431,7 @@ class InteresesCesantiasRegime(PrestacionRegime):
         resultado.add(
             "intereses_cesantias", caso.dias, cesantias,
             valor_intereses(cesantias, caso.dias, caso.ctx.intereses),
-            f"{caso.ctx.intereses * 100:g} % anual sobre {cesantias:.0f} por {caso.dias} días",
+            f"{porcentaje(caso.ctx.intereses)} % anual sobre {cesantias:.0f} por {caso.dias} días",
         )
 
 
@@ -527,7 +527,7 @@ class LiquidacionFinalRegime(PrestacionRegime):
                 resultado.add(
                     "intereses_cesantias", diasAnio, cesantias,
                     valor_intereses(cesantias, diasAnio, caso.ctx.intereses),
-                    f"{caso.ctx.intereses * 100:g} % anual sobre {cesantias:.0f} "
+                    f"{porcentaje(caso.ctx.intereses)} % anual sobre {cesantias:.0f} "
                     f"por {diasAnio} días",
                 )
         else:

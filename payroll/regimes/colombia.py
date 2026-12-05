@@ -51,6 +51,19 @@ def tiene_salario_mensual(empleado) -> bool:
     return empleado.pay_type == PAY_MONTHLY or (empleado.monthly_salary or CERO) > 0
 
 
+def porcentaje(tasa: Decimal) -> str:
+    """Una tasa (0,0833) como se lee en el desprendible: «8,33».
+
+    Sin ceros de relleno —`Decimal('8.333300')` se imprimía entero— y con coma,
+    que es el separador decimal del idioma en el que está escrito el detalle.
+    """
+    valor = (Decimal(tasa) * 100).normalize()
+    # `normalize()` deja 4E+1 para los enteros grandes: se vuelve a fijo.
+    if valor == valor.to_integral_value():
+        valor = valor.quantize(Decimal(1))
+    return f"{valor:f}".replace(".", ",")
+
+
 def peso_dia(fecha: dt.date) -> int:
     """Cuánto vale ese día en un mes de nómina de 30 días.
 
@@ -202,10 +215,10 @@ class ColombiaFormalRegime(PayrollRegime):
             resultado.add("auxilio_transporte", dias.con_auxilio, porDia, valor)
 
         # Novedades que sí se pagan, cada una a su porcentaje.
-        for concepto, (diasNovedad, porcentaje) in dias.pagadas.items():
+        for concepto, (diasNovedad, pct) in dias.pagadas.items():
             if diasNovedad <= 0:
                 continue
-            tarifa = salarioDiario * porcentaje / Decimal(100)
+            tarifa = salarioDiario * pct / Decimal(100)
             if concepto == "incapacidad":
                 # El auxilio por incapacidad nunca baja del salario mínimo: el
                 # 66,67 % de un sueldo mínimo dejaría a la persona cobrando menos
@@ -218,12 +231,13 @@ class ColombiaFormalRegime(PayrollRegime):
                     )
                     tarifa = minimo
             valor = tarifa * diasNovedad
+            comoSePaga = porcentaje(pct / 100)
             # La incapacidad no es salario: no cotiza igual ni causa prestaciones.
             if concepto == "incapacidad":
                 devengado.no_salarial += valor
             else:
                 devengado.salarial += valor
-            resultado.add(concepto, diasNovedad, tarifa, valor, f"al {porcentaje:g} %")
+            resultado.add(concepto, diasNovedad, tarifa, valor, f"al {comoSePaga} %")
 
         self._recargos(resultado, ctx, devengado, salario, jornadas, empleado)
         return devengado
@@ -353,12 +367,15 @@ class ColombiaFormalRegime(PayrollRegime):
                 continue
             valor = ibc * tasa
             total += valor
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % del IBC")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % del IBC")
 
         if ctx.fsp_aplica(salario):
             valor = ibc * ctx.fsp_tasa
             total += valor
-            resultado.add("fsp", Decimal(1), valor, valor, "Fondo de Solidaridad Pensional")
+            resultado.add(
+                "fsp", Decimal(1), valor, valor,
+                f"{porcentaje(ctx.fsp_tasa)} % del IBC",
+            )
         return total
 
     # ── aportes de la empresa ──
@@ -377,7 +394,7 @@ class ColombiaFormalRegime(PayrollRegime):
             if tasa is None or exento:
                 continue
             valor = ibc * tasa
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % del IBC")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % del IBC")
 
         if exonerada:
             resultado.warnings.append(
@@ -422,7 +439,7 @@ class ColombiaFormalRegime(PayrollRegime):
             valor = base * tasa
             if codigo == "prov_cesantias":
                 cesantias = valor
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % de la base")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % de la base")
 
         if cesantias > 0 and ctx.intereses is not None:
             # El 12 % anual se aplica sobre las cesantías **del periodo**, no sobre
@@ -431,7 +448,7 @@ class ColombiaFormalRegime(PayrollRegime):
             # que es lo que se paga en enero.
             valor = cesantias * ctx.intereses
             resultado.add("prov_intereses_cesantias", Decimal(1), valor, valor,
-                          f"{ctx.intereses * 100:g} % de las cesantías del periodo")
+                          f"{porcentaje(ctx.intereses)} % de las cesantías del periodo")
 
 
 # ───────────────── apoyos ─────────────────

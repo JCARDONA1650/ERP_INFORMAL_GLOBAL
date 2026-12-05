@@ -10,6 +10,11 @@ const REGIMEN_NOMBRES: Record<string, string> = {
   informal: 'Informal',
   us_hourly: 'EE. UU. por hora',
   co_formal: 'Colombia legal',
+  co_prima: 'Prima',
+  co_cesantias: 'Cesantías',
+  co_intereses: 'Intereses de cesantías',
+  co_vacaciones: 'Vacaciones',
+  co_liquidacion: 'Liquidación definitiva',
 };
 
 /** Columnas de límites que se muestran en la tabla, en orden. */

@@ -37,10 +37,7 @@
           <select formControlName="period">
             <option [ngValue]="null" disabled>Selecciona…</option>
             @for (p of periods(); track p.id) {
-              <option [ngValue]="p.id">
-                {{ p.start_date | date: 'dd/MM/yyyy' }} – {{ p.end_date | date: 'dd/MM/yyyy' }}
-                ({{ p.project_name ?? 'Todos' }}, {{ p.status === 'OPEN' ? 'abierto' : 'cerrado' }})
-              </option>
+              <option [ngValue]="p.id">{{ etiquetaPeriodo(p) }}</option>
             }
           </select>
         </label>

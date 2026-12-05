@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { MapPoint, SiteMap } from '../../shared/site-map/site-map';
 import {
   AddressResult,
@@ -25,6 +26,7 @@ const PAGE_SIZE = 25;
 })
 export class ProjectsPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly companies = inject(CompanyService);
   private readonly api = inject(ProjectsService);
   private readonly employeesApi = inject(EmployeesService);
 
@@ -61,10 +63,15 @@ export class ProjectsPage implements OnInit {
     return this.employees().filter((e) => !q || e.full_name.toLowerCase().includes(q));
   });
 
+  /** La moneda del contrato es la de la empresa: no se elige. */
+  private monedaDeLaEmpresa(): string {
+    return this.companies.current()?.currency ?? 'USD';
+  }
+
   protected readonly form = this.fb.nonNullable.group({
     name: '',
     contract_value: this.fb.nonNullable.control<string | number>('0'),
-    contract_currency: 'USD',
+    contract_currency: this.monedaDeLaEmpresa(),
     photo_required: true,
     work_start: '',
     work_end: '',
@@ -102,7 +109,7 @@ export class ProjectsPage implements OnInit {
   protected openNew(): void {
     this.editing.set(null);
     this.formError.set(null);
-    this.form.reset({ name: '', contract_value: '0', contract_currency: 'USD', photo_required: true, work_start: '', work_end: '', lunch_start: '', lunch_end: '', hasSite: false, latitude: '', longitude: '', radius_m: 150, out_of_zone_policy: 'block', address: '' });
+    this.form.reset({ name: '', contract_value: '0', contract_currency: this.monedaDeLaEmpresa(), photo_required: true, work_start: '', work_end: '', lunch_start: '', lunch_end: '', hasSite: false, latitude: '', longitude: '', radius_m: 150, out_of_zone_policy: 'block', address: '' });
     this.resetAddressSearch('');
     this.workDays.set([]);
     this.lunchCustom.set(false);

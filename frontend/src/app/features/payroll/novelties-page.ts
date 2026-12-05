@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
@@ -12,7 +13,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
 
 @Component({
   selector: 'app-novelties-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DatePipe],
   template: `
     <header class="page-head">
       <h1>Novedades de nómina</h1>
@@ -77,8 +78,8 @@ import { apiErrorMessage } from '../../core/util/http-error';
             <tr>
               <td>{{ n.employee_name }}</td>
               <td>{{ n.kind_display }}</td>
-              <td>{{ n.start_date }}</td>
-              <td>{{ n.end_date }}</td>
+              <td>{{ n.start_date | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ n.end_date | date: 'dd/MM/yyyy' }}</td>
               <td class="num">{{ n.days }}</td>
               <td class="num">{{ n.percentage }} %</td>
               <td>{{ n.notes || '—' }}</td>
