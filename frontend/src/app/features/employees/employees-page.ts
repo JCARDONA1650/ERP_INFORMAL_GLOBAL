@@ -16,6 +16,7 @@ import { CompanyService } from '../../core/tenant/company.service';
 import { Page } from '../../core/models/page';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
@@ -27,7 +28,7 @@ interface SimilarEmployee {
 
 @Component({
   selector: 'app-employees-page',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   templateUrl: './employees-page.html',
 })
 export class EmployeesPage implements OnInit {

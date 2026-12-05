@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Trabajadores</h1>
-  <p class="muted">Los trabajadores no se borran: se desactivan. La tarifa cambia por fecha de vigencia.</p>
-</header>
+<app-page-header
+  title="Trabajadores"
+  subtitle="Los trabajadores no se borran: se desactivan. La tarifa cambia por fecha de vigencia."
+/>
 
 <form class="panel form-row" [formGroup]="filters" (ngSubmit)="search()">
   <label class="form-row__grow">

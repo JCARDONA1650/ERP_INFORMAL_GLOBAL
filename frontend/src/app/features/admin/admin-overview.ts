@@ -5,15 +5,16 @@ import { RouterLink } from '@angular/router';
 import { AdminService } from '../../core/billing/admin.service';
 import { AdminSubscription, Overview } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-admin-overview',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Resumen de la plataforma</h1>
-      <p class="muted">Empresas, planes y lo que está por vencer.</p>
-    </header>
+    <app-page-header
+      title="Resumen de la plataforma"
+      subtitle="Empresas, planes y lo que está por vencer."
+    />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>

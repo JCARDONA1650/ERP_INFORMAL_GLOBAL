@@ -5,6 +5,7 @@ import { AdminService } from '../../core/billing/admin.service';
 import { Plan } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const REGIMEN_NOMBRES: Record<string, string> = {
   informal: 'Informal',
@@ -30,15 +31,12 @@ const LIMITES: { key: keyof Plan; label: string }[] = [
 
 @Component({
   selector: 'app-admin-plans',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Planes</h1>
-      <p class="muted">
-        Qué incluye cada plan y cuánto cuesta. Un mismo plan puede cotizarse en pesos y
-        en dólares; la empresa paga en la moneda de su país.
-      </p>
-    </header>
+    <app-page-header
+      title="Planes"
+      subtitle="Qué incluye cada plan y cuánto cuesta. Un mismo plan puede cotizarse en pesos y en dólares; la empresa paga en la moneda de su país."
+    />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>

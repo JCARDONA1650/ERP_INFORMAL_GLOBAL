@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -9,15 +8,18 @@ import {
   LineConcept,
   PayrollLine,
   PayrollPeriodDetail,
+  PayrollRegime,
   PayrollService,
+  REGIME_NAMES,
 } from '../../core/payroll/payroll.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-period-detail',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   templateUrl: './period-detail.html',
 })
 export class PeriodDetail implements OnInit {
@@ -44,6 +46,9 @@ export class PeriodDetail implements OnInit {
    * ¿El pago sale de horas? En la nómina mensual y en las prestaciones no, y
    * entonces «Horas» y «Tarifa/h» solo enseñan ceros.
    */
+  protected readonly regimeName = (code: string) =>
+    REGIME_NAMES[code as PayrollRegime] ?? code;
+
   protected readonly porHoras = computed(() => {
     const regime = this.period()?.regime;
     return regime === 'informal' || regime === 'us_hourly';

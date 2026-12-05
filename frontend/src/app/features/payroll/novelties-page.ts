@@ -10,18 +10,16 @@ import {
   NoveltyKind,
 } from '../../core/payroll/novelties.service';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-novelties-page',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Novedades de nómina</h1>
-      <p class="muted">
-        Incapacidades, licencias, vacaciones y ausencias. Son las que explican por qué un
-        periodo se paga distinto: la nómina las toma al liquidar.
-      </p>
-    </header>
+    <app-page-header
+      title="Novedades"
+      subtitle="Incapacidades, licencias, vacaciones y ausencias. Son las que explican por qué un periodo se paga distinto: la nómina las toma al liquidar."
+    />
 
     @if (error(); as mensaje) {
       <p class="alert" role="alert">{{ mensaje }}</p>
@@ -81,7 +79,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
               <td>{{ n.start_date | date: 'dd/MM/yyyy' }}</td>
               <td>{{ n.end_date | date: 'dd/MM/yyyy' }}</td>
               <td class="num">{{ n.days }}</td>
-              <td class="num">{{ n.percentage }} %</td>
+              <td class="num">{{ porcentaje(n.percentage) }} %</td>
               <td>{{ n.notes || '—' }}</td>
               <td>
                 <button class="btn btn--ghost btn--sm" type="button" (click)="borrar(n)">
@@ -185,6 +183,11 @@ export class NoveltiesPage implements OnInit {
           this.error.set(apiErrorMessage(err));
         },
       });
+  }
+
+  /** «66.67» → «66,67»: sin ceros de relleno y con el separador de aquí. */
+  protected porcentaje(valor: string): string {
+    return Number(valor).toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
 
   /** Una fecha ISO como se lee: 05/12/2026. */

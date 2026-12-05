@@ -1,46 +1,45 @@
-<a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina')">← Periodos</a>
-
 @if (error(); as message) {
-  <p class="alert" style="margin-top: 1rem" role="alert">{{ message }}</p>
+  <p class="alert" role="alert">{{ message }}</p>
 }
 
 @if (period(); as p) {
-  <header class="page-head" style="margin-top: 1rem">
-    <h1>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</h1>
-    <p class="muted">
-      <span>{{ p.project_name ?? 'Todos los proyectos' }}</span> ·
-      @if (p.is_benefit_settlement && !p.charges_finance) {
-        <span class="badge">No carga el costo a Finanzas</span> ·
-      }
+  <app-page-header
+    [title]="(p.start_date | date: 'd MMM') + ' al ' + (p.end_date | date: 'd MMM y')"
+    [subtitle]="p.project_name ?? 'Todos los proyectos'"
+    [back]="{ label: 'Nómina', link: companies.link('nomina') }"
+  >
+    <ng-container meta>
+      <span class="badge">{{ regimeName(p.regime) }}</span>
       @if (p.status === 'OPEN') {
         <span class="badge badge--warn">Abierto</span>
       } @else {
         <span class="badge badge--ok">Cerrado</span>
-        por {{ p.closed_by }} el {{ p.closed_at | date: 'dd/MM/yyyy HH:mm' }}
+        <small class="muted">
+          por {{ p.closed_by }} el {{ p.closed_at | date: 'dd/MM/yyyy HH:mm' }}
+        </small>
       }
-    </p>
-  </header>
+      @if (p.is_benefit_settlement && !p.charges_finance) {
+        <span class="badge">No carga el costo a Finanzas</span>
+      }
+    </ng-container>
 
-  @if (isOpen()) {
-    <div class="form-row" style="margin-bottom: 1rem">
-      <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
-        {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}
-      </button>
-      @if (canClose() && !confirmingClose()) {
-        <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askClose()">
-          Cerrar periodo
+    <ng-container actions>
+      @if (isOpen()) {
+        <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
+          {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}
+        </button>
+        @if (canClose() && !confirmingClose()) {
+          <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askClose()">
+            Cerrar periodo
+          </button>
+        }
+      } @else if (canClose() && !confirmingReopen()) {
+        <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askReopen()">
+          Reabrir periodo
         </button>
       }
-    </div>
-  }
-
-  @if (!isOpen() && canClose() && !confirmingReopen()) {
-    <div class="form-row" style="margin-bottom: 1rem">
-      <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askReopen()">
-        Reabrir periodo
-      </button>
-    </div>
-  }
+    </ng-container>
+  </app-page-header>
 
   @if (confirmingClose()) {
     <section class="panel" role="alertdialog" aria-labelledby="close-title">

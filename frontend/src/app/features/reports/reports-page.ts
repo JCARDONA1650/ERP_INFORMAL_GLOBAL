@@ -11,10 +11,11 @@ import { ReportFormat, ReportsService } from '../../core/reports/reports.service
 import { saveBlob } from '../../core/util/download';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-reports-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PageHeader],
   templateUrl: './reports-page.html',
   styleUrl: './reports-page.scss',
 })

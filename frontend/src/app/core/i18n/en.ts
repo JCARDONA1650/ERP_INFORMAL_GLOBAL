@@ -423,11 +423,20 @@ export const EN_EXACT: Record<string, string> = {
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',
   Neto: 'Net',
+  Acumulado: 'Cumulative',
+  'La de la empresa.': "The company's.",
+  'Precio contratado': 'Contracted price',
+  'No carga el costo a Finanzas': 'Not charged to Finance',
+  'El del día en que se contrató. Si el plan sube de precio, esta suscripción sigue con el suyo hasta que se renueve.':
+    'The one on the day it was contracted. If the plan goes up, this subscription keeps its own until it is renewed.',
+  'Estás dentro de': 'You are inside',
+  'como Super Admin, para dar soporte.': 'as Super Admin, to give support.',
+  'Lo que hagas aquí lo hace la empresa y queda en su bitácora.':
+    'What you do here is done by the company and stays in its audit log.',
+  'Las jornadas marcadas en la obra. Una marcación fuera de la zona queda señalada para revisar.':
+    'The shifts clocked on site. A punch outside the zone is flagged for review.',
   abierto: 'open',
   cerrado: 'closed',
-  'Estás dentro de': 'You are inside',
-  'como Super Admin, para dar soporte. Lo que hagas aquí lo hace la empresa y queda en su bitácora.':
-    'as Super Admin, for support. What you do here is done by the company and stays in its audit log.',
   'Nómina por periodo': 'Payroll by period',
   'Prestaciones: provisionado y liquidado': 'Benefits: accrued and settled',
   'Certificación laboral': 'Employment certificate',
@@ -554,7 +563,15 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
-  [/^(.+) · ERP INFORMAL GLOBAL$/, '{0} · ERP INFORMAL GLOBAL'],
+  [/^Gastos (.+)$/, 'Expenses {0}'],
+  [/^por (.+) el (.+)$/, 'by {0} on {1}'],
+  [/^más de (.+) h\/semana \(FLSA\)$/, 'over {0} h/week (FLSA)'],
+  // El título de la pestaña: hay que traducir **la parte de delante**, no
+  // devolverla tal cual, o al cambiar de idioma la pestaña se queda igual.
+  [
+    /^(.+) · ERP INFORMAL GLOBAL$/,
+    (m) => `${EN_EXACT[m[1]] ?? m[1]} · ERP INFORMAL GLOBAL`,
+  ],
   [/^Hola, (.+)$/, 'Hello, {0}'],
   [/^Gastos (.+)$/, 'Expenses {0}'],
   [/^Neto (.+)$/, 'Net {0}'],

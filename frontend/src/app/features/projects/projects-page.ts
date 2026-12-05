@@ -15,12 +15,13 @@ import {
 } from '../../core/projects/projects.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-projects-page',
-  imports: [ReactiveFormsModule, SiteMap],
+  imports: [ReactiveFormsModule, SiteMap, PageHeader],
   templateUrl: './projects-page.html',
   styleUrl: './projects-page.scss',
 })
@@ -341,6 +342,18 @@ export class ProjectsPage implements OnInit {
   }
 
   protected toggleActive(p: Project): void {
+    // Desactivar una obra la saca de la marcación y de la nómina: se pregunta.
+    // Reactivarla no quita nada, así que esa no se pregunta.
+    if (
+      p.active &&
+      !window.confirm(
+        `¿Desactivar «${p.name}»?\n\n` +
+          'Deja de aparecer para marcar y en los periodos nuevos. ' +
+          'Sus datos se conservan y se puede volver a activar.',
+      )
+    ) {
+      return;
+    }
     this.api.update(p.id, { active: !p.active }).subscribe({
       next: (updated) => this.projects.update((list) => list.map((x) => (x.id === updated.id ? updated : x))),
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),

@@ -52,6 +52,16 @@ import { Logo } from '../../shared/logo/logo';
       border-bottom: 1px solid var(--border);
       background: var(--surface);
     }
+    /* El logo es un enlace: sin esto el navegador lo pinta morado y subrayado. */
+    .admin__top .brand-row {
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+    }
+    .admin__top .brand-row span {
+      color: var(--accent);
+    }
     .admin__top small {
       padding: 2px 8px;
       border: 1px solid var(--accent);

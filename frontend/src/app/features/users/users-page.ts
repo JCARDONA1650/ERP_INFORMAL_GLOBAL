@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { ManagedUser, UsersService } from '../../core/users/users.service';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
@@ -13,7 +14,7 @@ interface TempCredential {
 
 @Component({
   selector: 'app-users-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PageHeader],
   templateUrl: './users-page.html',
   styleUrl: './users-page.scss',
 })

@@ -17,12 +17,13 @@ import {
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-period-list',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, PageHeader],
   templateUrl: './period-list.html',
 })
 export class PeriodList implements OnInit {

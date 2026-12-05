@@ -1,10 +1,7 @@
-<header class="page-head">
-  <h1>Finanzas</h1>
-  <p class="muted">
-    Ingresos y gastos de todos los proyectos o de uno. Los movimientos se editan, no se borran, y cada cambio queda
-    auditado.
-  </p>
-</header>
+<app-page-header
+  title="Finanzas"
+  subtitle="Ingresos y gastos de todos los proyectos o de uno. Los movimientos se editan, no se borran, y cada cambio queda auditado."
+/>
 
 <form class="panel form-row" [formGroup]="filters" (ngSubmit)="search()">
   <label>

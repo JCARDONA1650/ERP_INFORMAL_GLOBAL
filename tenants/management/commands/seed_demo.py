@@ -76,10 +76,10 @@ AMBU = {
     "contact_email": "office@ambugroup.test",
 }
 AMBU_USUARIOS = [
-    ("us.admin", ROLE_ADMINISTRADOR, None),
-    ("us.hr", ROLE_RRHH, None),
-    ("us.sup1", ROLE_SUPERVISOR, "montego-bay-residences"),
-    ("us.sup2", ROLE_SUPERVISOR, "doral-warehouse"),
+    ("us.admin", ROLE_ADMINISTRADOR, None, "Emily Carter"),
+    ("us.hr", ROLE_RRHH, None, "Brian Walsh"),
+    ("us.sup1", ROLE_SUPERVISOR, "montego-bay-residences", "Oscar Medina"),
+    ("us.sup2", ROLE_SUPERVISOR, "doral-warehouse", "Nancy Pratt"),
 ]
 AMBU_CLAVE = "Ambu.Demo-2026"
 AMBU_OBRAS = [
@@ -115,10 +115,10 @@ ANDINAS = {
     "contact_email": "contacto@construandinas.test",
 }
 ANDINAS_USUARIOS = [
-    ("co.admin", ROLE_ADMINISTRADOR, None),
-    ("co.rrhh", ROLE_RRHH, None),
-    ("co.sup1", ROLE_SUPERVISOR, "torre-chapinero"),
-    ("co.sup2", ROLE_SUPERVISOR, "via-soacha-tramo-2"),
+    ("co.admin", ROLE_ADMINISTRADOR, None, "Juliana Ríos"),
+    ("co.rrhh", ROLE_RRHH, None, "Felipe Ochoa"),
+    ("co.sup1", ROLE_SUPERVISOR, "torre-chapinero", "Gustavo Peña"),
+    ("co.sup2", ROLE_SUPERVISOR, "via-soacha-tramo-2", "Marcela Duque"),
 ]
 ANDINAS_CLAVE = "Andinas.Demo-2026"
 ANDINAS_OBRAS = [
@@ -220,9 +220,15 @@ class Command(BaseCommand):
             user=usuario, defaults={"must_change_password": False}
         )
 
-    def _usuario(self, username, clave, company, role) -> User:
+    def _usuario(self, username, clave, company, role, nombre="") -> User:
+        pila, _, apellido = nombre.partition(" ")
         usuario, _ = User.objects.update_or_create(
-            username=username, defaults={"email": f"{username}@informalerp.test"}
+            username=username,
+            defaults={
+                "email": f"{username}@informalerp.test",
+                "first_name": pila,
+                "last_name": apellido,
+            },
         )
         usuario.set_password(clave)
         usuario.save()
@@ -315,8 +321,8 @@ class Command(BaseCommand):
             porSlug = {o.slug: o for o in obras}
 
             usuarios = {}
-            for username, role, obraSlug in AMBU_USUARIOS:
-                usuario = self._usuario(username, AMBU_CLAVE, company, role)
+            for username, role, obraSlug, nombre in AMBU_USUARIOS:
+                usuario = self._usuario(username, AMBU_CLAVE, company, role, nombre)
                 usuarios[username] = usuario
                 if obraSlug:
                     porSlug[obraSlug].supervisors.add(usuario)
@@ -387,8 +393,8 @@ class Command(BaseCommand):
             porSlug = {o.slug: o for o in obras}
 
             usuarios = {}
-            for username, role, obraSlug in ANDINAS_USUARIOS:
-                usuario = self._usuario(username, ANDINAS_CLAVE, company, role)
+            for username, role, obraSlug, nombre in ANDINAS_USUARIOS:
+                usuario = self._usuario(username, ANDINAS_CLAVE, company, role, nombre)
                 usuarios[username] = usuario
                 if obraSlug:
                     porSlug[obraSlug].supervisors.add(usuario)
@@ -468,8 +474,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("\nEmpresas de demostración listas.\n"))
         filas = [
             ("—", SUPERADMIN[0], SUPERADMIN[1], "Super Admin"),
-            *[(ambu.slug, u, AMBU_CLAVE, r) for u, r, _ in AMBU_USUARIOS],
-            *[(andinas.slug, u, ANDINAS_CLAVE, r) for u, r, _ in ANDINAS_USUARIOS],
+            *[(ambu.slug, u, AMBU_CLAVE, r) for u, r, _, _n in AMBU_USUARIOS],
+            *[(andinas.slug, u, ANDINAS_CLAVE, r) for u, r, _, _n in ANDINAS_USUARIOS],
         ]
         ancho = max(len(f[0]) for f in filas)
         for empresa, usuario, clave, rol in filas:

@@ -7,10 +7,11 @@ import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { MapMarker, MapZone, SiteMap } from '../../shared/site-map/site-map';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, SiteMap],
+  imports: [RouterLink, SiteMap, PageHeader],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

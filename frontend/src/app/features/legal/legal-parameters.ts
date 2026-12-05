@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { LegalField, LegalParameters, readPath } from '../../core/legal/legal.models';
 import { LegalService } from '../../core/legal/legal.service';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 /** Unidad que se muestra junto al campo, para que no haya dudas al teclear. */
 const SUFIJO: Record<string, string> = {
@@ -15,15 +16,12 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
 
 @Component({
   selector: 'app-legal-parameters',
+  imports: [PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Parámetros legales</h1>
-      <p class="muted">
-        Los valores con los que se liquida la nómina. Lo que no cambies aquí se hereda de
-        los valores oficiales del país y se actualiza solo cuando se publican los del año
-        nuevo.
-      </p>
-    </header>
+    <app-page-header
+      title="Parámetros legales"
+      subtitle="Los valores con los que se liquida la nómina. Lo que no cambies aquí se hereda de los valores oficiales del país."
+    />
 
     <div class="filters">
       <label>

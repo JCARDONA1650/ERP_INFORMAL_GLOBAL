@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { fechaCorta } from '../../core/util/fecha';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -6,17 +7,15 @@ import { AdminService } from '../../core/billing/admin.service';
 import { AdminCompany, Plan } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 type Dialogo = 'crear' | 'plan' | 'renovar' | null;
 
 @Component({
   selector: 'app-admin-companies',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Empresas</h1>
-      <p class="muted">Clientes de la plataforma, su plan y su vigencia.</p>
-    </header>
+    <app-page-header title="Empresas" subtitle="Clientes de la plataforma, su plan y su vigencia." />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>
@@ -313,9 +312,9 @@ export class AdminCompanies implements OnInit {
     const s = company.subscription;
     if (!s) return '—';
     if (s.status === 'suspended') return 'Suspendida';
-    if (!s.is_live) return `Vencida el ${s.end_date}`;
+    if (!s.is_live) return `Vencida el ${fechaCorta(s.end_date)}`;
     if (s.days_left === 0) return 'Vence hoy';
-    return `${s.days_left} días (${s.end_date})`;
+    return `${s.days_left} días (${fechaCorta(s.end_date)})`;
   }
 
   // ── acciones ──
@@ -346,7 +345,12 @@ export class AdminCompanies implements OnInit {
   }
 
   protected suspender(company: AdminCompany): void {
-    const motivo = window.prompt(`Suspender el acceso de ${company.name}. Motivo:`);
+    // El nombre ya suele acabar en punto («S.A.S.»): no se le añade otro.
+    const motivo = window.prompt(
+      `¿Suspender el acceso de ${company.name}?\n\n` +
+        'Toda la empresa deja de funcionar, incluida la marcación por QR. ' +
+        'Sus datos no se tocan y vuelven al reactivarla.\n\nMotivo:',
+    );
     if (motivo === null) return;
     this.api.suspend(company.slug, motivo).subscribe({
       next: () => this.hecho(`${company.name} suspendida.`),

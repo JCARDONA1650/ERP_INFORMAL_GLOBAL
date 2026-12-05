@@ -19,12 +19,13 @@ import { ProjectSummary, ProjectsService } from '../../core/projects/projects.se
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { FinanceChart } from '../../shared/finance-chart/finance-chart';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-finance-page',
-  imports: [ReactiveFormsModule, DatePipe, FinanceChart],
+  imports: [ReactiveFormsModule, DatePipe, FinanceChart, PageHeader],
   templateUrl: './finance-page.html',
   styleUrl: './finance-page.scss',
 })
