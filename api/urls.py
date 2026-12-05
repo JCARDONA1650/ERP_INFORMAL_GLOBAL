@@ -18,6 +18,7 @@ from .payroll import PayrollLineAdjustView, PayrollPeriodViewSet
 from .manual_scan import ManualScanContextView, ManualScanView
 from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
+from .assets import AssetViewSet
 from .purchases import PurchaseCategoryViewSet, PurchaseViewSet, SupplierViewSet
 from .reports import (
     AttendanceReportView,
@@ -45,6 +46,7 @@ router.register("payroll/novelties", NoveltyViewSet, basename="payroll-novelty")
 router.register("purchases", PurchaseViewSet, basename="purchase")
 router.register("suppliers", SupplierViewSet, basename="supplier")
 router.register("purchase-categories", PurchaseCategoryViewSet, basename="purchase-category")
+router.register("assets", AssetViewSet, basename="asset")
 router.register("finance/incomes", IncomeViewSet, basename="finance-income")
 router.register("finance/expenses", ExpenseViewSet, basename="finance-expense")
 

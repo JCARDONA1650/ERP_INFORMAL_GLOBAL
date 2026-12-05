@@ -45,7 +45,18 @@ from purchases.models import (
     PurchaseCategory,
     Supplier,
 )
-from purchases.services import save_purchase
+from purchases.assets import (
+    ACQ_CREDIT,
+    ACQ_RENTAL,
+    EVENT_HOURMETER,
+    EVENT_INSTALMENT,
+    EVENT_MAINTENANCE,
+    EVENT_SOAT,
+    EVENT_TAX_FILING,
+    Asset,
+    AssetEvent,
+)
+from purchases.services import asset_from_purchase, register_event, save_purchase
 from projects.models import Project, ProjectSite
 from tenants.context import tenant_context
 from tenants.models import ROLE_ADMINISTRADOR, ROLE_RRHH, ROLE_SUPERVISOR, Company
@@ -242,6 +253,7 @@ class Command(BaseCommand):
         from payroll.models import PayrollLine, PayrollPeriod
         from payroll.novelties import PayrollNovelty
         from projects.models import Project, ProjectSite
+        from purchases.assets import Asset
         from purchases.models import Purchase, PurchaseCategory, Supplier
         from tenants.models import Membership
         from workers.models import Employee, RateHistory
@@ -253,6 +265,9 @@ class Command(BaseCommand):
             AttendanceScan,
             Attendance,
             ProjectLunchRule,
+            # El equipo protege su obra, así que va antes. Sus eventos no
+            # se nombran: cuelgan de él por CASCADE y se van con él.
+            Asset,
             # Una compra y su gasto van juntos: la compra primero.
             Purchase,
             PurchaseCategory,
@@ -446,6 +461,7 @@ class Command(BaseCommand):
 
             semana = self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
             self._cerrar(semana, usuarios["us.admin"])
+            self._equipos_estados_unidos(obras[0], usuarios["us.admin"])
         return company
 
     # ── Colombia ──
@@ -521,6 +537,7 @@ class Command(BaseCommand):
             # abiertas para poder recalcularlas durante la demostración.
             self._cerrar(quincena, usuarios["co.admin"])
             self._compras_colombia(obras[0], usuarios["co.admin"])
+            self._equipos_colombia(obras[0], usuarios["co.admin"])
         return company
 
     def _asistencia_colombia(self, mensuales, porHora, zona):
@@ -602,6 +619,128 @@ class Command(BaseCommand):
                      "unit_price": Decimal(p)}
                     for d, c, u, p in lineas
                 ],
+                usuario,
+            )
+
+    # ── equipos ──
+
+    def _equipos_colombia(self, obra, usuario) -> None:
+        """Tres máquinas: una comprada, una a crédito y una alquilada.
+
+        La de crédito es la que explica el módulo: no entra de golpe el día de
+        la compra, entra cuota a cuota. Y su SOAT vence pronto, para que el
+        aviso se vea sin tener que inventar nada en la demostración.
+        """
+        mezcladora = Purchase.objects.filter(doc_number="FE-0912").first()
+        if mezcladora and not Asset.objects.filter(purchase=mezcladora).exists():
+            asset_from_purchase(
+                mezcladora, usuario, name="Mezcladora de concreto",
+                brand="Imcoinsa", model="1S", year=2024,
+                serial="IMC-1S-4471", in_service_on=dt.date(2026, 12, 3),
+                useful_life_months=120,
+            )
+
+        retro, nueva = Asset.objects.get_or_create(
+            serial="CAT420F-0099",
+            defaults={
+                "name": "Retroexcavadora", "brand": "Caterpillar", "model": "420F",
+                "year": 2019, "engine_serial": "C44-118873",
+                "acquisition": ACQ_CREDIT, "project": obra,
+                "cost": Decimal("320000000"), "bought_on": dt.date(2026, 3, 10),
+                "in_service_on": dt.date(2026, 3, 20), "useful_life_months": 120,
+                "hourmeter": 4180, "created_by": usuario,
+                "country_data": {
+                    "runt_codigo": "RNMA-884512",
+                    "tarjeta_registro": "TR-2019-44821",
+                    "organismo_transito": "SDM Bogotá D.C.",
+                    "placa": "SKT123",
+                    "gps_proveedor": "Rastreo Seguro S.A.S.",
+                    "gps_imei": "356938035643809",
+                    "soat_numero": "SOAT-9912034",
+                    "soat_aseguradora": "Sura",
+                    "depreciacion_anual_pct": "10.0",
+                },
+            },
+        )
+        if nueva:
+            # Dos cuotas pagadas, el SOAT que vence en veinte días y un taller.
+            for mes, dia in ((10, 10), (11, 10)):
+                register_event(
+                    AssetEvent(
+                        asset=retro, type=EVENT_INSTALMENT, date=dt.date(2026, mes, dia),
+                        cost=Decimal("8500000"), notes="Cuota del crédito",
+                    ),
+                    usuario,
+                )
+            register_event(
+                AssetEvent(
+                    asset=retro, type=EVENT_SOAT, date=dt.date(2026, 3, 20),
+                    due_on=dt.date(2026, 12, 25), notes="Póliza anual",
+                ),
+                usuario,
+            )
+            register_event(
+                AssetEvent(
+                    asset=retro, type=EVENT_MAINTENANCE, date=dt.date(2026, 11, 18),
+                    cost=Decimal("1240000"), hourmeter=4180,
+                    notes="Cambio de aceite y filtros a las 4.000 horas",
+                ),
+                usuario,
+            )
+
+        grua, nueva = Asset.objects.get_or_create(
+            name="Torre grúa 32 m",
+            defaults={
+                "brand": "Potain", "model": "MDT 219", "acquisition": ACQ_RENTAL,
+                "project": obra, "bought_on": dt.date(2026, 9, 1), "created_by": usuario,
+                "notes": "Alquilada por obra. No se deprecia: cuesta cada mes.",
+            },
+        )
+        if nueva:
+            register_event(
+                AssetEvent(
+                    asset=grua, type=EVENT_INSTALMENT, date=dt.date(2026, 12, 1),
+                    cost=Decimal("14800000"), notes="Alquiler de diciembre",
+                ),
+                usuario,
+            )
+
+    def _equipos_estados_unidos(self, obra, usuario) -> None:
+        """Una máquina de Florida: sin título, con su DR-405 y su clase MACRS."""
+        excavadora, nueva = Asset.objects.get_or_create(
+            serial="JD310SL-77312",
+            defaults={
+                "name": "Backhoe loader", "brand": "John Deere", "model": "310SL",
+                "year": 2021, "project": obra, "cost": Decimal("68500.00"),
+                "bought_on": dt.date(2026, 2, 4), "in_service_on": dt.date(2026, 2, 10),
+                "useful_life_months": 180, "hourmeter": 2310, "created_by": usuario,
+                "country_data": {
+                    "bill_of_sale": "BOS-2026-0204",
+                    "titled": False,
+                    "dr405_county": "Miami-Dade",
+                    "dr405_account": "TPP-558120",
+                    "dr405_year": "2026.0",
+                    "sales_tax": "4795.0",
+                    "macrs_class": "15.0",
+                    "section_179": True,
+                },
+            },
+        )
+        if nueva:
+            # La DR-405 se presenta antes del 1.º de abril: el aviso del año
+            # que viene ya queda puesto.
+            register_event(
+                AssetEvent(
+                    asset=excavadora, type=EVENT_TAX_FILING, date=dt.date(2026, 3, 28),
+                    due_on=dt.date(2027, 4, 1), notes="Tangible personal property return",
+                ),
+                usuario,
+            )
+            register_event(
+                AssetEvent(
+                    asset=excavadora, type=EVENT_HOURMETER, date=dt.date(2026, 12, 1),
+                    hourmeter=2310,
+                ),
                 usuario,
             )
 

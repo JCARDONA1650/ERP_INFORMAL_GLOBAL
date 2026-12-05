@@ -33,7 +33,7 @@ diseño, no de ley: si el negocio quiere otra cosa, se cambian.
 
 | Pregunta | Decisión | Por qué |
 |---|---|---|
-| ¿El Supervisor registra compras? | **No: solicita.** Crea una solicitud **sin importe** que el Administrador convierte en compra | El Supervisor no ve dinero en ninguna pantalla. Dejarle teclear importes rompe esa línea, que hasta ahora se ha sostenido |
+| ¿El Supervisor registra compras? | **No: solicita.** Crea una solicitud **sin importe** que el Administrador convierte en compra *(decidido, todavía sin construir)* | El Supervisor no ve dinero en ninguna pantalla. Dejarle teclear importes rompe esa línea, que hasta ahora se ha sostenido |
 | ¿Hace falta inventario? | **No en esta fase** | Saber cuánta pintura queda exige consumos y conteos por obra: es otro módulo. El gasto por obra responde casi todo |
 | ¿Y las máquinas alquiladas? | **Ficha de equipo sin activo ni depreciación**, con su contrato y su gasto recurrente | En construcción se alquila mucho. Como gasto suelto se pierde cuánto cuesta cada máquina |
 | ¿Qué vida útil se usa? | **Parámetro por empresa**, con el valor por defecto del país | Igual que el salario mínimo: la app lo aplica, el contador lo fija |
@@ -135,6 +135,56 @@ de proveedores, formal contra informal, y activos con sus vencimientos.
 
 ---
 
+## 6.1 Cómo quedó la entrega 2
+
+**La máquina es una ficha, no un gasto.** Una retroexcavadora no se acaba
+cuando se paga: tiene seriales que probar, un registro que mantener, pólizas
+que vencen, mantenimientos que cuestan y un horómetro que dice cuánto ha
+trabajado.
+
+**Lo que cuesta entra el día que se paga.** Una máquina a crédito no entra de
+golpe el día de la compra: entra cuota a cuota. Cada evento con costo deja
+**un** gasto en Finanzas, con la fecha del evento y cargado a la obra donde
+está la máquina. Si la máquina no está en ninguna obra, el costo no se guarda
+a medias: se dice que no se sabe a cuál cargarlo.
+
+**Lo que mueve la ficha lo mueve el evento.** Una lectura sube el horómetro
+—nunca lo baja, que un horómetro no camina hacia atrás— y una baja deja la
+máquina dada de baja. No lo repiten ni la pantalla ni la API.
+
+**El aviso no es ruido.** De cada tipo y máquina se avisa solo del último: una
+póliza renovada no sigue avisando por la vieja. Y de una máquina dada de baja
+no se avisa nada.
+
+| Qué | Dónde |
+|---|---|
+| Modelos `Asset` y `AssetEvent` | `purchases/assets.py` |
+| Campos de cada país | `purchases/asset_schema.py` |
+| Evento, su gasto y la ficha que mueve | `purchases/services.py` · `register_event` |
+| Ficha a partir de la compra | `purchases/services.py` · `asset_from_purchase` |
+| API, permisos y esquema del país | `api/assets.py` |
+| Pantalla | `frontend/src/app/features/purchases/assets-page.ts` |
+
+**Endpoints:** `GET/POST/PATCH /api/t/<empresa>/assets/`,
+`GET /api/t/<empresa>/assets/schema/` (lo que pide el país),
+`GET /api/t/<empresa>/assets/alerts/` (lo que vence),
+`GET/POST /api/t/<empresa>/assets/<id>/events/`.
+
+**Lo que el Supervisor no ve ni puede.** Los importes no se ocultan en la
+pantalla: el servidor no los manda. Tampoco crea ni edita fichas, solo ve las
+de **sus** obras, y de los eventos únicamente puede anotar el horómetro y el
+mantenimiento. Si un importe llega por la API y no por la pantalla, se ignora.
+
+**Un error que encontró la prueba con datos reales.** `AssetEvent` no lleva
+`company_id` —lo lleva su máquina—, así que el aviso de vencimientos devolvía
+los de **todas** las empresas. Se filtra por `Asset.objects`, que sí es del
+inquilino, y queda una prueba que lo vigila.
+
+**Lo que no hace:** no calcula depreciación ni decide si algo es deducible.
+Guarda el porcentaje y la clase que diga el contador, y avisa de las fechas.
+
+---
+
 ## 7. Riesgos
 
 **Doble registro.** Alguien carga la compra aquí y otra vez como gasto suelto.
@@ -156,7 +206,11 @@ se guarda cifrado y se muestra enmascarado. Los datos bancarios del proveedor
       pantallas y la demostración comprando. El adjunto se sube aparte del
       formulario, como la foto de una marcación: primero se registra lo que se
       pagó y después se busca el papel.
-- [ ] Entrega 2 — Equipos
+- [x] **Entrega 2 — Equipos.** Hecha. Ficha de activo con los datos de su
+      país, historia de la máquina, cuotas de crédito o alquiler que entran a
+      Finanzas el día que se pagan, y avisos de vencimiento. Es la única
+      pantalla de Compras en la que entra el Supervisor: ve la máquina de su
+      obra y apunta el horómetro y el mantenimiento, **sin importes**.
 - [ ] Entrega 3 — Dotación y tablero
 
 Fuentes de los requisitos legales: Resolución 12335 de 2012 y Resolución 1068

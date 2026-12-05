@@ -20,6 +20,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'QR de obra', path: 'proyectos/qr', icon: 'qr', roles: ['Supervisor', 'Administrador', 'RRHH'] },
   { label: 'Nómina', path: 'nomina', icon: 'nomina', roles: ['Administrador', 'RRHH'] },
   { label: 'Compras', path: 'compras', icon: 'compras', roles: ['Administrador'] },
+  { label: 'Equipos', path: 'equipos', icon: 'equipos', roles: ['Administrador', 'Supervisor'] },
   { label: 'Proveedores', path: 'proveedores', icon: 'proveedores', roles: ['Administrador'] },
   { label: 'Finanzas', path: 'finanzas', icon: 'finanzas', roles: ['Administrador'] },
   { label: 'Reportes', path: 'reportes', icon: 'reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },

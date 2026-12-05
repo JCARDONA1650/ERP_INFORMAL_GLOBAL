@@ -101,3 +101,83 @@ def delete_purchase(compra: Purchase, user) -> None:
     if gasto is not None:
         gasto.delete()
     audit(user, "borrar", "Purchase", pk, detalle)
+
+
+# ───────────────── equipos ─────────────────
+
+
+@transaction.atomic
+def register_event(evento, user):
+    """Guarda un evento del equipo y, si cuesta, deja su gasto en Finanzas.
+
+    El gasto va con la fecha del evento, no con la de la compra: una máquina a
+    crédito entra cuota a cuota, y un mantenimiento pesa el mes en que se hizo.
+    """
+    from .assets import EVENT_HOURMETER, EVENT_RETIREMENT, STATUS_RETIRED
+
+    evento.created_by = evento.created_by or user
+    evento.full_clean()
+    evento.save()
+
+    if evento.cost:
+        obra = evento.asset.project
+        if obra is None:
+            raise PurchaseError(
+                f"«{evento.asset}» no está asignada a ninguna obra: no se sabe a cuál "
+                "cargarle este costo."
+            )
+        gasto = evento.expense
+        datos = {
+            "project": obra,
+            "date": evento.date,
+            "amount": evento.cost,
+            "category": "tools",
+            "description": f"{evento.asset} · {evento.get_type_display()}"[:200],
+        }
+        if gasto is None:
+            evento.expense = ProjectExpense.objects.create(created_by=user, **datos)
+            evento.save(update_fields=["expense"])
+        else:
+            for campo, valor in datos.items():
+                setattr(gasto, campo, valor)
+            gasto.save()
+
+    # El evento mueve la ficha: la lectura actualiza el horómetro y la baja,
+    # el estado. Tenerlo aquí evita que la pantalla y la API lo repitan.
+    cambios = []
+    if evento.hourmeter and evento.hourmeter > evento.asset.hourmeter:
+        evento.asset.hourmeter = evento.hourmeter
+        cambios.append("hourmeter")
+    if evento.type == EVENT_RETIREMENT:
+        evento.asset.status = STATUS_RETIRED
+        cambios.append("status")
+    if cambios:
+        evento.asset.save(update_fields=cambios)
+
+    audit(
+        user, "evento", "Asset", evento.asset_id,
+        f"{evento.get_type_display()} · {evento.date}",
+    )
+    return evento
+
+
+def asset_from_purchase(compra, user, **datos):
+    """Crea la ficha de una máquina a partir de la compra que la trajo.
+
+    Hereda lo que ya se sabe —proveedor, obra, costo y fecha— para no teclear
+    dos veces lo mismo.
+    """
+    from .assets import Asset
+
+    activo = Asset(
+        purchase=compra,
+        supplier=compra.supplier,
+        project=compra.project,
+        cost=compra.total,
+        bought_on=compra.date,
+        created_by=user,
+        **datos,
+    )
+    activo.save()
+    audit(user, "crear", "Asset", activo.pk, str(activo))
+    return activo

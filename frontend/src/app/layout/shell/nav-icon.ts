@@ -58,6 +58,13 @@ import { Component, input } from '@angular/core';
           <circle cx="10" cy="19" r="1.4" />
           <circle cx="17" cy="19" r="1.4" />
         }
+        @case ('equipos') {
+          <path d="M3 18.5h12" />
+          <circle cx="6" cy="18.5" r="2" />
+          <circle cx="12" cy="18.5" r="2" />
+          <path d="M4 16v-4h8v4" />
+          <path d="M12 13l4-6 3 1-2 5" />
+        }
         @case ('proveedores') {
           <path d="M2.5 7.5h11v9h-11z" />
           <path d="M13.5 11h4l3 3v2.5h-7z" />

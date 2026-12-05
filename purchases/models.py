@@ -237,3 +237,8 @@ class PurchaseLine(models.Model):
 
     def __str__(self):
         return f"{self.description} · {self.quantity} × {self.unit_price}"
+
+
+# Los equipos viven en su propio módulo por tamaño, pero son modelos de esta
+# app: se importan aquí para que Django los descubra.
+from .assets import Asset, AssetEvent  # noqa: E402,F401  (import al final a propósito)

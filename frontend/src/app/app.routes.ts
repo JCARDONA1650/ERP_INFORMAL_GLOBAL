@@ -136,6 +136,12 @@ export const routes: Routes = [
           import('./features/purchases/purchases-page').then((m) => m.PurchasesPage),
       },
       {
+        path: 'equipos',
+        canActivate: [roleGuard('Administrador', 'Supervisor')],
+        title: 'Equipos · ERP INFORMAL GLOBAL',
+        loadComponent: () => import('./features/purchases/assets-page').then((m) => m.AssetsPage),
+      },
+      {
         path: 'proveedores',
         canActivate: [roleGuard('Administrador')],
         title: 'Proveedores · ERP INFORMAL GLOBAL',
