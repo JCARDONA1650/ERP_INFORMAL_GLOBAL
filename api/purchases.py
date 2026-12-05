@@ -3,9 +3,13 @@
 El Supervisor no entra: no ve dinero en ninguna pantalla y las compras son
 dinero. Quien compra es el Administrador.
 """
+from django.http import FileResponse, Http404
 from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
+from accounts.services import audit
 from projects.models import Project
 from purchases.models import Purchase, PurchaseCategory, PurchaseLine, Supplier
 from purchases.services import delete_purchase, save_purchase
@@ -69,6 +73,9 @@ class PurchaseSerializer(serializers.ModelSerializer):
     project_name = serializers.CharField(source="project.name", read_only=True)
     currency = serializers.CharField(read_only=True)
     expense_id = serializers.IntegerField(source="expense.pk", read_only=True, default=None)
+    # El adjunto no viaja en el JSON: se sube aparte, como la foto de una
+    # marcación. Aquí solo se dice si lo hay.
+    has_attachment = serializers.SerializerMethodField()
 
     class Meta:
         model = Purchase
@@ -76,10 +83,14 @@ class PurchaseSerializer(serializers.ModelSerializer):
             "id", "date", "supplier", "supplier_name", "category", "category_name",
             "category_kind", "project", "project_name", "doc_type", "doc_number",
             "subtotal", "tax", "total", "currency", "original_currency",
-            "original_amount", "fx_rate", "notes", "lines", "expense_id", "created_at",
+            "original_amount", "fx_rate", "notes", "lines", "expense_id",
+            "has_attachment", "created_at",
         ]
         read_only_fields = ["id", "total", "currency", "expense_id", "created_at"]
         validators: list = []
+
+    def get_has_attachment(self, compra) -> bool:
+        return bool(compra.attachment)
 
     def validate(self, attrs):
         lineas = attrs.get("lines")
@@ -184,3 +195,31 @@ class PurchaseViewSet(
     def destroy(self, request, *args, **kwargs):
         delete_purchase(self.get_object(), request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(
+        detail=True, methods=["get", "post"], url_path="attachment",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def attachment(self, request, pk=None):
+        """El soporte: la foto del recibo o el PDF de la factura.
+
+        Va aparte del JSON porque es un archivo, y porque así se registra la
+        compra primero y se adjunta después, que es el orden en que ocurre:
+        se teclea lo que se pagó y luego se busca el papel.
+        """
+        compra = self.get_object()
+        if request.method == "GET":
+            if not compra.attachment:
+                raise Http404
+            return FileResponse(compra.attachment.open("rb"))
+
+        archivo = request.FILES.get("attachment")
+        if archivo is None:
+            return Response(
+                {"attachment": "No llegó ningún archivo."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        compra.attachment = archivo
+        compra.save(update_fields=["attachment"])
+        audit(request.user, "adjuntar", "Purchase", compra.pk, archivo.name[:120])
+        return Response(self.get_serializer(compra).data)

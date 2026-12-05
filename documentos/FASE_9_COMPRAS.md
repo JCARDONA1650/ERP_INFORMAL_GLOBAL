@@ -152,7 +152,10 @@ se guarda cifrado y se muestra enmascarado. Los datos bancarios del proveedor
 
 ## 8. Estado
 
-- [ ] **Entrega 1 — Compras y proveedores**
+- [x] **Entrega 1 — Compras y proveedores.** Hecha. Modelos, API, las dos
+      pantallas y la demostración comprando. El adjunto se sube aparte del
+      formulario, como la foto de una marcación: primero se registra lo que se
+      pagó y después se busca el papel.
 - [ ] Entrega 2 — Equipos
 - [ ] Entrega 3 — Dotación y tablero
 

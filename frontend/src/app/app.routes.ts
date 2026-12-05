@@ -129,6 +129,20 @@ export const routes: Routes = [
         loadComponent: () => import('./features/payroll/period-detail').then((m) => m.PeriodDetail),
       },
       {
+        path: 'compras',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Compras · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/purchases-page').then((m) => m.PurchasesPage),
+      },
+      {
+        path: 'proveedores',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Proveedores · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/suppliers-page').then((m) => m.SuppliersPage),
+      },
+      {
         path: 'finanzas',
         canActivate: [roleGuard('Administrador')],
         title: 'Finanzas · ERP INFORMAL GLOBAL',
