@@ -50,7 +50,7 @@ vencimiento de todas las empresas. **No** entra a la operación diaria de ningun
 | Idioma inicial | `en` (English) |
 | EIN | `00-0000000` (ficticio) |
 | Modos que incluye su plan | `informal` y `us_hourly` (el modo se elige en cada periodo) |
-| URL | `http://localhost:4200/ambugroup/inicio` |
+| URL | `http://localhost:4300/ambugroup/inicio` |
 
 ### Suscripción
 
@@ -113,7 +113,7 @@ debe liquidar **40 h a tarifa normal + 5 h a 1.5×** (FLSA, 29 U.S.C. §207).
 | Idioma inicial | `es` (Español) |
 | NIT | `900.000.000-0` (ficticio) |
 | Modos que incluye su plan | `informal`, `co_formal` y las prestaciones (el modo se elige en cada periodo) |
-| URL | `http://localhost:4200/construandinas/inicio` |
+| URL | `http://localhost:4300/construandinas/inicio` |
 
 ### Suscripción
 

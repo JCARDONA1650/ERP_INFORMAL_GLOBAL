@@ -11,7 +11,7 @@ describe('Privacy', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Política de tratamiento de datos personales');
     expect(text).toContain('únicamente en el instante de marcar');
-    expect(text).toContain('© 2026 ERP INFORMAL · Jorge Cardona · Ing. Sistemas');
+    expect(text).toContain('© 2026 ERP INFORMAL GLOBAL · Jorge Cardona · Ing. Sistemas');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-logo svg')).not.toBeNull();
   });
 });

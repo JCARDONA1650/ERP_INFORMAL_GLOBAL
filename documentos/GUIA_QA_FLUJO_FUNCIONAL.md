@@ -40,10 +40,10 @@ Hay cinco tipos de usuario:
 
 | | Dirección |
 |---|---|
-| Aplicación | **http://localhost:4200** |
-| Panel de la plataforma | http://localhost:4200/_admin |
-| Empresa de Estados Unidos | http://localhost:4200/ambugroup/inicio |
-| Empresa de Colombia | http://localhost:4200/construandinas/inicio |
+| Aplicación | **http://localhost:4300** |
+| Panel de la plataforma | http://localhost:4300/_admin |
+| Empresa de Estados Unidos | http://localhost:4300/ambugroup/inicio |
+| Empresa de Colombia | http://localhost:4300/construandinas/inicio |
 
 La dirección de cada empresa lleva su identificador: `/<empresa>/<pantalla>`.
 
@@ -77,10 +77,17 @@ docker compose exec web python manage.py seed_demo
 cd frontend && npm start
 ```
 
-Comprueba que **http://localhost:4200** carga la pantalla de ingreso antes de
-seguir. Si la pantalla carga pero el ingreso falla sin mensaje, avísalo: lo más
-probable es que el frontend no esté alcanzando al servidor, y eso invalida toda
-la revisión.
+Comprueba que **http://localhost:4300** carga la pantalla de ingreso —con el
+nombre **ERP INFORMAL GLOBAL**— antes de seguir.
+
+Dos avisos para no perder el tiempo:
+
+- **El puerto 4300 es la aplicación.** El **9010** es solo el servidor: si
+  entras ahí verás una página mínima de Django que dice «Sesión iniciada
+  como…» y nada más. No es la aplicación y no sirve para esta revisión.
+- Si la pantalla de ingreso carga pero entrar falla sin mensaje, avísalo: lo
+  más probable es que el frontend no esté alcanzando al servidor, y eso
+  invalida toda la revisión.
 
 ---
 
@@ -144,7 +151,7 @@ Moneda **COP**, hora de Bogotá, idioma **español**.
 | 3.2 | Con `co.sup1`, buscar Finanzas y Nómina en el menú | **No aparecen**. Si escribes la dirección a mano (`/construandinas/finanzas`), tampoco entra |
 | 3.3 | Entrar como `co.rrhh` | Ve Trabajadores, Novedades, Nómina y Parámetros legales. **No** ve Finanzas |
 | 3.4 | Con `co.rrhh`, abrir un periodo de nómina | Puede recalcular y ajustar, pero **cerrar el periodo** es solo del Administrador |
-| 3.5 | Entrar como `us.admin` y escribir a mano `http://localhost:4200/construandinas/inicio` | **No debe dejarle entrar** a la empresa colombiana |
+| 3.5 | Entrar como `us.admin` y escribir a mano `http://localhost:4300/construandinas/inicio` | **No debe dejarle entrar** a la empresa colombiana |
 | 3.6 | Entrar como `us.admin` y abrir `/_admin/empresas` | **No debe dejarle entrar**: el panel de la plataforma es solo del Super Admin |
 | 3.7 | Entrar como `co.admin` → **Usuarios** | Puede crear usuarios; al crear uno, muestra una **contraseña temporal una sola vez** |
 | 3.8 | Entrar con ese usuario nuevo y su contraseña temporal | **Obliga a cambiar la contraseña** antes de dejar trabajar |

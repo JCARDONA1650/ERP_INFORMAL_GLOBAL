@@ -151,7 +151,8 @@ export const EN_EXACT: Record<string, string> = {
   'Empresa no encontrada.': 'Company not found.',
   'No perteneces a esta empresa.': 'You do not belong to this company.',
   // ── Marca y navegación ──
-  'Asistencia y nómina de obra': 'Site attendance and payroll',
+  'Asistencia y nómina para empresas de construcción en todo el mundo':
+    'Site attendance and payroll for construction companies worldwide',
   Inicio: 'Home',
   Asistencia: 'Attendance',
   Proyectos: 'Projects',
@@ -547,7 +548,7 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
-  [/^(.+) · INFORMAL ERP$/, '{0} · INFORMAL ERP'],
+  [/^(.+) · ERP INFORMAL GLOBAL$/, '{0} · ERP INFORMAL GLOBAL'],
   [/^Hola, (.+)$/, 'Hello, {0}'],
   [/^Gastos (.+)$/, 'Expenses {0}'],
   [/^Neto (.+)$/, 'Net {0}'],

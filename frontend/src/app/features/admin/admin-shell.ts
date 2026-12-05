@@ -16,7 +16,7 @@ import { Logo } from '../../shared/logo/logo';
     <div class="admin">
       <header class="admin__top">
         <a class="brand-row" routerLink="/_admin">
-          <app-logo [size]="28" />INFORMAL <span>ERP</span>
+          <app-logo [size]="28" />ERP INFORMAL <span>GLOBAL</span>
           <small>Plataforma</small>
         </a>
         <nav aria-label="Panel de la plataforma">

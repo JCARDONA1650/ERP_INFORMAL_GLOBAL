@@ -1,0 +1,6 @@
+# Los scripts se ejecutan dentro de los contenedores Linux. Con finales de línea
+# de Windows, `sh` falla con «Illegal option -» y el servicio entra en bucle de
+# reinicio. Git los entrega siempre con LF, se trabaje en el sistema que se trabaje.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf

@@ -451,8 +451,8 @@ class Command(BaseCommand):
         for empresa, usuario, clave, rol in filas:
             self.stdout.write(f"  {empresa:<{ancho}}  {usuario:<12} {clave:<22} {rol}")
         self.stdout.write(
-            f"\n  http://localhost:4200/{ambu.slug}/inicio"
-            f"\n  http://localhost:4200/{andinas.slug}/inicio\n"
+            f"\n  http://localhost:4300/{ambu.slug}/inicio"
+            f"\n  http://localhost:4300/{andinas.slug}/inicio\n"
         )
         self.stdout.write(self.style.WARNING(
             "Las cifras legales de Colombia son de demostración. Antes de liquidar de "

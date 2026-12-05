@@ -19,25 +19,25 @@ export const routes: Routes = [
   {
     path: 'login',
     canActivate: [guestGuard],
-    title: 'Iniciar sesión · INFORMAL ERP',
+    title: 'Iniciar sesión · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },
   {
     path: 'privacidad',
-    title: 'Política de datos · INFORMAL ERP',
+    title: 'Política de datos · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/legal/privacy').then((m) => m.Privacy),
   },
   {
     path: 'cambiar-clave',
     canActivate: [sessionGuard],
-    title: 'Cambiar contraseña · INFORMAL ERP',
+    title: 'Cambiar contraseña · ERP INFORMAL GLOBAL',
     loadComponent: () =>
       import('./features/auth/change-password/change-password').then((m) => m.ChangePassword),
   },
   {
     path: 'empresas',
     canActivate: [authGuard],
-    title: 'Elegir empresa · INFORMAL ERP',
+    title: 'Elegir empresa · ERP INFORMAL GLOBAL',
     loadComponent: () =>
       import('./features/companies/company-picker').then((m) => m.CompanyPicker),
   },
@@ -45,7 +45,7 @@ export const routes: Routes = [
     // Panel de la plataforma: fuera de toda empresa, solo para el Super Admin.
     path: '_admin',
     canActivate: [authGuard, superAdminGuard],
-    title: 'Plataforma · INFORMAL ERP',
+    title: 'Plataforma · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/admin/admin-shell').then((m) => m.AdminShell),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'resumen' },
@@ -68,14 +68,14 @@ export const routes: Routes = [
     // Pública: el trabajador marca sin usuario; el QR firmado del día es su llave.
     // Lleva la empresa porque dos empresas pueden tener una obra con el mismo slug.
     path: ':company/marcar/:slug',
-    title: 'Marcar asistencia · INFORMAL ERP',
+    title: 'Marcar asistencia · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/mark/mark').then((m) => m.Mark),
   },
   {
     // Fuera del shell: con el plan vencido, el resto de la aplicación no responde.
     path: ':company/plan-vencido',
     canActivate: [authGuard, companyGuard],
-    title: 'Plan vencido · INFORMAL ERP',
+    title: 'Plan vencido · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/billing/expired').then((m) => m.PlanExpired),
   },
   {
@@ -86,20 +86,20 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
         path: 'inicio',
-        title: 'Inicio · INFORMAL ERP',
+        title: 'Inicio · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/home/home').then((m) => m.Home),
       },
       {
         path: 'asistencia',
         canActivate: [roleGuard('Supervisor', 'Administrador', 'RRHH')],
-        title: 'Asistencia · INFORMAL ERP',
+        title: 'Asistencia · ERP INFORMAL GLOBAL',
         loadComponent: () =>
           import('./features/attendance/attendance-list').then((m) => m.AttendanceList),
       },
       {
         path: 'marcar-asistido',
         canActivate: [roleGuard('Supervisor', 'Administrador')],
-        title: 'Marcar por un trabajador · INFORMAL ERP',
+        title: 'Marcar por un trabajador · ERP INFORMAL GLOBAL',
         loadComponent: () =>
           import('./features/assisted-mark/assisted-mark').then((m) => m.AssistedMark),
       },
@@ -107,73 +107,73 @@ export const routes: Routes = [
         path: 'proyectos',
         pathMatch: 'full',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Proyectos · INFORMAL ERP',
+        title: 'Proyectos · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/projects/projects-page').then((m) => m.ProjectsPage),
       },
       {
         path: 'proyectos/qr',
         canActivate: [roleGuard('Supervisor', 'Administrador', 'RRHH')],
-        title: 'QR de obra · INFORMAL ERP',
+        title: 'QR de obra · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/projects/project-qr').then((m) => m.ProjectQr),
       },
       {
         path: 'nomina',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Nómina · INFORMAL ERP',
+        title: 'Nómina · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/payroll/period-list').then((m) => m.PeriodList),
       },
       {
         path: 'nomina/:id',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Periodo de nómina · INFORMAL ERP',
+        title: 'Periodo de nómina · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/payroll/period-detail').then((m) => m.PeriodDetail),
       },
       {
         path: 'finanzas',
         canActivate: [roleGuard('Administrador')],
-        title: 'Finanzas · INFORMAL ERP',
+        title: 'Finanzas · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/finance/finance-page').then((m) => m.FinancePage),
       },
       {
         path: 'reportes',
         canActivate: [roleGuard('Supervisor', 'Administrador', 'RRHH')],
-        title: 'Reportes · INFORMAL ERP',
+        title: 'Reportes · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/reports/reports-page').then((m) => m.ReportsPage),
       },
       {
         path: 'trabajadores',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Trabajadores · INFORMAL ERP',
+        title: 'Trabajadores · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/employees/employees-page').then((m) => m.EmployeesPage),
       },
       {
         path: 'novedades',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Novedades de nómina · INFORMAL ERP',
+        title: 'Novedades de nómina · ERP INFORMAL GLOBAL',
         loadComponent: () =>
           import('./features/payroll/novelties-page').then((m) => m.NoveltiesPage),
       },
       {
         path: 'parametros-legales',
         canActivate: [roleGuard('Administrador', 'RRHH')],
-        title: 'Parámetros legales · INFORMAL ERP',
+        title: 'Parámetros legales · ERP INFORMAL GLOBAL',
         loadComponent: () =>
           import('./features/legal/legal-parameters').then((m) => m.LegalParametersPage),
       },
       {
         path: 'mi-plan',
-        title: 'Mi plan · INFORMAL ERP',
+        title: 'Mi plan · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/billing/plan-page').then((m) => m.PlanPage),
       },
       {
         path: 'usuarios',
         canActivate: [roleGuard('Administrador')],
-        title: 'Usuarios · INFORMAL ERP',
+        title: 'Usuarios · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
       },
       {
         path: 'forbidden',
-        title: 'Sin permisos · INFORMAL ERP',
+        title: 'Sin permisos · ERP INFORMAL GLOBAL',
         loadComponent: () => import('./features/errors/forbidden').then((m) => m.Forbidden),
       },
     ],
@@ -185,7 +185,7 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    title: 'No encontrada · INFORMAL ERP',
+    title: 'No encontrada · ERP INFORMAL GLOBAL',
     loadComponent: () => import('./features/errors/not-found').then((m) => m.NotFound),
   },
 ];
