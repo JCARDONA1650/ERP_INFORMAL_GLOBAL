@@ -24,6 +24,7 @@ class ScheduleApiTests(TenantAPITestCase):
         assign_role(cls.adm, ADMINISTRADOR)
 
     def setUp(self):
+        super().setUp()
         self.client.force_authenticate(self.adm)
 
     def create(self, **extra):
@@ -93,6 +94,7 @@ class ScheduleApiTests(TenantAPITestCase):
 
 class OffScheduleScanTests(TenantAPITestCase):
     def setUp(self):
+        super().setUp()
         self.emp = Employee.objects.create(full_name="Ana")
 
     def project(self, work_days):

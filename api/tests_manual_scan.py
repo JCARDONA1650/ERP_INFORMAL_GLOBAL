@@ -44,6 +44,7 @@ class ManualScanTests(TenantAPITestCase):
         cls.project.employees.add(cls.ana)
 
     def setUp(self):
+        super().setUp()
         cache.clear()
 
     def post(self, user, data=None):

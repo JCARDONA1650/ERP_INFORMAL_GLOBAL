@@ -26,6 +26,7 @@ class UserAdminApiTests(TenantAPITestCase):
         assign_role(cls.sup, SUPERVISOR)
 
     def setUp(self):
+        super().setUp()
         cache.clear()
 
     def as_(self, user):

@@ -25,6 +25,13 @@ BOOLEAN = "boolean"
 TEXT = "text"
 
 
+# Tope por defecto de un porcentaje: por encima de 100 casi siempre es una
+# fracción mal puesta. Los recargos son la excepción —un recargo del 150 % sobre
+# la hora ordinaria es legal y corriente—, así que declaran el suyo.
+TOPE_PORCENTAJE = Decimal(100)
+TOPE_RECARGO = Decimal(300)
+
+
 @dataclass(frozen=True)
 class Field:
     """Un valor editable."""
@@ -35,6 +42,8 @@ class Field:
     group: str
     help: str = ""
     required: bool = True
+    # Solo para porcentajes. Nulo = el tope por defecto.
+    maximum: Decimal | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -44,6 +53,7 @@ class Field:
             "group": self.group,
             "help": self.help,
             "required": self.required,
+            "maximum": str(self.maximum) if self.maximum is not None else None,
         }
 
 
@@ -66,15 +76,21 @@ COLOMBIA = [
           "Ley 2466 de 2025."),
     Field("hora_nocturna_hasta", "La noche termina a las", TIME, "Jornada"),
 
-    Field("recargos.nocturno", "Recargo nocturno", PERCENT, "Recargos y horas extra"),
-    Field("recargos.extra_diurna", "Hora extra diurna", PERCENT, "Recargos y horas extra"),
-    Field("recargos.extra_nocturna", "Hora extra nocturna", PERCENT, "Recargos y horas extra"),
+    # Son recargos **sobre** la hora ordinaria, no partes de ella: la extra
+    # dominical nocturna es del 150 % y tiene que poder escribirse.
+    Field("recargos.nocturno", "Recargo nocturno", PERCENT, "Recargos y horas extra",
+          maximum=TOPE_RECARGO),
+    Field("recargos.extra_diurna", "Hora extra diurna", PERCENT, "Recargos y horas extra",
+          maximum=TOPE_RECARGO),
+    Field("recargos.extra_nocturna", "Hora extra nocturna", PERCENT, "Recargos y horas extra",
+          maximum=TOPE_RECARGO),
     Field("recargos.dominical_festivo", "Dominical y festivo", PERCENT, "Recargos y horas extra",
-          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas."),
+          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas.",
+          maximum=TOPE_RECARGO),
     Field("recargos.extra_dominical_diurna", "Extra dominical diurna", PERCENT,
-          "Recargos y horas extra"),
+          "Recargos y horas extra", maximum=TOPE_RECARGO),
     Field("recargos.extra_dominical_nocturna", "Extra dominical nocturna", PERCENT,
-          "Recargos y horas extra"),
+          "Recargos y horas extra", maximum=TOPE_RECARGO),
 
     Field("seguridad_social.salud.empleado", "Salud · empleado", PERCENT, "Seguridad social"),
     Field("seguridad_social.salud.empleador", "Salud · empleador", PERCENT, "Seguridad social"),
@@ -242,8 +258,7 @@ def _valida_campo(campo: Field, raw):
         return str(int(numero)), None
 
     if campo.kind == PERCENT:
-        # Un porcentaje por encima de 100 casi siempre es una fracción mal puesta.
-        numero, error = _numero(raw, maximo=Decimal(100))
+        numero, error = _numero(raw, maximo=campo.maximum or TOPE_PORCENTAJE)
         return (None, error) if error else (str(numero), None)
 
     numero, error = _numero(raw)

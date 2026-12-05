@@ -37,6 +37,7 @@ class FinanceOverviewTests(TenantAPITestCase):
         ProjectExpense.objects.create(project=cls.b, date=d(9), amount="50", currency="USD", created_by=cls.adm, category="materials")
 
     def setUp(self):
+        super().setUp()
         self.client.force_authenticate(self.adm)
 
     def test_solo_el_administrador_accede(self):

@@ -35,6 +35,7 @@ class ProjectModelTests(TenantTestCase):
 
 class ZoneTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.project = Project.objects.create(name="Montego")
 
     def test_haversine_distancia_conocida(self):
@@ -65,6 +66,7 @@ class ZoneTests(TenantTestCase):
 
 class AccessTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         User = get_user_model()
         self.sup = User.objects.create_user("sup", password="x")
         self.other = User.objects.create_user("otro", password="x")

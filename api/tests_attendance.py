@@ -178,6 +178,7 @@ class AttendanceApiTests(TenantAPITestCase):
 
 class ProjectQrApiTests(TenantAPITestCase):
     def setUp(self):
+        super().setUp()
         User = get_user_model()
         self.sup = User.objects.create_user("sup", password="x")
         self.other = User.objects.create_user("otro", password="x")

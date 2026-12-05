@@ -41,6 +41,7 @@ class EmployeeModelTests(TenantTestCase):
 
 class RateHistoryTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.emp = Employee.objects.create(full_name="Ana Gomez", hourly_rate=Decimal("20.00"))
 
     def test_sin_historial_usa_tarifa_actual(self):

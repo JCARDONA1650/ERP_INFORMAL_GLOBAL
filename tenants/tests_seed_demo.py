@@ -1,0 +1,79 @@
+"""El comando que crea las dos empresas de demostración.
+
+Lo que más importa aquí no es que cree bien los datos, sino que **no pueda
+correr en producción**: sus contraseñas están en el repositorio.
+"""
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
+
+from billing.services import current_subscription
+from payroll.models import PayrollPeriod
+from projects.models import Project
+from tenants.context import tenant_context
+from tenants.models import Company
+from workers.models import Employee
+
+
+class SeguridadDelComandoTests(TestCase):
+    def test_con_debug_apagado_se_niega(self):
+        # Las pruebas ya corren con DEBUG=False: es el caso de producción.
+        with self.assertRaises(CommandError) as fallo:
+            call_command("seed_demo", verbosity=0)
+        self.assertIn("desarrollo", str(fallo.exception))
+        self.assertEqual(Company.objects.count(), 0)
+
+
+@override_settings(DEBUG=True)
+class DatosDeDemostracionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        call_command("seed_demo", verbosity=0)
+
+    def test_crea_las_dos_empresas_con_lo_suyo(self):
+        ambu = Company.objects.get(slug="ambugroup")
+        andinas = Company.objects.get(slug="construandinas")
+        self.assertEqual((ambu.country, ambu.currency, ambu.language), ("US", "USD", "en"))
+        self.assertEqual(ambu.timezone, "America/New_York")
+        self.assertEqual((andinas.country, andinas.currency), ("CO", "COP"))
+        self.assertEqual(andinas.timezone, "America/Bogota")
+
+    def test_cada_empresa_trae_sus_obras_y_su_gente(self):
+        for slug, obras, gente in (("ambugroup", 3, 10), ("construandinas", 3, 12)):
+            with self.subTest(slug=slug), tenant_context(Company.objects.get(slug=slug)):
+                self.assertEqual(Project.objects.count(), obras)
+                self.assertEqual(Employee.objects.count(), gente)
+
+    def test_la_demo_entra_directo_sin_cambiar_la_contrasena(self):
+        from django.contrib.auth import get_user_model
+
+        usuario = get_user_model().objects.get(username="co.admin")
+        self.assertTrue(usuario.check_password("Andinas.Demo-2026"))
+        self.assertFalse(usuario.profile.must_change_password)
+
+    def test_la_suscripcion_colombiana_vence_pronto_a_proposito(self):
+        suscripcion = current_subscription(Company.objects.get(slug="construandinas"))
+        self.assertEqual(str(suscripcion.end_date), "2026-12-31")
+        self.assertEqual(suscripcion.grace_days, 3)
+
+    def test_deja_las_nominas_de_los_dos_modos_liquidadas(self):
+        with tenant_context(Company.objects.get(slug="construandinas")):
+            modos = set(PayrollPeriod.objects.values_list("regime", flat=True))
+            self.assertEqual(modos, {"informal", "co_formal", "co_prima"})
+            formal = PayrollPeriod.objects.get(regime="co_formal")
+            self.assertTrue(formal.lines.exists())
+
+    def test_la_semana_de_estados_unidos_paga_horas_extra(self):
+        with tenant_context(Company.objects.get(slug="ambugroup")):
+            periodo = PayrollPeriod.objects.get(regime="us_hourly")
+            linea = periodo.lines.get(employee__document_id="US-002")
+            partidas = {c.concept.code: c for c in linea.concepts.all()}
+            self.assertEqual(partidas["regular_hours"].quantity, 40)
+            self.assertEqual(partidas["overtime_hours"].quantity, 5)
+
+    def test_se_puede_volver_a_correr_sin_duplicar_nada(self):
+        call_command("seed_demo", verbosity=0)
+        self.assertEqual(Company.objects.filter(slug="construandinas").count(), 1)
+        with tenant_context(Company.objects.get(slug="construandinas")):
+            self.assertEqual(Employee.objects.count(), 12)
+            self.assertEqual(PayrollPeriod.objects.count(), 3)

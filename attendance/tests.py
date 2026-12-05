@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
 from projects.models import Project
 from workers.models import Employee
@@ -23,6 +24,7 @@ def at(day, h, m=0):
 
 class BaseCase(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.project = Project.objects.create(name="Montego")
         self.emp = Employee.objects.create(full_name="Juan Perez", hourly_rate="20")
 
@@ -177,7 +179,9 @@ class QRTokenTests(BaseCase):
             verify_qr_token(other, make_qr_token(self.project))
 
     def test_token_de_otro_dia_falla(self):
-        yesterday = dt.date.today() - dt.timedelta(days=1)
+        # La fecha de la empresa, no la del servidor: entre medianoche y las
+        # cinco de la mañana UTC no son el mismo día.
+        yesterday = timezone.localdate() - dt.timedelta(days=1)
         with self.assertRaises(QRTokenError):
             verify_qr_token(self.project, make_qr_token(self.project, yesterday))
 

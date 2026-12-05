@@ -14,6 +14,7 @@ from tenants.testing import TenantTestCase
 
 class PayrollModelTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.emp = Employee.objects.create(full_name="Juan Perez", hourly_rate="20")
         self.project = Project.objects.create(name="Montego")
@@ -63,6 +64,7 @@ class PayrollModelTests(TenantTestCase):
 
 class PayrollServiceTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         from zoneinfo import ZoneInfo
 
         from attendance.models import Attendance

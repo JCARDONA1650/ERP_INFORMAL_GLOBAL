@@ -14,6 +14,7 @@ from tenants.testing import TenantTestCase
 
 class FinanceTests(TenantTestCase):
     def setUp(self):
+        super().setUp()
         self.user = get_user_model().objects.create_user("admin", password="x")
         self.project = Project.objects.create(
             name="Montego", contract_value="1000", contract_currency="USD"
