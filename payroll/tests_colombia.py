@@ -16,7 +16,7 @@ from attendance.models import Attendance
 from legal.models import LegalParameterSet
 from projects.models import Project
 from tenants.testing import TenantTestCase
-from workers.models import CONTRACT_APRENDIZ, PAY_MONTHLY, Employee
+from workers.models import CONTRACT_APRENDIZ, PAY_HOURLY, PAY_MONTHLY, Employee
 
 from .models import REGIME_CO_FORMAL, PayrollPeriod
 from .novelties import (
@@ -264,15 +264,16 @@ class NovedadesTests(Base):
         )
 
     def test_la_incapacidad_descuenta_dias_y_se_paga_al_porcentaje(self):
-        empleado = self.trabajador()
+        """Con 2 SMMLV el 66,67 % queda por encima del mínimo y se paga tal cual."""
+        empleado = self.trabajador(salario="2000000")
         self.novedad(empleado, INCAPACIDAD_GENERAL, dt.date(2026, 12, 1), dt.date(2026, 12, 3))
         partidas = self.partidas(self.liquidar().lines.get())
 
-        # 12 días de salario y 3 de incapacidad al 66,67 % de 40.000.
+        # 12 días de salario y 3 de incapacidad al 66,67 % de 66.666,67.
         self.assertEqual(partidas["salario_basico"].quantity, Decimal("12.0000"))
-        self.assertEqual(partidas["salario_basico"].amount, Decimal("480000"))
+        self.assertEqual(partidas["salario_basico"].amount, Decimal("800000"))
         self.assertEqual(partidas["incapacidad"].quantity, Decimal("3.0000"))
-        self.assertEqual(partidas["incapacidad"].amount, Decimal("80004"))  # 26.668 × 3
+        self.assertEqual(partidas["incapacidad"].amount, Decimal("133340"))  # 44.446,67 × 3
 
     def test_durante_la_incapacidad_no_se_causa_auxilio(self):
         empleado = self.trabajador()
@@ -553,3 +554,54 @@ class RelojDeLaEmpresaTests(Base):
         partidas = self.partidas(periodo.lines.get())
         self.assertEqual(partidas["recargo_nocturno"].quantity, Decimal("4.0000"))
         self.assertNotIn("recargo_dominical", partidas)
+
+
+class LoQueEncontroLaRevisionTests(Base):
+    """Cuatro reglas que la liquidación aplicaba mal y se vieron revisando la demo."""
+
+    def test_el_salario_integral_no_cobra_recargos_aparte(self):
+        """El artículo 132 del CST dice que ya los compensa."""
+        empleado = self.trabajador(salario="14000000", integral_salary=True)
+        self.jornada(empleado, DOMINGO, 20, 4)  # domingo de noche
+
+        linea = self.liquidar().lines.get()
+        partidas = self.partidas(linea)
+        self.assertNotIn("recargo_dominical", partidas)
+        self.assertNotIn("recargo_nocturno", partidas)
+        # Las horas se cuentan igual: el desprendible tiene que mostrarlas.
+        self.assertEqual(linea.minutes, 4 * 60)
+
+    def test_el_aprendiz_no_causa_prima_ni_cesantias(self):
+        """El aprendizaje no es contrato de trabajo: no causa prestaciones."""
+        self.trabajador(contract_type=CONTRACT_APRENDIZ)
+        partidas = self.partidas(self.liquidar().lines.get())
+        for codigo in ("prov_prima", "prov_cesantias", "prov_intereses_cesantias",
+                       "prov_vacaciones"):
+            self.assertNotIn(codigo, partidas)
+
+    def test_la_incapacidad_no_baja_del_minimo_legal(self):
+        """El 66,67 % de un sueldo mínimo dejaría el auxilio bajo el mínimo."""
+        empleado = self.trabajador(salario="1000000")  # un SMMLV exacto
+        PayrollNovelty.objects.create(
+            employee=empleado, kind=INCAPACIDAD_GENERAL,
+            start_date=dt.date(2026, 12, 2), end_date=dt.date(2026, 12, 4),
+        )
+        linea = self.liquidar().lines.get()
+        partidas = self.partidas(linea)
+        # Tres días al mínimo diario (1.000.000 / 30), no al 66,67 %.
+        self.assertEqual(partidas["incapacidad"].amount, Decimal("100000"))
+        self.assertTrue(any("mínimo" in a for a in linea.warnings), linea.warnings)
+
+    def test_quien_cobra_por_hora_no_entra_en_la_nomina_formal(self):
+        """Se liquida en el modo informal; aquí solo dejaba una línea en cero."""
+        self.trabajador(nombre="Ana Gomez")
+        porHora = Employee.objects.create(
+            full_name="Beto Ruiz", pay_type=PAY_HOURLY, hourly_rate="9500"
+        )
+        self.obra.employees.add(porHora)
+        self.jornada(porHora, LUNES_LLANO, 7, 8)
+
+        periodo = self.liquidar()
+        self.assertEqual(
+            [l.employee.full_name for l in periodo.lines.all()], ["Ana Gomez"]
+        )

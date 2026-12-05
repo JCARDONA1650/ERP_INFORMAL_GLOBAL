@@ -31,7 +31,7 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
         <input type="date" [value]="fecha()" (change)="cambiarFecha(texto($event))" />
       </label>
       <span class="muted">
-        Cambia la fecha para ver o editar los valores de otro año.
+        Cambia la fecha para ver los valores que regían ese día.
       </span>
     </div>
 
@@ -118,6 +118,10 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
         }
 
         <div class="acciones">
+          <label class="acciones__desde">
+            Vigente desde
+            <input type="date" [value]="vigenteDesde()" (change)="cambiarVigencia(texto($event))" />
+          </label>
           <button class="btn btn--primary" type="submit" [disabled]="!hayCambios() || guardando()">
             Guardar {{ cuantosCambios() }}
           </button>
@@ -125,7 +129,9 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
             <button class="btn btn--ghost" type="button" (click)="descartar()">Descartar</button>
           }
           <span class="muted">
-            Se guardan como vigentes desde el 1 de enero de {{ anio() }}.
+            Lo que guardes rige desde esa fecha en adelante. La mayoría de las cifras
+            cambian el 1 de enero, pero no todas: en Colombia la jornada y los recargos
+            cambian a mitad de año.
           </span>
         </div>
       </form>
@@ -214,6 +220,12 @@ const PRIMERO_DE_ENERO = (anio: number) => `${anio}-01-01`;
       text-decoration: underline;
       cursor: pointer;
     }
+    .acciones__desde {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
     .acciones {
       display: flex;
       align-items: center;
@@ -239,7 +251,10 @@ export class LegalParametersPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly guardado = signal<string | null>(null);
   protected readonly guardando = signal(false);
+  /** Fecha en la que se miran los valores: «¿qué regía este día?». */
   protected readonly fecha = signal(new Date().toISOString().slice(0, 10));
+  /** Fecha desde la que regirá lo que se guarde. Por defecto, el 1 de enero. */
+  protected readonly vigenteDesde = signal(PRIMERO_DE_ENERO(new Date().getFullYear()));
 
   /** Lo que el usuario ha tecleado y aún no se ha guardado. */
   private readonly cambios = signal<Record<string, string>>({});
@@ -253,9 +268,17 @@ export class LegalParametersPage implements OnInit {
     this.cargar();
   }
 
+  protected cambiarVigencia(nueva: string): void {
+    if (nueva) this.vigenteDesde.set(nueva);
+  }
+
   protected cambiarFecha(nueva: string): void {
     if (!nueva) return;
     this.fecha.set(nueva);
+    // Al mirar otro año, lo normal es querer guardar en ese mismo año.
+    if (this.anio() !== Number(this.vigenteDesde().slice(0, 4))) {
+      this.vigenteDesde.set(PRIMERO_DE_ENERO(Number(nueva.slice(0, 4))));
+    }
     this.cambios.set({});
     this.errores.set({});
     this.cargar();
@@ -343,9 +366,7 @@ export class LegalParametersPage implements OnInit {
     this.error.set(null);
     this.errores.set({});
 
-    // Siempre desde el 1 de enero del año que se está viendo: los valores legales
-    // rigen por año, y así no quedan juegos sueltos a mitad de periodo.
-    this.api.save(PRIMERO_DE_ENERO(this.anio()), this.cambios()).subscribe({
+    this.api.save(this.vigenteDesde(), this.cambios()).subscribe({
       next: (resultado) => {
         this.guardando.set(false);
         this.cambios.set({});

@@ -422,6 +422,10 @@ export const EN_EXACT: Record<string, string> = {
   'Elige un periodo.': 'Choose a period.',
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',
+  Neto: 'Net',
+  'Estás dentro de': 'You are inside',
+  'como Super Admin, para dar soporte. Lo que hagas aquí lo hace la empresa y queda en su bitácora.':
+    'as Super Admin, for support. What you do here is done by the company and stays in its audit log.',
   'Nómina por periodo': 'Payroll by period',
   'Prestaciones: provisionado y liquidado': 'Benefits: accrued and settled',
   'Certificación laboral': 'Employment certificate',

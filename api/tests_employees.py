@@ -113,3 +113,43 @@ class EmployeeApiTests(TenantAPITestCase):
     def test_no_existe_delete(self):
         self.client.force_authenticate(self.adm)
         self.assertEqual(self.client.delete(f"{URL}{self.mine.pk}/").status_code, 405)
+
+
+class ElSupervisorNoVeDineroTests(TenantAPITestCase):
+    """Ocultar el sueldo en la pantalla no es ocultarlo: la API tampoco lo manda."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm2", ADMINISTRADOR)
+        cls.sup = cls.make_user("sup2", SUPERVISOR)
+        cls.obra = Project.objects.create(name="Torre")
+        cls.obra.supervisors.add(cls.sup)
+        cls.empleado = Employee.objects.create(
+            full_name="Ana Gomez", hourly_rate="20", daily_rate="160",
+            monthly_salary="1200000",
+        )
+        cls.obra.employees.add(cls.empleado)
+
+    def ficha(self, usuario) -> dict:
+        self.client.force_authenticate(usuario)
+        respuesta = self.client.get(self.url(f"employees/{self.empleado.pk}/"))
+        self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        return respuesta.data
+
+    def test_al_supervisor_no_le_llega_ninguna_tarifa_ni_el_salario(self):
+        datos = self.ficha(self.sup)
+        for campo in ("hourly_rate", "daily_rate", "monthly_salary"):
+            self.assertNotIn(campo, datos, campo)
+        # Lo que sí necesita para su obra sigue llegando.
+        self.assertEqual(datos["full_name"], "Ana Gomez")
+
+    def test_en_el_listado_tampoco(self):
+        self.client.force_authenticate(self.sup)
+        fila = self.client.get(self.url("employees/")).data["results"][0]
+        self.assertNotIn("monthly_salary", fila)
+
+    def test_al_administrador_le_llega_todo(self):
+        datos = self.ficha(self.adm)
+        self.assertEqual(datos["hourly_rate"], "20.00")
+        self.assertEqual(datos["monthly_salary"], "1200000.00")

@@ -32,7 +32,11 @@ noviembre en informal, la primera quincena de diciembre en formal y la prima del
 
 **Qué puede hacer:** crear y editar empresas, planes y precios; activar, renovar y
 suspender suscripciones; cargar los parámetros legales del año; ver los avisos de
-vencimiento de todas las empresas. **No** entra a la operación diaria de ninguna empresa.
+vencimiento de todas las empresas.
+
+Entra a cualquier empresa **como soporte** —sin eso no podría crear su primer
+Administrador—, pero no es su sitio: la aplicación se lo advierte con un aviso en
+pantalla y todo lo que haga queda en la bitácora de esa empresa.
 
 ---
 

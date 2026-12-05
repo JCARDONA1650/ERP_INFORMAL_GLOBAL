@@ -3,6 +3,8 @@
 Lo que más importa aquí no es que cree bien los datos, sino que **no pueda
 correr en producción**: sus contraseñas están en el repositorio.
 """
+import datetime as dt
+
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 
@@ -77,3 +79,25 @@ class DatosDeDemostracionTests(TestCase):
         with tenant_context(Company.objects.get(slug="construandinas")):
             self.assertEqual(Employee.objects.count(), 12)
             self.assertEqual(PayrollPeriod.objects.count(), 3)
+
+    def test_deja_una_nomina_cerrada_para_que_finanzas_no_este_vacia(self):
+        from finance.models import ProjectExpense
+
+        with tenant_context(Company.objects.get(slug="construandinas")):
+            cerrada = PayrollPeriod.objects.get(regime="co_formal")
+            self.assertFalse(cerrada.is_open)
+            gasto = ProjectExpense.objects.filter(payroll_period=cerrada).first()
+            self.assertIsNotNone(gasto)
+
+    def test_carga_el_cambio_legal_de_mitad_de_año(self):
+        """La jornada y el recargo dominical cambian en julio, no en enero."""
+        from legal.services import parameters_for
+
+        empresa = Company.objects.get(slug="construandinas")
+        enero = parameters_for("CO", dt.date(2026, 3, 1), empresa)
+        diciembre = parameters_for("CO", dt.date(2026, 12, 15), empresa)
+        self.assertEqual(enero["jornada_semanal_horas"], "48")
+        self.assertEqual(diciembre["jornada_semanal_horas"], "42")
+        self.assertEqual(diciembre["recargos"]["dominical_festivo"], "90")
+        # Lo de enero no se pierde al crear el juego de julio.
+        self.assertEqual(diciembre["smmlv"], enero["smmlv"])

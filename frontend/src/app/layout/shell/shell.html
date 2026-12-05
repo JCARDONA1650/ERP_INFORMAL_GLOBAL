@@ -29,6 +29,13 @@
       </div>
     </header>
 
+    @if (user()?.is_superuser) {
+      <p class="shell__soporte" role="status">
+        Estás dentro de {{ company()?.name }} como Super Admin, para dar soporte. Lo que
+        hagas aquí lo hace la empresa y queda en su bitácora.
+      </p>
+    }
+
     <main class="shell__content">
       <router-outlet />
     </main>

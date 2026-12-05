@@ -40,6 +40,15 @@ export class PeriodDetail implements OnInit {
   /** Líneas con el detalle del cálculo desplegado. */
   private readonly expanded = signal<ReadonlySet<number>>(new Set());
 
+  /**
+   * ¿El pago sale de horas? En la nómina mensual y en las prestaciones no, y
+   * entonces «Horas» y «Tarifa/h» solo enseñan ceros.
+   */
+  protected readonly porHoras = computed(() => {
+    const regime = this.period()?.regime;
+    return regime === 'informal' || regime === 'us_hourly';
+  });
+
   protected readonly isOpen = computed(() => this.period()?.status === 'OPEN');
   /** Solo el Administrador (o SuperAdmin) cierra: es irreversible. */
   protected readonly canClose = computed(() => this.companies.hasAnyRole(['Administrador']));

@@ -107,3 +107,13 @@
     }
   }
 }
+
+/* Aviso de soporte: el Super Admin tiene que notar que no está en su panel. */
+.shell__soporte {
+  margin: 0;
+  padding: 8px 16px;
+  background: #4a3a10;
+  color: #ffe9b0;
+  font-size: 13px;
+  border-bottom: 1px solid #6b5316;
+}

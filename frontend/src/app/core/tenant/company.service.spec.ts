@@ -95,10 +95,22 @@ describe('CompanyService', () => {
     expect(i18n.lang()).toBe('es');
   });
 
-  it('si la persona eligió idioma, su elección manda sobre el país', () => {
+  it('si la persona eligió idioma antes de entrar, su elección manda sobre el país', () => {
     setCompanies([company('ambugroup', 'RRHH', 'US')]);
     i18n.set('es');
     companies.select('ambugroup');
     expect(i18n.lang()).toBe('es');
+  });
+
+  it('lo que elige dentro de una empresa no se lleva a la otra', () => {
+    setCompanies([company('ambugroup', 'RRHH', 'US'), company('andinas', 'RRHH', 'CO')]);
+    companies.select('ambugroup');
+    i18n.set('es'); // cambia de idioma estando dentro de la empresa de EE. UU.
+
+    companies.select('andinas');
+    expect(i18n.lang()).toBe('es'); // la colombiana abre en el suyo
+
+    companies.select('ambugroup');
+    expect(i18n.lang()).toBe('es'); // y la de EE. UU. recuerda lo que eligió allí
   });
 });

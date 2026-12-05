@@ -39,7 +39,7 @@ export class CompanyService {
     // Una empresa colombiana abre en español y una de Estados Unidos en inglés,
     // salvo que la persona ya haya elegido idioma por su cuenta.
     const language = this.current()?.language;
-    if (language) this.i18n.useDefault(language);
+    if (language) this.i18n.useDefault(language, slug);
   }
 
   clear(): void {
@@ -56,7 +56,12 @@ export class CompanyService {
    * Las plantillas lo usan en `[routerLink]` para no repetir el slug en cada enlace.
    */
   link(...segments: readonly (string | number)[]): unknown[] {
-    return ['/', this._slug(), ...segments];
+    // Cada tramo va suelto: un 'proyectos/qr' entero se codificaría como
+    // 'proyectos%2Fqr' y el enrutador no lo reconocería.
+    const tramos = segments.flatMap((s): (string | number)[] =>
+      typeof s === 'string' ? s.split('/').filter(Boolean) : [s],
+    );
+    return ['/', this._slug(), ...tramos];
   }
 
   /** El SuperAdmin pasa cualquier validación de rol. */

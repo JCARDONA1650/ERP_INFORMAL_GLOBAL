@@ -94,8 +94,13 @@
     <table>
       <thead>
         <tr>
-          <th>Trabajador</th><th class="num">Horas</th><th class="num">Días</th>
-          <th class="num">Tarifa/h</th><th class="num">Base</th><th class="num">Ajuste</th>
+          <th>Trabajador</th>
+          @if (porHoras()) {
+            <th class="num">Horas</th>
+            <th class="num">Tarifa/h</th>
+          }
+          <th class="num">Días</th>
+          <th class="num">Neto</th><th class="num">Ajuste</th>
           <th class="num">Total</th><th>Motivo del ajuste</th><th></th>
         </tr>
       </thead>
@@ -103,9 +108,11 @@
         @for (l of p.lines; track l.id) {
           <tr>
             <td>{{ l.employee.full_name }}</td>
-            <td class="num">{{ l.hours }}</td>
+            @if (porHoras()) {
+              <td class="num">{{ l.hours }}</td>
+              <td class="num">{{ money(l.hourly_rate, l.currency) }}</td>
+            }
             <td class="num">{{ l.days }}</td>
-            <td class="num">{{ money(l.hourly_rate, l.currency) }}</td>
             <td class="num">{{ money(l.base_amount, l.currency) }}</td>
             <td class="num">{{ money(l.adjustment, l.currency) }}</td>
             <td class="num"><strong>{{ money(l.total, l.currency) }}</strong></td>
@@ -130,7 +137,7 @@
           <!-- De dónde sale el pago: cantidad, tarifa e importe de cada partida. -->
           @if (isExpanded(l.id)) {
             <tr class="line-detail">
-              <td colspan="9">
+              <td [attr.colspan]="porHoras() ? 9 : 7">
                 <table class="concepts">
                   <thead>
                     <tr>

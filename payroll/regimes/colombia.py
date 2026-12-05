@@ -44,6 +44,13 @@ NOCHE_DESDE = dt.time(19, 0)
 NOCHE_HASTA = dt.time(6, 0)
 
 
+def tiene_salario_mensual(empleado) -> bool:
+    """¿Lo paga la nómina formal? Quien cobra por hora o por día, no."""
+    from workers.models import PAY_MONTHLY
+
+    return empleado.pay_type == PAY_MONTHLY or (empleado.monthly_salary or CERO) > 0
+
+
 def peso_dia(fecha: dt.date) -> int:
     """Cuánto vale ese día en un mes de nómina de 30 días.
 
@@ -117,19 +124,23 @@ class ColombiaFormalRegime(PayrollRegime):
 
         Quien estuvo todo el mes incapacitado no aparece en la asistencia y aun
         así cobra. Por eso la lista sale del contrato y no de las marcaciones.
+
+        Queda fuera quien cobra por hora o por día: ese se liquida en el modo
+        informal, y meterlo aquí solo añadía una línea en cero con un aviso.
         """
         from workers.models import Employee
 
         base = Employee.all_objects.filter(company=period.company, active=True)
         if period.project_id:
             base = base.filter(projects=period.project)
-        conContrato = {e.pk: e for e in base.distinct()}
+        conContrato = {e.pk: e for e in base.distinct() if tiene_salario_mensual(e)}
 
         # Quien marcó asistencia entra aunque esté inactivo o fuera del proyecto.
         faltantes = (set(jornadas) | set(novedades)) - set(conContrato)
         if faltantes:
             for empleado in Employee.all_objects.filter(pk__in=faltantes):
-                conContrato[empleado.pk] = empleado
+                if tiene_salario_mensual(empleado):
+                    conContrato[empleado.pk] = empleado
         return list(conContrato.values())
 
     # ── liquidación de una persona ──
@@ -155,8 +166,9 @@ class ColombiaFormalRegime(PayrollRegime):
 
         if empleado.contract_type == CONTRACT_APRENDIZ:
             resultado.warnings.append(
-                "Contrato de aprendizaje: sus aportes tienen reglas propias que esta "
-                "liquidación no aplica. Revísalo a mano."
+                "Contrato de aprendizaje: no causa prestaciones sociales, y sus "
+                "aportes tienen reglas propias que esta liquidación no aplica. "
+                "Revísalo a mano."
             )
 
         dias = _Dias(inicio, fin, novedades)
@@ -194,6 +206,17 @@ class ColombiaFormalRegime(PayrollRegime):
             if diasNovedad <= 0:
                 continue
             tarifa = salarioDiario * porcentaje / Decimal(100)
+            if concepto == "incapacidad":
+                # El auxilio por incapacidad nunca baja del salario mínimo: el
+                # 66,67 % de un sueldo mínimo dejaría a la persona cobrando menos
+                # de lo que la ley le garantiza por esos mismos días.
+                minimo = ctx.smmlv / MES_NOMINA if ctx.smmlv else CERO
+                if minimo > tarifa:
+                    resultado.warnings.append(
+                        "La incapacidad se ajustó al salario mínimo diario: el "
+                        "porcentaje de ley dejaba el auxilio por debajo del mínimo."
+                    )
+                    tarifa = minimo
             valor = tarifa * diasNovedad
             # La incapacidad no es salario: no cotiza igual ni causa prestaciones.
             if concepto == "incapacidad":
@@ -202,11 +225,17 @@ class ColombiaFormalRegime(PayrollRegime):
                 devengado.salarial += valor
             resultado.add(concepto, diasNovedad, tarifa, valor, f"al {porcentaje:g} %")
 
-        self._recargos(resultado, ctx, devengado, salario, jornadas)
+        self._recargos(resultado, ctx, devengado, salario, jornadas, empleado)
         return devengado
 
-    def _recargos(self, resultado, ctx, devengado, salario, jornadas):
-        """Recargos y horas extra a partir de lo que dice la asistencia."""
+    def _recargos(self, resultado, ctx, devengado, salario, jornadas, empleado):
+        """Recargos y horas extra a partir de lo que dice la asistencia.
+
+        El salario integral los lleva dentro: el artículo 132 del CST dice que
+        compensa de antemano el trabajo nocturno, extraordinario y el dominical
+        y festivo. Se cuentan las horas, para que el desprendible las muestre,
+        pero no se pagan aparte.
+        """
         franjas = Franjas()
         for asistencia in jornadas:
             # La asistencia se guarda en UTC; las franjas son horas de reloj de la
@@ -225,6 +254,8 @@ class ColombiaFormalRegime(PayrollRegime):
             )
         devengado.horas_trabajadas = franjas.total
         if franjas.total <= 0:
+            return
+        if empleado.integral_salary:
             return
 
         valorHora = salario / ctx.horas_mes
@@ -364,6 +395,11 @@ class ColombiaFormalRegime(PayrollRegime):
         # Prima y cesantías se liquidan sobre el salario más el auxilio de transporte.
         baseConAuxilio = devengado.salarial + devengado.no_salarial_prestacional
         baseSinAuxilio = devengado.salarial
+
+        # El aprendizaje no es un contrato de trabajo: no causa prima, cesantías
+        # ni vacaciones. Lo suyo tiene reglas propias y se liquida aparte.
+        if empleado.contract_type == CONTRACT_APRENDIZ:
+            return
 
         # El salario integral ya incluye las prestaciones, salvo las vacaciones:
         # el artículo 132 del CST las deja fuera del pacto, así que se provisionan.

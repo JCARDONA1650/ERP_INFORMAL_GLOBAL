@@ -28,7 +28,7 @@ Hay cinco tipos de usuario:
 
 | Rol | Qué hace |
 |---|---|
-| **Super Admin** | Administra la plataforma: crea empresas, planes y suscripciones. No opera ninguna empresa. |
+| **Super Admin** | Administra la plataforma: crea empresas, planes y suscripciones. **Puede entrar a cualquier empresa como soporte** —lo necesita para crear su primer Administrador— y la aplicación se lo avisa en pantalla. Lo que haga queda en la bitácora de esa empresa. |
 | **Administrador** | Manda dentro de **su** empresa: todo, incluidas finanzas y el cierre de nómina. |
 | **RRHH** | Trabajadores, novedades, parámetros legales y nómina. **Sin finanzas.** |
 | **Supervisor** | Solo ve **las obras que tiene asignadas**. No ve dinero. |
@@ -218,8 +218,12 @@ Moneda **COP**, hora de Bogotá, idioma **español**.
   no se modelan: la liquidación lo avisa para que se revisen a mano.
 - Las **vacaciones** se calculan en dinero, no en días hábiles.
 - Los **precios de los planes están en cero** hasta que el negocio los cargue.
-- Las **cifras legales colombianas de la demo son del decreto de 2025**: están
-  puestas para que la demostración cuadre, y así lo dice la pantalla.
+- Las **cifras legales colombianas de la demo son de demostración**: están
+  puestas para que cuadre, y la pantalla lo dice. Comprueba que el sistema
+  las **use** bien; que sean las del año lo confirma el área de nómina.
+- **El Super Admin puede operar dentro de una empresa.** Es soporte técnico:
+  sin eso no podría crear al primer Administrador. Queda registrado y la
+  pantalla se lo advierte con una franja.
 - Un periodo de **prestaciones no carga su costo a Finanzas**: ya entró mes a
   mes como provisión. Es deliberado.
 - Los avisos de vencimiento se envían por correo; en esta máquina **se imprimen

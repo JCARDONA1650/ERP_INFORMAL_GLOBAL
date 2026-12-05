@@ -343,6 +343,15 @@ class PrestacionRegime(PayrollRegime):
             resultado.warnings.append(AVISO_SIN_SALARIO)
             return resultado
 
+        from workers.models import CONTRACT_APRENDIZ
+
+        if empleado.contract_type == CONTRACT_APRENDIZ:
+            resultado.warnings.append(
+                "Contrato de aprendizaje: no causa prestaciones sociales. Lo que "
+                "le corresponda tiene reglas propias y se liquida aparte."
+            )
+            return resultado
+
         if empleado.integral_salary and not self.causa_con_salario_integral:
             resultado.warnings.append(
                 "Salario integral: esta prestación ya está incluida en su salario y "

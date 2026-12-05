@@ -24,6 +24,11 @@ class EmployeeSerializer(serializers.ModelSerializer):
     )
     confirm_duplicate = serializers.BooleanField(write_only=True, required=False, default=False)
 
+    # Lo que un supervisor no tiene por qué ver. La pantalla ya se lo ocultaba,
+    # pero la respuesta lo traía igual y se leía abriendo las herramientas del
+    # navegador: ocultarlo solo en la vista no es ocultarlo.
+    DINERO = ("hourly_rate", "daily_rate", "monthly_salary")
+
     class Meta:
         model = Employee
         fields = [
@@ -35,6 +40,18 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "eps", "afp", "ccf", "hire_date", "termination_date",
         ]
         read_only_fields = ["id", "active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        peticion = self.context.get("request")
+        if peticion is None:
+            return
+        from accounts.roles import ADMINISTRADOR, RRHH, user_has_role
+
+        empresa = getattr(peticion, "company", None)
+        if not user_has_role(peticion.user, ADMINISTRADOR, RRHH, company=empresa):
+            for campo in self.DINERO:
+                self.fields.pop(campo, None)
 
     def validate_full_name(self, value):
         return " ".join(value.strip().split())

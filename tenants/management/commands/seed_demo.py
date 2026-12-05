@@ -35,7 +35,7 @@ from payroll.models import (
     PayrollPeriod,
 )
 from payroll.novelties import INCAPACIDAD_GENERAL, PayrollNovelty
-from payroll.services import recalculate_period
+from payroll.services import close_period, recalculate_period
 from projects.models import Project, ProjectSite
 from tenants.context import tenant_context
 from tenants.models import ROLE_ADMINISTRADOR, ROLE_RRHH, ROLE_SUPERVISOR, Company
@@ -156,6 +156,18 @@ LEGAL_DEMO_CO = {
     "jornada_semanal_horas": "48",
     "jornada_diaria_horas": "8",
 }
+
+# En Colombia no todo cambia el 1 de enero: la Ley 2101 de 2021 baja la jornada
+# y la Ley 2466 de 2025 sube el recargo dominical, las dos a mitad de año. La
+# demo carga el segundo tramo para que se vea que el sistema lo admite —y que
+# una quincena vieja se sigue recalculando con lo que regía entonces—.
+LEGAL_DEMO_CO_JULIO = {
+    **LEGAL_DEMO_CO,
+    "jornada_semanal_horas": "42",
+    "jornada_diaria_horas": "7",
+    "recargos": {"dominical_festivo": "90"},
+}
+DESDE_JULIO = dt.date(2026, 7, 16)
 
 
 class Command(BaseCommand):
@@ -340,7 +352,8 @@ class Command(BaseCommand):
                         SEMANA_FLSA[0] + dt.timedelta(days=i), 7, turno, zona,
                     )
 
-            self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
+            semana = self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
+            self._cerrar(semana, usuarios["us.admin"])
         return company
 
     # ── Colombia ──
@@ -353,18 +366,21 @@ class Command(BaseCommand):
         )
         zona = ZoneInfo(company.timezone)
 
-        LegalParameterSet.objects.update_or_create(
-            country="CO", company=company, effective_from=dt.date(2026, 1, 1),
-            defaults={
-                "name": "Colombia 2026 · cifras de demostración",
-                "values": LEGAL_DEMO_CO,
-                "notes": (
-                    "Salario mínimo y auxilio del decreto de 2025, cargados solo para "
-                    "que la demostración cuadre. Antes de liquidar de verdad, cárgalos "
-                    "del decreto del año."
-                ),
-            },
-        )
+        for desde, valores, nombre in (
+            (dt.date(2026, 1, 1), LEGAL_DEMO_CO, "Colombia 2026 · cifras de demostración"),
+            (DESDE_JULIO, LEGAL_DEMO_CO_JULIO, "Colombia 2026 · desde julio"),
+        ):
+            LegalParameterSet.objects.update_or_create(
+                country="CO", company=company, effective_from=desde,
+                defaults={
+                    "name": nombre,
+                    "values": valores,
+                    "notes": (
+                        "Cifras de demostración. Antes de liquidar de verdad, cárgalas "
+                        "del decreto del año y de la norma vigente ese día."
+                    ),
+                },
+            )
 
         with tenant_context(company):
             obras = [self._obra(*datos) for datos in ANDINAS_OBRAS]
@@ -407,8 +423,11 @@ class Command(BaseCommand):
 
             # Noviembre informal y diciembre formal: los dos modos conviven.
             self._periodo(*NOVIEMBRE, REGIME_INFORMAL, usuarios["co.admin"])
-            self._periodo(*QUINCENA, REGIME_CO_FORMAL, usuarios["co.admin"])
+            quincena = self._periodo(*QUINCENA, REGIME_CO_FORMAL, usuarios["co.admin"])
             self._periodo(*SEMESTRE_2, REGIME_CO_PRIMA, usuarios["co.admin"])
+            # La quincena cerrada deja el gasto en Finanzas; las demás quedan
+            # abiertas para poder recalcularlas durante la demostración.
+            self._cerrar(quincena, usuarios["co.admin"])
         return company
 
     def _asistencia_colombia(self, mensuales, porHora, zona):
@@ -435,6 +454,11 @@ class Command(BaseCommand):
                     else:
                         self._jornada(obra, empleado, dia, 7, 9, zona)
                 dia += dt.timedelta(days=1)
+
+    @staticmethod
+    def _cerrar(periodo, usuario) -> None:
+        if periodo.is_open:
+            close_period(periodo, usuario)
 
     # ── salida ──
 
