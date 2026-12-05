@@ -151,8 +151,6 @@ Los pasos concretos están en el [README](../README.md#despliegue-en-producción
   terminación, que no se registra. Se añade como ajuste con su motivo.
 - **Más países.** La arquitectura los admite —añadir uno es añadir una
   estrategia de régimen y un esquema de parámetros—; el contenido legal no está.
-- **El documento académico** del proyecto aplicado vive fuera de este
-  repositorio y hay que actualizarlo con el alcance multipaís.
 
 ---
 
