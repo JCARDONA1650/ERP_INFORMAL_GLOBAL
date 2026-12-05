@@ -102,7 +102,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
 
     <!-- Nueva empresa -->
     @if (dialogo() === 'crear') {
-      <form class="panel" [formGroup]="companyForm" (ngSubmit)="crearEmpresa()">
+      <form class="panel" data-dialogo [formGroup]="companyForm" (ngSubmit)="crearEmpresa()">
         <h2>Nueva empresa</h2>
         <div class="field">
           <label for="name">Nombre</label>
@@ -110,8 +110,8 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
         </div>
         <div class="field">
           <label for="slug">Identificador en la URL</label>
-          <input id="slug" formControlName="slug" placeholder="andinas" />
-          <small class="muted">Aparecerá como /andinas/inicio</small>
+          <input id="slug" formControlName="slug" placeholder="mi-empresa" />
+          <small class="muted">Aparecerá como /mi-empresa/inicio</small>
         </div>
         <div class="field">
           <label for="country">País</label>
@@ -129,7 +129,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
 
     <!-- Asignar o cambiar plan -->
     @if (dialogo() === 'plan' && seleccionada(); as c) {
-      <form class="panel" [formGroup]="planForm" (ngSubmit)="asignarPlan()">
+      <form class="panel" data-dialogo [formGroup]="planForm" (ngSubmit)="asignarPlan()">
         <h2>Plan de {{ c.name }}</h2>
         <div class="field">
           <label for="plan">Plan</label>
@@ -161,7 +161,7 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
 
     <!-- Renovar -->
     @if (dialogo() === 'renovar' && seleccionada(); as c) {
-      <form class="panel" [formGroup]="renewForm" (ngSubmit)="renovar()">
+      <form class="panel" data-dialogo [formGroup]="renewForm" (ngSubmit)="renovar()">
         <h2>Renovar {{ c.name }}</h2>
         <p class="muted">Vence el {{ c.subscription?.end_date | date: 'dd/MM/yyyy' }}.</p>
         <div class="field">
@@ -265,6 +265,14 @@ export class AdminCompanies implements OnInit {
     this.ok.set(null);
     this.seleccionada.set(company ?? null);
     this.dialogo.set(dialogo);
+    // El formulario se abre debajo de la tabla: sin esto, en una lista larga
+    // parece que el botón no hizo nada.
+    setTimeout(() => {
+      document.querySelector('[data-dialogo]')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
 
     if (dialogo === 'plan' && company) {
       const hoy = new Date().toISOString().slice(0, 10);

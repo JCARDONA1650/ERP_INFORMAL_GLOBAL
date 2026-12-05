@@ -48,8 +48,6 @@ PARAMETROS = {
         "dominical_festivo": "75",
         "extra_diurna": "25",
         "extra_nocturna": "75",
-        "extra_dominical_diurna": "100",
-        "extra_dominical_nocturna": "150",
     },
     "seguridad_social": {
         "salud": {"empleado": "4", "empleador": "8.5"},
@@ -605,3 +603,18 @@ class LoQueEncontroLaRevisionTests(Base):
         self.assertEqual(
             [l.employee.full_name for l in periodo.lines.all()], ["Ana Gomez"]
         )
+
+    def test_la_extra_en_festivo_sigue_al_recargo_dominical(self):
+        """Era un valor suelto: cuando el dominical subió, la extra se quedó
+        atrás y cada hora se pagó por debajo."""
+        valores = {**PARAMETROS, "recargos": {**PARAMETROS["recargos"], "dominical_festivo": "90"}}
+        LegalParameterSet.objects.filter(country="CO").update(values=valores)
+
+        empleado = self.trabajador()
+        self.jornada(empleado, FESTIVO, 7, 10)  # dos horas por encima de la jornada
+
+        partidas = self.partidas(self.liquidar().lines.get())
+        # Hora de 1.200.000 / 240 = 5.000. Extra festiva = 1 + 0,90 + 0,25.
+        self.assertEqual(partidas["hora_extra_dominical_diurna"].rate, Decimal("10750"))
+        # Y el recargo de las ordinarias del día sube con él: 90 % de 5.000.
+        self.assertEqual(partidas["recargo_dominical"].rate, Decimal("4500"))

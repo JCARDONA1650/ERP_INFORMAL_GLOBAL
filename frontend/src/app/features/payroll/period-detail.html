@@ -9,6 +9,9 @@
     <h1>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</h1>
     <p class="muted">
       <span>{{ p.project_name ?? 'Todos los proyectos' }}</span> ·
+      @if (p.is_benefit_settlement && !p.charges_finance) {
+        <span class="badge">No carga el costo a Finanzas</span> ·
+      }
       @if (p.status === 'OPEN') {
         <span class="badge badge--warn">Abierto</span>
       } @else {

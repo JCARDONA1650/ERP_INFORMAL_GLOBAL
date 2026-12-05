@@ -180,8 +180,11 @@ class OverviewView(APIView):
     def get(self, request):
         hoy = timezone.localdate()
         limite = hoy + dt.timedelta(days=SOON_DAYS)
+        # Una empresa desactivada no vence ni se bloquea: ya no opera. Dejarla
+        # en las listas llenaba el resumen de avisos que nadie va a atender.
         vigentes = (
             Subscription.objects.exclude(status=STATUS_CANCELLED)
+            .filter(company__active=True)
             .select_related("company", "plan")
             .order_by("end_date")
         )

@@ -275,10 +275,6 @@ export class LegalParametersPage implements OnInit {
   protected cambiarFecha(nueva: string): void {
     if (!nueva) return;
     this.fecha.set(nueva);
-    // Al mirar otro año, lo normal es querer guardar en ese mismo año.
-    if (this.anio() !== Number(this.vigenteDesde().slice(0, 4))) {
-      this.vigenteDesde.set(PRIMERO_DE_ENERO(Number(nueva.slice(0, 4))));
-    }
     this.cambios.set({});
     this.errores.set({});
     this.cargar();
@@ -287,7 +283,15 @@ export class LegalParametersPage implements OnInit {
   private cargar(): void {
     this.error.set(null);
     this.api.load(this.fecha()).subscribe({
-      next: (d) => this.datos.set(d),
+      next: (d) => {
+        this.datos.set(d);
+        // Guardar, por defecto, sobre el tramo que de verdad rige ese día. Si
+        // no, editando en diciembre se escribía en el juego de enero y el de
+        // julio lo tapaba: el valor no cambiaba y no se entendía por qué.
+        this.vigenteDesde.set(
+          d.company_set?.effective_from ?? PRIMERO_DE_ENERO(this.anio()),
+        );
+      },
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),
     });
   }

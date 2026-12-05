@@ -69,6 +69,39 @@
   }
 }
 
+/* Campo en columna: etiqueta encima, control debajo, ancho de lectura.
+   Lo usan los formularios del panel, que antes se veían como texto suelto. */
+.field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  max-width: 30rem;
+
+  label {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+  }
+
+  small {
+    font-size: 0.8rem;
+  }
+}
+
+/* Botones al pie de un formulario. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
 .form-row {
   display: flex;
   flex-wrap: wrap;

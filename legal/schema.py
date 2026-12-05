@@ -85,12 +85,10 @@ COLOMBIA = [
     Field("recargos.extra_nocturna", "Hora extra nocturna", PERCENT, "Recargos y horas extra",
           maximum=TOPE_RECARGO),
     Field("recargos.dominical_festivo", "Dominical y festivo", PERCENT, "Recargos y horas extra",
-          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas.",
+          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas. "
+          "La hora extra en domingo o festivo se compone con este y con el de la extra: "
+          "no se carga aparte.",
           maximum=TOPE_RECARGO),
-    Field("recargos.extra_dominical_diurna", "Extra dominical diurna", PERCENT,
-          "Recargos y horas extra", maximum=TOPE_RECARGO),
-    Field("recargos.extra_dominical_nocturna", "Extra dominical nocturna", PERCENT,
-          "Recargos y horas extra", maximum=TOPE_RECARGO),
 
     Field("seguridad_social.salud.empleado", "Salud · empleado", PERCENT, "Seguridad social"),
     Field("seguridad_social.salud.empleador", "Salud · empleador", PERCENT, "Seguridad social"),

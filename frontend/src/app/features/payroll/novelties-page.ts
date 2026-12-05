@@ -187,9 +187,18 @@ export class NoveltiesPage implements OnInit {
       });
   }
 
+  /** Una fecha ISO como se lee: 05/12/2026. */
+  protected fecha(iso: string): string {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString();
+  }
+
   protected borrar(novedad: Novelty): void {
     const seguro = window.confirm(
-      `Quitar la novedad de ${novedad.employee_name} del ${novedad.start_date}?`,
+      `¿Quitar la novedad de ${novedad.employee_name}?\n\n` +
+        `${novedad.kind_display}, del ${this.fecha(novedad.start_date)} al ` +
+        `${this.fecha(novedad.end_date)}.\n\n` +
+        'Si ya hay una nómina cerrada que la incluye, esa nómina no cambia: ' +
+        'hay que reabrirla y recalcularla.',
     );
     if (!seguro) return;
     this.api.remove(novedad.id).subscribe({

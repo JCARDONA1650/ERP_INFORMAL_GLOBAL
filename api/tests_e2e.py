@@ -38,10 +38,10 @@ LEGAL_CO = {
     "jornada_diaria_horas": "8",
     "hora_nocturna_desde": "19:00",
     "hora_nocturna_hasta": "06:00",
+    # La extra en festivo no se carga: se compone del dominical y de la extra.
     "recargos": {
-        "nocturno": "35", "dominical_festivo": "75", "extra_diurna": "25",
-        "extra_nocturna": "75", "extra_dominical_diurna": "100",
-        "extra_dominical_nocturna": "150",
+        "nocturno": "35", "dominical_festivo": "75",
+        "extra_diurna": "25", "extra_nocturna": "75",
     },
     "seguridad_social": {
         "salud": {"empleado": "4", "empleador": "8.5"},

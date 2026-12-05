@@ -52,8 +52,6 @@ COLOMBIA_ESTRUCTURAL = {
         "extra_diurna": "25",
         "extra_nocturna": "75",
         "dominical_festivo": "75",
-        "extra_dominical_diurna": "100",
-        "extra_dominical_nocturna": "150",
     },
     "seguridad_social": {
         "salud": {"empleado": "4", "empleador": "8.5"},

@@ -52,8 +52,14 @@ const AVISO_DIAS = 30;
             </div>
             @if (s.subscription?.price_amount) {
               <div>
-                <dt>Precio</dt>
-                <dd>{{ precio() }} / {{ s.subscription?.interval === 'yearly' ? 'año' : 'mes' }}</dd>
+                <dt>Precio contratado</dt>
+                <dd>
+                  {{ precio() }} / {{ s.subscription?.interval === 'yearly' ? 'año' : 'mes' }}
+                  <small class="muted">
+                    El del día en que se contrató. Si el plan sube de precio, esta
+                    suscripción sigue con el suyo hasta que se renueve.
+                  </small>
+                </dd>
               </div>
             }
           </dl>

@@ -126,9 +126,10 @@ export class CompanyPicker {
   protected readonly companies = computed(() => this.companyService.available());
 
   constructor() {
-    // Con una sola empresa no hay nada que elegir.
+    // Con una sola empresa no hay nada que elegir... salvo que se haya llegado
+    // aquí por pedir otra: entonces hay que explicarlo antes de devolverlo.
     const only = this.companies();
-    if (only.length === 1) {
+    if (only.length === 1 && !this.sinAcceso()) {
       void this.router.navigate(['/', only[0].slug]);
     }
   }

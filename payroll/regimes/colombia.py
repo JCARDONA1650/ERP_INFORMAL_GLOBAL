@@ -51,6 +51,11 @@ def tiene_salario_mensual(empleado) -> bool:
     return empleado.pay_type == PAY_MONTHLY or (empleado.monthly_salary or CERO) > 0
 
 
+def pesos(valor: Decimal) -> str:
+    """Un importe como se escribe en el detalle: 1.646.999, no 1646999."""
+    return f"{Decimal(valor):,.0f}".replace(",", ".")
+
+
 def porcentaje(tasa: Decimal) -> str:
     """Una tasa (0,0833) como se lee en el desprendible: «8,33».
 
@@ -219,6 +224,7 @@ class ColombiaFormalRegime(PayrollRegime):
             if diasNovedad <= 0:
                 continue
             tarifa = salarioDiario * pct / Decimal(100)
+            comoSePaga = f"al {porcentaje(pct / 100)} %"
             if concepto == "incapacidad":
                 # El auxilio por incapacidad nunca baja del salario mínimo: el
                 # 66,67 % de un sueldo mínimo dejaría a la persona cobrando menos
@@ -230,14 +236,16 @@ class ColombiaFormalRegime(PayrollRegime):
                         "porcentaje de ley dejaba el auxilio por debajo del mínimo."
                     )
                     tarifa = minimo
+                    # El detalle tiene que decir lo que de verdad se pagó, no el
+                    # porcentaje que se descartó.
+                    comoSePaga = "al mínimo legal diario"
             valor = tarifa * diasNovedad
-            comoSePaga = porcentaje(pct / 100)
             # La incapacidad no es salario: no cotiza igual ni causa prestaciones.
             if concepto == "incapacidad":
                 devengado.no_salarial += valor
             else:
                 devengado.salarial += valor
-            resultado.add(concepto, diasNovedad, tarifa, valor, f"al {comoSePaga} %")
+            resultado.add(concepto, diasNovedad, tarifa, valor, comoSePaga)
 
         self._recargos(resultado, ctx, devengado, salario, jornadas, empleado)
         return devengado
@@ -545,8 +553,12 @@ class Contexto:
         self.recargo_dominical = get_rate(valores, "recargos.dominical_festivo")
         self.extra_diurna = get_rate(valores, "recargos.extra_diurna")
         self.extra_nocturna = get_rate(valores, "recargos.extra_nocturna")
-        self.extra_dominical_diurna = get_rate(valores, "recargos.extra_dominical_diurna")
-        self.extra_dominical_nocturna = get_rate(valores, "recargos.extra_dominical_nocturna")
+        # La extra en domingo o festivo no es un valor aparte: es la hora
+        # ordinaria más el recargo del día más el de la extra. Tenerla suelta
+        # obligaba a moverla a mano cada vez que cambiaba el dominical, y el día
+        # que no se movió se pagó de menos.
+        self.extra_dominical_diurna = _suma(self.recargo_dominical, self.extra_diurna)
+        self.extra_dominical_nocturna = _suma(self.recargo_dominical, self.extra_nocturna)
 
         self.salud_empleado = get_rate(valores, "seguridad_social.salud.empleado")
         self.salud_empleador = get_rate(valores, "seguridad_social.salud.empleador")
@@ -602,6 +614,13 @@ class Contexto:
         if not empleado.arl_risk_class:
             return None
         return get_rate(self.valores, f"arl.clase_{empleado.arl_risk_class}")
+
+
+def _suma(*tasas):
+    """Suma recargos; nulo si falta alguno, para no inventar la mitad."""
+    if any(tasa is None for tasa in tasas):
+        return None
+    return sum(tasas, CERO)
 
 
 def _local(momento):

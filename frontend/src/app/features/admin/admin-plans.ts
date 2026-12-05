@@ -304,10 +304,14 @@ export class AdminPlans implements OnInit {
   protected abrirPrecio(plan: Plan): void {
     this.error.set(null);
     this.ok.set(null);
+    // Con el precio que ya tiene: abrir en cero invita a teclear de nuevo lo
+    // que no se quería cambiar.
+    const moneda = plan.country === 'US' ? 'USD' : 'COP';
+    const actual = plan.prices?.find((p) => p.currency === moneda && p.interval === 'monthly');
     this.priceForm.reset({
-      currency: plan.country === 'US' ? 'USD' : 'COP',
+      currency: moneda,
       interval: 'monthly',
-      amount: 0,
+      amount: Number(actual?.amount ?? 0),
     });
     this.conPrecio.set(plan);
   }
