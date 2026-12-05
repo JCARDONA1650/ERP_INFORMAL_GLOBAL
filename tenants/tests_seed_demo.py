@@ -116,3 +116,16 @@ class DatosDeDemostracionTests(TestCase):
             set(Company.objects.values_list("slug", flat=True)),
             {"ambugroup", "construandinas"},
         )
+
+    def test_la_demostracion_tambien_compra(self):
+        from purchases.models import Purchase, Supplier
+
+        with tenant_context(Company.objects.get(slug="construandinas")):
+            self.assertEqual(Supplier.objects.count(), 3)
+            compras = Purchase.objects.all()
+            self.assertEqual(compras.count(), 4)
+            # Cada compra dejó su gasto en Finanzas, y solo uno.
+            self.assertTrue(all(c.expense_id for c in compras))
+            self.assertEqual(
+                compras.get(doc_number="FE-0912").total, compras.get(doc_number="FE-0912").expense.amount
+            )

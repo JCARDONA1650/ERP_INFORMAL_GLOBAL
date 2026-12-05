@@ -36,6 +36,16 @@ from payroll.models import (
 )
 from payroll.novelties import INCAPACIDAD_GENERAL, PayrollNovelty
 from payroll.services import close_period, recalculate_period
+from purchases.models import (
+    KIND_EQUIPMENT,
+    KIND_MATERIAL,
+    KIND_PPE,
+    KIND_TOOL,
+    Purchase,
+    PurchaseCategory,
+    Supplier,
+)
+from purchases.services import save_purchase
 from projects.models import Project, ProjectSite
 from tenants.context import tenant_context
 from tenants.models import ROLE_ADMINISTRADOR, ROLE_RRHH, ROLE_SUPERVISOR, Company
@@ -149,6 +159,16 @@ ANDINAS_POR_HORA = [
 ]
 EPS, AFP, CCF = "Sura", "Porvenir", "Compensar"
 
+# Lo que compra una constructora: material, dotación, herramienta y una
+# máquina. Las categorías son el catálogo que después amplía cada empresa.
+CATEGORIAS = [
+    ("Pintura y acabados", KIND_MATERIAL),
+    ("Concreto y agregados", KIND_MATERIAL),
+    ("Dotación y EPP", KIND_PPE),
+    ("Herramienta menor", KIND_TOOL),
+    ("Maquinaria", KIND_EQUIPMENT),
+]
+
 # Lo que cambia con el decreto del año y por eso no está en `seed_legal`.
 LEGAL_DEMO_CO = {
     "smmlv": str(SMMLV),
@@ -222,6 +242,7 @@ class Command(BaseCommand):
         from payroll.models import PayrollLine, PayrollPeriod
         from payroll.novelties import PayrollNovelty
         from projects.models import Project, ProjectSite
+        from purchases.models import Purchase, PurchaseCategory, Supplier
         from tenants.models import Membership
         from workers.models import Employee, RateHistory
 
@@ -232,6 +253,10 @@ class Command(BaseCommand):
             AttendanceScan,
             Attendance,
             ProjectLunchRule,
+            # Una compra y su gasto van juntos: la compra primero.
+            Purchase,
+            PurchaseCategory,
+            Supplier,
             # El gasto de nómina apunta a su periodo, así que va antes que él.
             ProjectExpense,
             ProjectIncome,
@@ -495,6 +520,7 @@ class Command(BaseCommand):
             # La quincena cerrada deja el gasto en Finanzas; las demás quedan
             # abiertas para poder recalcularlas durante la demostración.
             self._cerrar(quincena, usuarios["co.admin"])
+            self._compras_colombia(obras[0], usuarios["co.admin"])
         return company
 
     def _asistencia_colombia(self, mensuales, porHora, zona):
@@ -526,6 +552,58 @@ class Command(BaseCommand):
     def _cerrar(periodo, usuario) -> None:
         if periodo.is_open:
             close_period(periodo, usuario)
+
+    # ── compras ──
+
+    def _compras_colombia(self, obra, usuario) -> None:
+        """Cuatro compras, una de cada clase, con su proveedor y su soporte."""
+        categorias = {
+            nombre: PurchaseCategory.objects.get_or_create(
+                name=nombre, defaults={"kind": clase}
+            )[0]
+            for nombre, clase in CATEGORIAS
+        }
+        proveedores = {
+            nombre: Supplier.objects.get_or_create(
+                tax_id=nit, defaults={"name": nombre, "city": "Bogotá D.C."}
+            )[0]
+            for nombre, nit in (
+                ("Ferretería El Tornillo", "900123456"),
+                ("Distribuciones Andinas", "901222333"),
+                ("Maquinaria del Oriente", "830445566"),
+            )
+        }
+
+        compras = [
+            ("Ferretería El Tornillo", "Pintura y acabados", "FE-2041", "formal",
+             [("Pintura blanca tipo 1", 20, "galón", "92000"),
+              ("Brocha de 4 pulgadas", 12, "unidad", "18500")]),
+            ("Distribuciones Andinas", "Concreto y agregados", "FE-7788", "formal",
+             [("Cemento gris 50 kg", 80, "bulto", "34500"),
+              ("Arena de río", 6, "m³", "145000")]),
+            ("Ferretería El Tornillo", "Dotación y EPP", "", "informal",
+             [("Casco de seguridad", 12, "unidad", "38000"),
+              ("Botas con puntera", 12, "par", "129000")]),
+            ("Maquinaria del Oriente", "Maquinaria", "FE-0912", "formal",
+             [("Mezcladora de concreto 1 saco", 1, "unidad", "7450000")]),
+        ]
+        for proveedor, categoria, numero, soporte, lineas in compras:
+            if numero and Purchase.objects.filter(doc_number=numero).exists():
+                continue
+            compra = Purchase(
+                created_by=usuario, date=dt.date(2026, 12, 2),
+                supplier=proveedores[proveedor], category=categorias[categoria],
+                project=obra, doc_type=soporte, doc_number=numero,
+            )
+            save_purchase(
+                compra,
+                [
+                    {"description": d, "quantity": Decimal(c), "unit": u,
+                     "unit_price": Decimal(p)}
+                    for d, c, u, p in lineas
+                ],
+                usuario,
+            )
 
     # ── salida ──
 

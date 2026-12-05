@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "attendance",
     "payroll",
     "finance",
+    "purchases",
     "reports",
     "api",
 ]
