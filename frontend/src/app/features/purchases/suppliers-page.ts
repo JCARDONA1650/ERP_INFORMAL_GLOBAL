@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import {
@@ -6,6 +6,7 @@ import {
   Supplier,
   SupplierBody,
 } from '../../core/purchases/purchases.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { PageHeader } from '../../shared/page-header/page-header';
 
@@ -32,8 +33,11 @@ import { PageHeader } from '../../shared/page-header/page-header';
         <h2>{{ form.controls.id.value ? 'Editar proveedor' : 'Nuevo proveedor' }}</h2>
         <div class="form-row">
           <label>
-            NIT, cédula o EIN
+            {{ etiquetaDocumento() }}
             <input type="text" formControlName="tax_id" />
+            @if (esColombia()) {
+              <small class="muted">Con el dígito de verificación si lo tiene: 901555777-1.</small>
+            }
           </label>
           <label class="form-row__grow">
             Razón social o nombre
@@ -115,6 +119,14 @@ import { PageHeader } from '../../shared/page-header/page-header';
 export class SuppliersPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PurchasesService);
+  private readonly companies = inject(CompanyService);
+
+  /** En Colombia se dice NIT; en Estados Unidos, EIN. Una etiqueta con las
+   *  dos cosas a la vez no es de nadie. */
+  protected readonly esColombia = computed(() => this.companies.current()?.country === 'CO');
+  protected readonly etiquetaDocumento = computed(() =>
+    this.esColombia() ? 'NIT o cédula' : 'EIN or SSN',
+  );
 
   protected readonly proveedores = signal<Supplier[]>([]);
   protected readonly error = signal<string | null>(null);

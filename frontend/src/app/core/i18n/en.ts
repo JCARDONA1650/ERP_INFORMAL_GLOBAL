@@ -596,6 +596,26 @@ export const EN_EXACT: Record<string, string> = {
   'Sin compras en este rango.': 'No purchases in this range.',
   'Quitarla borra la prueba de que se entregó.':
     'Removing it deletes the proof that it was handed out.',
+  // ── Cuarta vuelta de QA: lo que quedaba en español ──
+  Impuestos: 'Taxes',
+  Observaciones: 'Notes',
+  Obra: 'Jobsite',
+  Obras: 'Jobsites',
+  Todas: 'All',
+  Proveedor: 'Supplier',
+  'Sí': 'Yes',
+  No: 'No',
+  Adjunto: 'Attachment',
+  Adjuntar: 'Attach',
+  Cambiar: 'Replace',
+  'Subiendo…': 'Uploading…',
+  'Se paga cada mes': 'Paid monthly',
+  'del gasto tiene factura': 'of the spend has an invoice',
+  compra: 'purchase',
+  compras: 'purchases',
+  'Sin compras': 'No purchases',
+  'Deja de contarse entre las máquinas en uso y sus vencimientos dejan de avisar.':
+    'It stops counting among the machines in use and its due dates stop warning.',
   'Plegar el menú': 'Collapse the menu',
   'Desplegar el menú': 'Expand the menu',
   Acumulado: 'Cumulative',
@@ -738,6 +758,14 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  // ── Cuarta vuelta de QA ──
+  [/^Falta (.+)\.$/, 'Missing {0}.'],
+  [/^(\d+) (compras?)$/, (m) => `${m[1]} ${EN_EXACT[m[2]] ?? m[2]}`],
+  [
+    /^La lectura es menor que el horómetro actual \((.+)\): queda en la historia, pero el horómetro no baja\.$/,
+    'The reading is lower than the current hour meter ({0}): it stays in the history, but the hour meter does not go down.',
+  ],
+  [/^¿Dar de baja «(.+)»\?$/, 'Retire “{0}”?'],
   // ── Dotación y tablero ──
   [/^(\d+) entregas?$/, (m) => `${m[1]} ${m[1] === '1' ? 'delivery' : 'deliveries'}`],
   [/^Última: (.+)$/, 'Last one: {0}'],

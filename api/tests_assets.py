@@ -24,7 +24,9 @@ HOY = timezone.localdate()
 VENCE_EN_15 = (HOY + dt.timedelta(days=15)).isoformat()
 
 
-class EquiposApiTests(TenantAPITestCase):
+class EquiposBase(TenantAPITestCase):
+    """Las dos máquinas y los cuatro usuarios que usan todas las pruebas."""
+
     company_slug = "andinas"
     company_country = "CO"
 
@@ -57,6 +59,8 @@ class EquiposApiTests(TenantAPITestCase):
     def eventos(self, maquina=None):
         return self.url(f"{EQUIPOS}{(maquina or self.maquina).pk}/events/")
 
+
+class EquiposApiTests(EquiposBase):
     # ── quién entra ──
 
     def test_el_administrador_ve_todas_las_maquinas(self):
@@ -240,3 +244,69 @@ class EquiposApiTests(TenantAPITestCase):
             self.url(f"{EQUIPOS}{self.maquina.pk}/"), {"status": STATUS_RETIRED}, format="json"
         )
         self.assertEqual(self.client.get(self.url(f"{EQUIPOS}alerts/")).data, [])
+
+
+class ProximoVencimientoTests(EquiposBase):
+    """Lo que la ficha llama «próximo vencimiento»."""
+
+    def anotar(self, tipo, vence):
+        return self.client.post(
+            self.eventos(),
+            {"type": tipo, "date": HOY.isoformat(), "due_on": vence.isoformat()},
+            format="json",
+        )
+
+    def ficha(self):
+        return self.client.get(self.url(f"{EQUIPOS}{self.maquina.pk}/")).data
+
+    def test_renovar_el_soat_cambia_el_proximo_vencimiento(self):
+        """Antes se tomaba el `due_on` menor: el SOAT ya renovado seguía
+        saliendo como el próximo vencimiento hasta que pasara su fecha."""
+        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=15))
+        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=380))
+        self.assertEqual(self.ficha()["next_due"]["days_left"], 380)
+
+    def test_entre_dos_tipos_manda_el_mas_cercano(self):
+        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=380))
+        self.anotar(EVENT_MAINTENANCE, HOY + dt.timedelta(days=5))
+        proximo = self.ficha()["next_due"]
+        self.assertEqual(proximo["type"], EVENT_MAINTENANCE)
+        self.assertEqual(proximo["days_left"], 5)
+
+    def test_sin_nada_que_venza_no_hay_proximo(self):
+        self.assertIsNone(self.ficha()["next_due"])
+
+
+class HistoriaDelSupervisorTests(EquiposBase):
+    """Lo que la máquina hace, no lo que cuesta."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+        for tipo, datos in (
+            (EVENT_INSTALMENT, {"cost": "8500000"}),
+            (EVENT_MAINTENANCE, {"cost": "450000", "notes": "Cambio de aceite"}),
+        ):
+            self.client.post(
+                self.eventos(), {"type": tipo, "date": HOY.isoformat(), **datos}, format="json"
+            )
+
+    def test_el_administrador_ve_las_cuotas(self):
+        tipos = [e["type"] for e in self.client.get(self.eventos()).data]
+        self.assertIn(EVENT_INSTALMENT, tipos)
+
+    def test_el_supervisor_no_ve_ni_que_hay_cuotas(self):
+        """Sin importe, una cuota sigue diciendo que hay un crédito."""
+        self.client.force_authenticate(self.sup)
+        eventos = self.client.get(self.eventos()).data
+        self.assertEqual([e["type"] for e in eventos], [EVENT_MAINTENANCE])
+
+    def test_el_supervisor_tampoco_ve_el_gasto_que_dejó(self):
+        self.client.force_authenticate(self.sup)
+        evento = self.client.get(self.eventos()).data[0]
+        self.assertNotIn("cost", evento)
+        self.assertNotIn("expense_id", evento)
+
+    def test_el_esquema_dice_cuáles_son_los_financieros(self):
+        r = self.client.get(self.url(f"{EQUIPOS}schema/"))
+        self.assertEqual(r.data["financial_event_types"], [EVENT_INSTALMENT])

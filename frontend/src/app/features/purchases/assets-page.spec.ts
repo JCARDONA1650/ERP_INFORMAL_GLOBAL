@@ -91,7 +91,8 @@ describe('AssetsPage', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Retroexcavadora');
     expect(el.textContent).toContain('CAT420F-0099');
-    expect(el.textContent).toContain('1200 h');
+    // Con separador de miles: son horas de máquina y se leen de un vistazo.
+    expect(el.textContent).toContain('1,200 h');
   });
 
   it('el Administrador ve lo que costó', () => {
@@ -107,6 +108,14 @@ describe('AssetsPage', () => {
     expect(el.textContent).not.toContain('Costo');
     expect(el.textContent).not.toContain('320,000.00');
     expect(boton(el, 'Nuevo equipo')).toBeUndefined();
+  });
+
+  it('una máquina alquilada no vale «cero»', () => {
+    const { el } = setup([
+      { ...MAQUINA, acquisition: 'rental', acquisition_display: 'Alquiler', is_owned: false, cost: '0.00' },
+    ]);
+    expect(el.textContent).toContain('Se paga cada mes');
+    expect(el.textContent).not.toContain('$0.00');
   });
 
   it('el formulario pide lo que pide el país, no veinte casillas vacías', () => {

@@ -2,6 +2,8 @@
 import datetime as dt
 from decimal import Decimal
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR
 from finance.models import ProjectExpense
 from projects.models import Project
@@ -15,7 +17,9 @@ COMPRAS = "purchases/"
 PROVEEDORES = "suppliers/"
 
 
-class ComprasApiTests(TenantAPITestCase):
+class ComprasBase(TenantAPITestCase):
+    """La obra, el proveedor y la categoría que usan todas las pruebas."""
+
     company_slug = "andinas"
     company_country = "CO"
 
@@ -53,6 +57,8 @@ class ComprasApiTests(TenantAPITestCase):
     def crear(self, **extra):
         return self.client.post(self.url(COMPRAS), self.cuerpo(**extra), format="json")
 
+
+class ComprasApiTests(ComprasBase):
     # ── alta y cálculo ──
 
     def test_el_administrador_registra_una_compra(self):
@@ -178,3 +184,106 @@ class ProveedoresApiTests(TenantAPITestCase):
         )
         self.assertEqual(r.status_code, 200, r.data)
         self.assertFalse(r.data["active"])
+
+
+class SoporteTests(ComprasBase):
+    """El papel de la compra. Se sube después, que es el orden en que ocurre."""
+
+    def test_se_adjunta_el_soporte_despues_de_registrar_la_compra(self):
+        compra = self.crear().data
+        self.assertFalse(compra["has_attachment"])
+
+        archivo = SimpleUploadedFile("factura.pdf", b"%PDF-1.4 ", content_type="application/pdf")
+        r = self.client.post(
+            self.url(f"{COMPRAS}{compra['id']}/attachment/"),
+            {"attachment": archivo},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data["has_attachment"])
+
+    def test_el_soporte_se_puede_volver_a_abrir(self):
+        compra = self.crear().data
+        self.client.post(
+            self.url(f"{COMPRAS}{compra['id']}/attachment/"),
+            {"attachment": SimpleUploadedFile("recibo.png", b"\x89PNG", content_type="image/png")},
+            format="multipart",
+        )
+        r = self.client.get(self.url(f"{COMPRAS}{compra['id']}/attachment/"))
+        self.assertEqual(r.status_code, 200)
+
+    def test_una_compra_sin_soporte_no_tiene_qué_abrir(self):
+        compra = self.crear().data
+        r = self.client.get(self.url(f"{COMPRAS}{compra['id']}/attachment/"))
+        self.assertEqual(r.status_code, 404)
+
+    def test_sin_archivo_lo_dice(self):
+        compra = self.crear().data
+        r = self.client.post(
+            self.url(f"{COMPRAS}{compra['id']}/attachment/"), {}, format="multipart"
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+
+    def test_el_supervisor_no_adjunta_nada(self):
+        compra = self.crear().data
+        self.client.force_authenticate(self.sup)
+        r = self.client.post(
+            self.url(f"{COMPRAS}{compra['id']}/attachment/"),
+            {"attachment": SimpleUploadedFile("x.pdf", b"%PDF", content_type="application/pdf")},
+            format="multipart",
+        )
+        self.assertEqual(r.status_code, 403)
+
+
+class DocumentoDelProveedorTests(ComprasBase):
+    """«901555777-1» y «901555777» son el mismo NIT."""
+
+    def crear_proveedor(self, tax_id, nombre):
+        return self.client.post(
+            self.url(PROVEEDORES), {"tax_id": tax_id, "name": nombre}, format="json"
+        )
+
+    def test_el_mismo_nit_con_y_sin_digito_de_verificacion_es_el_mismo(self):
+        self.assertEqual(self.crear_proveedor("901555777-1", "Aceros del Sur").status_code, 201)
+        r = self.crear_proveedor("901555777", "Aceros del Sur S.A.S.")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Aceros del Sur", str(r.data["tax_id"]))
+
+    def test_y_al_revés_también(self):
+        self.assertEqual(self.crear_proveedor("901555778", "Cementos Caribe").status_code, 201)
+        self.assertEqual(self.crear_proveedor("901555778-3", "Cementos Caribe").status_code, 400)
+
+    def test_el_documento_se_guarda_como_lo_escribieron(self):
+        """El dígito de verificación va en la factura: no se tira."""
+        r = self.crear_proveedor("901.555.779-2", "Maderas del Norte")
+        self.assertEqual(r.data["tax_id"], "901555779-2")
+
+    def test_dos_nit_distintos_siguen_siendo_dos(self):
+        self.assertEqual(self.crear_proveedor("901555780", "Uno").status_code, 201)
+        self.assertEqual(self.crear_proveedor("901555781", "Dos").status_code, 201)
+
+
+class DocumentoEstadounidenseTests(TenantAPITestCase):
+    """Un EIN lleva guion y no es un dígito de verificación."""
+
+    company_slug = "ambu"
+    company_country = "US"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm", ADMINISTRADOR)
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+
+    def test_dos_ein_parecidos_no_se_confunden(self):
+        primero = self.client.post(
+            self.url(PROVEEDORES), {"tax_id": "59-1234567", "name": "Gulf Supply"}, format="json"
+        )
+        self.assertEqual(primero.status_code, 201, primero.data)
+        segundo = self.client.post(
+            self.url(PROVEEDORES), {"tax_id": "59-1234568", "name": "Miami Depot"}, format="json"
+        )
+        self.assertEqual(segundo.status_code, 201, segundo.data)

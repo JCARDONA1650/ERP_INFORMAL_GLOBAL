@@ -92,7 +92,10 @@ describe('PpePage', () => {
     fixture.detectChanges();
 
     http.expectNone((r) => r.method === 'POST');
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Faltan');
+    // Dice **qué** falta, no que falta algo.
+    const aviso = el.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(aviso).toContain('el trabajador');
+    expect(aviso).toContain('qué se entregó');
   });
 
   it('al guardar vuelve a mirar a quién le toca', () => {

@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -198,7 +207,7 @@ const PAGE_SIZE = 25;
         <thead>
           <tr>
             <th>Fecha</th><th>Proveedor</th><th>Categoría</th><th>Obra</th>
-            <th>Soporte</th><th class="num">Total</th><th></th>
+            <th>Soporte</th><th class="num">Total</th><th>Adjunto</th><th></th>
           </tr>
         </thead>
         <tbody>
@@ -220,6 +229,25 @@ const PAGE_SIZE = 25;
               </td>
               <td class="num">{{ dinero(c.total, c.currency) }}</td>
               <td class="row-actions">
+                @if (c.has_attachment) {
+                  <a
+                    class="btn btn--ghost btn--sm"
+                    [href]="urlAdjunto(c)"
+                    target="_blank"
+                    rel="noopener"
+                    >Ver</a
+                  >
+                }
+                <button
+                  class="btn btn--ghost btn--sm"
+                  type="button"
+                  [disabled]="subiendo() === c.id"
+                  (click)="elegirArchivo(c)"
+                >
+                  {{ subiendo() === c.id ? 'Subiendo…' : c.has_attachment ? 'Cambiar' : 'Adjuntar' }}
+                </button>
+              </td>
+              <td class="row-actions">
                 <button class="btn btn--ghost btn--sm" type="button" (click)="editar(c)">
                   Editar
                 </button>
@@ -230,7 +258,7 @@ const PAGE_SIZE = 25;
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="empty">
+              <td colspan="8" class="empty">
                 {{ cargando() ? 'Cargando…' : 'No hay compras con esos filtros.' }}
               </td>
             </tr>
@@ -242,11 +270,20 @@ const PAGE_SIZE = 25;
               <th colspan="5">Total de lo que se ve</th>
               <th class="num">{{ dinero(totalListado()) }}</th>
               <th></th>
+              <th></th>
             </tr>
           </tfoot>
         }
       </table>
     </div>
+
+    <input
+      #archivo
+      type="file"
+      class="oculto"
+      accept="image/*,application/pdf"
+      (change)="subirArchivo($event)"
+    />
 
     @if (totalPaginas() > 1) {
       <nav class="pager" aria-label="Paginación">
@@ -258,6 +295,15 @@ const PAGE_SIZE = 25;
           Siguiente
         </button>
       </nav>
+    }
+  `,
+  styles: `
+    .oculto {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
     }
   `,
 })
@@ -278,6 +324,10 @@ export class PurchasesPage implements OnInit {
   protected readonly cargando = signal(false);
   protected readonly guardando = signal(false);
   protected readonly editando = signal(false);
+  /** Id de la compra cuyo adjunto se está subiendo, o null. */
+  protected readonly subiendo = signal<number | null>(null);
+  private readonly archivo = viewChild.required<ElementRef<HTMLInputElement>>('archivo');
+  private paraAdjuntar: Purchase | null = null;
   protected readonly pagina = signal(1);
   private readonly cuantas = signal(0);
 
@@ -308,6 +358,11 @@ export class PurchasesPage implements OnInit {
 
   protected get lineas(): FormArray {
     return this.form.controls.lines;
+  }
+
+  constructor() {
+    // El aviso de lo que falta estorba en cuanto deja de ser verdad.
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.error.set(null));
   }
 
   ngOnInit(): void {
@@ -413,7 +468,9 @@ export class PurchasesPage implements OnInit {
       this.lineas.push(
         this.fb.nonNullable.group({
           description: linea.description,
-          quantity: linea.quantity,
+          // «20.000» viene con los tres decimales de la base; en castellano se
+          // lee como veinte mil. Se enseña el número, no la escala.
+          quantity: String(Number(linea.quantity)),
           unit: linea.unit,
           unit_price: linea.unit_price,
         }),
@@ -431,8 +488,14 @@ export class PurchasesPage implements OnInit {
   protected guardar(evento: Event): void {
     evento.preventDefault();
     const v = this.form.getRawValue();
-    if (!v.date || !v.supplier || !v.category || !v.project) {
-      this.error.set('Faltan la fecha, el proveedor, la categoría o la obra.');
+    const falta = [
+      !v.date ? 'la fecha' : '',
+      !v.supplier ? 'el proveedor' : '',
+      !v.category ? 'la categoría' : '',
+      !v.project ? 'la obra' : '',
+    ].filter(Boolean);
+    if (falta.length) {
+      this.error.set(`Falta ${falta.join(', ')}.`);
       return;
     }
     const lineas = v.lines.filter((l) => l.description.trim());
@@ -479,6 +542,50 @@ export class PurchasesPage implements OnInit {
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),
     });
   }
+
+  // ── el soporte ──
+
+  /**
+   * El papel de la compra: la foto del recibo o el PDF de la factura.
+   *
+   * Se sube **después** de registrar la compra, que es el orden en que ocurre:
+   * primero se teclea lo que se pagó y después se busca el papel. Por eso no
+   * es un campo del formulario sino un botón de la fila.
+   */
+  protected elegirArchivo(c: Purchase): void {
+    this.paraAdjuntar = c;
+    const input = this.archivo().nativeElement;
+    input.value = '';
+    input.click();
+  }
+
+  protected subirArchivo(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    const compra = this.paraAdjuntar;
+    if (!archivo || !compra) return;
+
+    this.subiendo.set(compra.id);
+    this.error.set(null);
+    this.api.uploadAttachment(compra.id, archivo).subscribe({
+      next: () => {
+        this.subiendo.set(null);
+        this.paraAdjuntar = null;
+        this.cargar();
+      },
+      error: (err: unknown) => {
+        this.subiendo.set(null);
+        this.paraAdjuntar = null;
+        this.error.set(apiErrorMessage(err));
+      },
+    });
+  }
+
+  protected urlAdjunto(c: Purchase): string {
+    return this.api.attachmentUrl(c.id);
+  }
+
+  // ── presentación ──
 
   protected dinero(valor: number | string, moneda?: string): string {
     return formatMoney(String(valor), moneda ?? this.companies.current()?.currency ?? '');

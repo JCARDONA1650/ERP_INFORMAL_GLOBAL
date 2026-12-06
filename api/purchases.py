@@ -14,7 +14,13 @@ from rest_framework.views import APIView
 
 from accounts.services import audit
 from projects.models import Project
-from purchases.models import Purchase, PurchaseCategory, PurchaseLine, Supplier
+from purchases.models import (
+    Purchase,
+    PurchaseCategory,
+    PurchaseLine,
+    Supplier,
+    clave_fiscal,
+)
 from purchases.overview import overview
 from purchases.services import delete_purchase, save_purchase
 
@@ -40,11 +46,20 @@ class SupplierSerializer(serializers.ModelSerializer):
         limpio = value.strip().upper().replace(".", "")
         if not limpio:
             raise serializers.ValidationError("El documento del proveedor es obligatorio.")
-        repetido = Supplier.objects.filter(tax_id=limpio)
+
+        # Se compara por la clave, no por el texto: con y sin dígito de
+        # verificación es el mismo NIT, y tenerlo dos veces deja registrar la
+        # misma factura dos veces.
+        clave = clave_fiscal(limpio)
+        otros = Supplier.objects.all()
         if self.instance:
-            repetido = repetido.exclude(pk=self.instance.pk)
-        if repetido.exists():
-            raise serializers.ValidationError("Ya hay un proveedor con ese documento.")
+            otros = otros.exclude(pk=self.instance.pk)
+        for proveedor in otros.only("id", "tax_id", "name"):
+            if clave_fiscal(proveedor.tax_id) == clave:
+                raise serializers.ValidationError(
+                    f"«{proveedor.name}» ya está registrado con ese documento "
+                    f"({proveedor.tax_id})."
+                )
         return limpio
 
 

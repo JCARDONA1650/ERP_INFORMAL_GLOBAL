@@ -12,6 +12,7 @@ import {
 } from '../../core/purchases/assets.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { Supplier, PurchasesService } from '../../core/purchases/purchases.service';
+import { I18n } from '../../core/i18n/i18n.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
 import { apiErrorMessage } from '../../core/util/http-error';
@@ -46,6 +47,10 @@ const PAGE_SIZE = 25;
 
     @if (error(); as mensaje) {
       <p class="alert" role="alert">{{ mensaje }}</p>
+    }
+
+    @if (aviso(); as mensaje) {
+      <p class="notice" role="status">{{ mensaje }}</p>
     }
 
     @if (avisos().length) {
@@ -188,7 +193,12 @@ const PAGE_SIZE = 25;
                           <input type="date" [formControlName]="campo.key" />
                         }
                         @case ('number') {
-                          <input type="number" step="any" [formControlName]="campo.key" />
+                          <!-- Texto y no «number»: con un campo numérico, lo que
+                               el navegador no sabe leer lo tira sin decir nada
+                               y el valor que ya estaba guardado se pierde al
+                               guardar. Así lo escrito se ve, y el servidor
+                               responde si no es un número. -->
+                          <input type="text" inputmode="decimal" [formControlName]="campo.key" />
                         }
                         @default {
                           <input type="text" [formControlName]="campo.key" />
@@ -263,7 +273,7 @@ const PAGE_SIZE = 25;
               </td>
               <td>{{ m.serial || '—' }}</td>
               <td>{{ m.project_name || '—' }}</td>
-              <td class="num">{{ m.hourmeter }} h</td>
+              <td class="num">{{ horas(m.hourmeter) }}</td>
               <td>{{ m.status_display }}</td>
               <td>
                 @if (m.next_due; as v) {
@@ -276,7 +286,13 @@ const PAGE_SIZE = 25;
                 }
               </td>
               @if (esAdmin()) {
-                <td class="num">{{ dinero(m.cost) }}</td>
+                <td class="num">
+                  @if (m.is_owned) {
+                    {{ dinero(m.cost) }}
+                  } @else {
+                    <span class="muted">Se paga cada mes</span>
+                  }
+                </td>
               }
               <td class="row-actions">
                 <button class="btn btn--ghost btn--sm" type="button" (click)="verHistoria(m)">
@@ -424,6 +440,7 @@ export class AssetsPage implements OnInit {
   private readonly purchasesApi = inject(PurchasesService);
   private readonly projectsApi = inject(ProjectsService);
   private readonly companies = inject(CompanyService);
+  private readonly i18n = inject(I18n);
 
   protected readonly equipos = signal<Asset[]>([]);
   protected readonly obras = signal<ProjectSummary[]>([]);
@@ -434,6 +451,8 @@ export class AssetsPage implements OnInit {
   protected readonly abierto = signal<Asset | null>(null);
 
   protected readonly error = signal<string | null>(null);
+  /** Lo que conviene saber aunque no sea un fallo. */
+  protected readonly aviso = signal<string | null>(null);
   protected readonly cargando = signal(false);
   protected readonly guardando = signal(false);
   protected readonly anotando = signal(false);
@@ -684,6 +703,7 @@ export class AssetsPage implements OnInit {
 
   protected cerrarHistoria(): void {
     this.abierto.set(null);
+    this.aviso.set(null);
   }
 
   protected anotar(evento: Event): void {
@@ -695,6 +715,23 @@ export class AssetsPage implements OnInit {
       this.error.set('Falta la fecha de lo que pasó.');
       return;
     }
+
+    if (v.type === 'retirement') {
+      const seguro = window.confirm(
+        `¿Dar de baja «${maquina.name}»?\n\n` +
+          'Deja de contarse entre las máquinas en uso y sus vencimientos dejan de avisar.',
+      );
+      if (!seguro) return;
+    }
+
+    // La lectura se guarda igual —es la historia—, pero el horómetro no baja,
+    // y si nadie lo dice parece que la pantalla ignoró lo que se escribió.
+    const leida = v.hourmeter ? Number(v.hourmeter) : null;
+    this.aviso.set(
+      leida !== null && leida < maquina.hourmeter
+        ? `La lectura es menor que el horómetro actual (${this.horas(maquina.hourmeter)}): queda en la historia, pero el horómetro no baja.`
+        : null,
+    );
 
     this.anotando.set(true);
     this.error.set(null);
@@ -730,5 +767,10 @@ export class AssetsPage implements OnInit {
   protected dinero(valor: string | undefined): string {
     if (valor === undefined) return '—';
     return formatMoney(valor, this.companies.current()?.currency ?? '');
+  }
+
+  /** 4.620 h, no «4620 h»: son horas de máquina y se leen de un vistazo. */
+  protected horas(valor: number): string {
+    return `${new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US').format(valor)} h`;
   }
 }

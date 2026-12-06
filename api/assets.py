@@ -18,6 +18,7 @@ from purchases.assets import (
     AVISO_DIAS,
     EVENT_CHOICES,
     EVENT_HOURMETER,
+    EVENT_INSTALMENT,
     EVENT_MAINTENANCE,
     STATUS_CHOICES,
     Asset,
@@ -33,6 +34,11 @@ from .permissions import HasAnyRole, company_of
 # Lo que un Supervisor puede apuntar de la máquina que tiene en la obra: lo que
 # vio. Ni cuotas, ni pólizas, ni bajas, porque eso es dinero o es decisión.
 EVENTOS_DEL_SUPERVISOR = (EVENT_HOURMETER, EVENT_MAINTENANCE)
+
+# Y lo que puede **leer** de su historia: lo que la máquina hace, no lo que
+# cuesta. Una cuota del crédito sin importe sigue diciendo que hay un crédito y
+# cada cuánto se paga, y eso tampoco es suyo.
+EVENTOS_FINANCIEROS = (EVENT_INSTALMENT,)
 
 
 def _es_admin(request) -> bool:
@@ -54,6 +60,9 @@ class SinCostoParaElSupervisor:
 
 
 class AssetEventSerializer(SinCostoParaElSupervisor, serializers.ModelSerializer):
+    # El identificador del gasto también es dinero: dice que lo hubo.
+    campos_de_dinero = ("cost", "expense_id")
+
     type_display = serializers.CharField(source="get_type_display", read_only=True)
     days_left = serializers.IntegerField(read_only=True)
     expense_id = serializers.IntegerField(source="expense.pk", read_only=True, default=None)
@@ -109,12 +118,21 @@ class AssetSerializer(SinCostoParaElSupervisor, serializers.ModelSerializer):
         return activo.company.currency if activo.company_id else ""
 
     def get_next_due(self, activo) -> dict | None:
-        """El vencimiento más cercano, ya pasado o por llegar."""
-        evento = min(
-            (e for e in activo.events.all() if e.due_on),
-            key=lambda e: e.due_on,
-            default=None,
-        )
+        """El vencimiento más cercano, ya pasado o por llegar.
+
+        Primero se queda con **el último de cada tipo** y después elige el más
+        cercano, igual que el aviso. Tomando sin más el `due_on` menor, un SOAT
+        ya renovado seguiría siendo el «próximo vencimiento» de la ficha
+        mientras no pasara su fecha.
+        """
+        ultimos: dict[str, object] = {}
+        for e in activo.events.all():
+            if not e.due_on:
+                continue
+            anterior = ultimos.get(e.type)
+            if anterior is None or e.due_on > anterior.due_on:
+                ultimos[e.type] = e
+        evento = min(ultimos.values(), key=lambda e: e.due_on, default=None)
         if evento is None:
             return None
         return {
@@ -214,6 +232,7 @@ class AssetViewSet(viewsets.ModelViewSet):
                 "statuses": [{"value": v, "label": t} for v, t in STATUS_CHOICES],
                 "event_types": [{"value": v, "label": t} for v, t in EVENT_CHOICES],
                 "supervisor_event_types": list(EVENTOS_DEL_SUPERVISOR),
+                "financial_event_types": list(EVENTOS_FINANCIEROS),
             }
         )
 
@@ -248,6 +267,8 @@ class AssetViewSet(viewsets.ModelViewSet):
         activo = self.get_object()
         if request.method == "GET":
             eventos = activo.events.select_related("expense")
+            if not _es_admin(request):
+                eventos = eventos.exclude(type__in=EVENTOS_FINANCIEROS)
             if tipo := request.query_params.get("type"):
                 eventos = eventos.filter(type=tipo)
             salida = AssetEventSerializer(

@@ -82,7 +82,9 @@ describe('PurchasesPage', () => {
     fixture.detectChanges();
 
     http.expectNone((r) => r.method === 'POST');
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Faltan');
+    const aviso = el.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(aviso).toContain('el proveedor');
+    expect(aviso).toContain('la obra');
   });
 
   it('el total de la compra sale de las líneas más el impuesto', () => {
@@ -104,6 +106,44 @@ describe('PurchasesPage', () => {
     const pie = el.querySelector('tfoot')?.textContent ?? '';
     expect(pie).toContain('850,000.00');
     expect(pie).toContain('1,011,500.00');
+  });
+
+  it('el soporte se adjunta desde la fila, no desde el formulario', () => {
+    const { fixture, el } = setup();
+    // Se sube **después** de registrar la compra: primero se teclea lo que se
+    // pagó y luego se busca el papel.
+    expect(boton(el, 'Adjuntar')).toBeDefined();
+
+    const input = el.querySelector('input[type="file"]') as HTMLInputElement;
+    const archivo = new File(['%PDF'], 'factura.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [archivo] });
+    boton(el, 'Adjuntar').click();
+    input.dispatchEvent(new Event('change'));
+
+    const req = http.expectOne({ url: '/api/purchases/11/attachment/', method: 'POST' });
+    expect(req.request.body.get('attachment')).toBe(archivo);
+    req.flush({ ...COMPRA, has_attachment: true });
+    http.expectOne((r) => r.url === '/api/purchases/').flush(page([{ ...COMPRA, has_attachment: true }]));
+    fixture.detectChanges();
+
+    expect(boton(el, 'Cambiar')).toBeDefined();
+  });
+
+  it('una compra con soporte se puede abrir', () => {
+    const { el } = setup([{ ...COMPRA, has_attachment: true }]);
+    const ver = Array.from(el.querySelectorAll('a')).find((a) => a.textContent?.trim() === 'Ver');
+    expect(ver?.getAttribute('href')).toBe('/api/purchases/11/attachment/');
+  });
+
+  it('la cantidad de una línea no se lee como veinte mil', () => {
+    const { fixture, el } = setup([
+      { ...COMPRA, lines: [{ id: 1, description: 'Pintura', quantity: '20.000', unit: 'galón', unit_price: '92000.00', amount: '1840000.00' }] },
+    ]);
+    boton(el, 'Editar').click();
+    fixture.detectChanges();
+
+    const cantidad = el.querySelector('input[formControlName="quantity"]') as HTMLInputElement;
+    expect(cantidad.value).toBe('20');
   });
 
   it('al quitar una compra avisa de que su gasto se va con ella', () => {

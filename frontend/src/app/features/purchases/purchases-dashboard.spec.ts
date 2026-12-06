@@ -111,6 +111,26 @@ describe('PurchasesDashboard', () => {
     expect(texto).toContain('Con recibo: USD 7,000.00');
   });
 
+  it('el porcentaje con factura se ve, no solo se oye', () => {
+    const { el } = setup();
+    const grande = el.querySelector('.cifra-grande')?.textContent ?? '';
+    expect(grande).toContain('11.4 %');
+    expect(grande).toContain('del gasto tiene factura');
+  });
+
+  it('el número suelto del proveedor dice de qué es', () => {
+    const { el } = setup();
+    // La empresa de la prueba es de Estados Unidos: la etiqueta se arma en TS
+    // y por eso viene ya traducida, singular y plural incluidos.
+    expect(el.textContent).toContain('2 purchases');
+    expect(el.textContent).toContain('1 purchase');
+  });
+
+  it('una obra sin compras lo dice, en vez de enseñar un cero', () => {
+    const { el } = setup();
+    expect(el.textContent).toContain('Sin compras');
+  });
+
   it('un vencimiento pasado se marca como vencido', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Vencido hace 5 días');

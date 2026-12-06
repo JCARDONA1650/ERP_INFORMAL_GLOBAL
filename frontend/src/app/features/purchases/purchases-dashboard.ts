@@ -127,12 +127,18 @@ interface Tramo {
               <span class="barras__pista">
                 <span class="barras__valor" [style.width.%]="anchoPct(o.pct)"></span>
               </span>
-              <span class="barras__cifra num">{{ dinero(o.purchases) }}</span>
-              <span class="barras__pct num">
-                @if (o.pct) {
-                  {{ o.pct }} % de {{ dinero(o.contract) }}
+              <span class="barras__cifra num">
+                @if (gastado(o.purchases)) {
+                  {{ dinero(o.purchases) }}
                 } @else {
+                  <span class="muted">Sin compras</span>
+                }
+              </span>
+              <span class="barras__pct num">
+                @if (!o.contract || o.contract === '0') {
                   <span class="muted">Sin contrato</span>
+                } @else {
+                  {{ porcentaje(o.pct) }} de {{ dinero(o.contract) }}
                 }
               </span>
             </li>
@@ -153,7 +159,7 @@ interface Tramo {
                 <span class="barras__valor" [style.width.%]="anchoProveedor(p.total)"></span>
               </span>
               <span class="barras__cifra num">{{ dinero(p.total) }}</span>
-              <span class="barras__pct num">{{ p.purchases }}</span>
+              <span class="barras__pct num">{{ compras(p.purchases) }}</span>
             </li>
           } @empty {
             <li class="empty">No hay compras en este rango.</li>
@@ -169,6 +175,10 @@ interface Tramo {
           saber qué parte del gasto respalda una declaración.
         </p>
         @if (d.documents.formal_pct) {
+          <p class="cifra-grande">
+            <strong>{{ porcentaje(d.documents.formal_pct) }}</strong>
+            <span class="muted">del gasto tiene factura</span>
+          </p>
           <div class="partido" role="img" [attr.aria-label]="resumenSoportes()">
             <span class="partido__formal" [style.width.%]="Number(d.documents.formal_pct)"></span>
           </div>
@@ -308,6 +318,15 @@ interface Tramo {
       text-align: right;
       color: var(--muted, #6b7580);
     }
+    .cifra-grande {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin: 0 0 0.35rem;
+    }
+    .cifra-grande strong {
+      font-size: 1.6rem;
+    }
     .partido {
       height: 0.9rem;
       border-radius: 3px;
@@ -438,15 +457,35 @@ export class PurchasesDashboard implements OnInit {
     return `${this.etiquetaMes(mes)} · ${this.i18n.t(tramo.label)}: ${this.dinero(tramo.value)}`;
   }
 
+  /** «86,8 %» en español y «86.8 %» en inglés: el separador no es decorativo. */
+  protected porcentaje(valor: string | null): string {
+    if (valor === null) return '—';
+    const n = Number(valor);
+    if (Number.isNaN(n)) return valor;
+    return `${new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US', {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(n)} %`;
+  }
+
+  protected compras(cuantas: number): string {
+    return `${cuantas} ${this.i18n.t(cuantas === 1 ? 'compra' : 'compras')}`;
+  }
+
+  protected gastado(total: string): boolean {
+    return Number(total) > 0;
+  }
+
   protected color(clase: PurchaseKind): string {
     return COLOR[clase] ?? '#8a949e';
   }
 
   protected etiquetaMes(iso: string): string {
     const [y, m] = iso.split('-').map(Number);
+    // Año de cuatro cifras: «nov 26» se lee como el 26 de noviembre.
     return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US', {
       month: 'short',
-      year: '2-digit',
+      year: 'numeric',
     }).format(new Date(y, m - 1, 15));
   }
 

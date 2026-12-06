@@ -90,7 +90,7 @@ def por_obra_contra_contrato(desde=None, hasta=None) -> list[dict]:
         .annotate(total=Sum("total"))
     }
     salida = []
-    for obra in Project.objects.all().order_by("name"):
+    for obra in Project.objects.all():
         total = gastado.get(obra.pk, _cero())
         contrato = obra.contract_value or _cero()
         salida.append(
@@ -106,6 +106,9 @@ def por_obra_contra_contrato(desde=None, hasta=None) -> list[dict]:
                 ),
             }
         )
+    # De lo que más pesa a lo que menos: en un tablero se mira el que se está
+    # comiendo la obra, no el primero del abecedario. A igualdad, por nombre.
+    salida.sort(key=lambda o: (-Decimal(o["purchases"]), o["project_name"]))
     return salida
 
 

@@ -8,6 +8,7 @@ Lo que no hay aquí es inventario. Saber cuánta pintura queda en la obra exige
 consumos y conteos; esto responde a cuánto se gastó y en qué, que es la
 pregunta que se hace quien paga.
 """
+import re
 from decimal import Decimal
 
 from django.conf import settings
@@ -44,6 +45,20 @@ DOC_CHOICES = [
 ]
 
 
+# «901555777-1» y «901555777» son el mismo NIT: lo de después del guion es el
+# dígito de verificación, que se calcula a partir del resto. Un EIN
+# estadounidense («59-1234567») también lleva guion, pero con siete cifras
+# detrás, así que no entra en esta regla.
+NIT_CON_DV = re.compile(r"^(\d{5,15})-(\d)$")
+
+
+def clave_fiscal(tax_id: str) -> str:
+    """Con qué se compara un documento para saber si ya existe."""
+    limpio = (tax_id or "").strip().upper().replace(".", "").replace(" ", "")
+    con_dv = NIT_CON_DV.match(limpio)
+    return con_dv.group(1) if con_dv else limpio
+
+
 class Supplier(TenantModel):
     """A quién se le compra. Se reutiliza entre compras; no se borra, se desactiva."""
 
@@ -76,6 +91,8 @@ class Supplier(TenantModel):
     def save(self, *args, **kwargs):
         self._fill_company_from_context()
         if self.tax_id:
+            # Se guarda como lo escribieron, sin puntos: el dígito de
+            # verificación es parte del documento y se imprime en la factura.
             self.tax_id = self.tax_id.strip().upper().replace(".", "")
         if self.name:
             self.name = " ".join(self.name.strip().split())

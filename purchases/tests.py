@@ -517,3 +517,18 @@ class TableroTests(Base):
         datos = formal_contra_informal()
         self.assertEqual(datos["total"], "0")
         self.assertIsNone(datos["formal_pct"])
+
+    def test_las_obras_salen_de_la_que_mas_pesa_a_la_que_menos(self):
+        """En un tablero se mira la obra que se está comiendo la plata, no la
+        primera del abecedario."""
+        # La maquinaria de 7.000.000 fue a Vía Soacha; la pintura, a Torre
+        # Chapinero. Pesa más la segunda obra, aunque empiece por V.
+        nombres = [f["project_name"] for f in por_obra_contra_contrato()]
+        self.assertEqual(nombres, ["Vía Soacha", "Torre Chapinero"])
+
+    def test_a_igualdad_de_gasto_se_ordenan_por_nombre(self):
+        Project.objects.create(name="Aljibe", contract_value=Decimal("1000"))
+        sin_compras = [
+            f["project_name"] for f in por_obra_contra_contrato() if f["purchases"] == "0"
+        ]
+        self.assertEqual(sin_compras, sorted(sin_compras))

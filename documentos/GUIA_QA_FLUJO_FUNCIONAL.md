@@ -1,16 +1,25 @@
 # Guía de QA — revisión del flujo funcional
 
-**Cuarta vuelta.** Desde tu última revisión hay un **módulo nuevo entero**:
-Compras, Equipos, Dotación y un tablero con cinco gráficas. Eso es lo que hay
-que mirar con lupa esta vez. Lo demás ya lo revisaste: solo hace falta un
-repaso rápido por si algo se rompió al añadirlo.
+**Quinta vuelta.** La cuarta encontró doce cosas en el módulo nuevo, la más
+grave que **el adjunto de la compra no existía**: la API estaba, la pantalla
+no. Está hecha, y con ella las otras once. Esta vuelta es sobre todo
+comprobarlas (sección 2A) y repasar el módulo por si algo se movió al
+arreglarlas.
+
+**Dos cosas que reportaste y que ya estaban bien:** la cabecera de «Marcar por
+trabajador» y el `404` de `/notifications/`. Las dos se arreglaron en la vuelta
+anterior y las volví a comprobar: el aviso vive en `/api/notifications/`, fuera
+de la empresa, y devuelve 401 sin sesión, no 404. Lo que viste es el paquete
+viejo en caché. **Abre con Ctrl+Shift+R o en una ventana nueva** antes de
+empezar; si vuelve a pasar, dímelo con la dirección exacta que falla.
 
 Esta guía sirve para tres cosas:
 
-1. **Estrenar el módulo nuevo** (secciones 2 a 6). Es el grueso del trabajo.
-2. **Comprobar lo que se arregló en la vuelta anterior** (sección 7), por si no
-   llegaste a verlo.
-3. **Repasar el resto** (secciones 8 a 12) por si algo se rompió por el camino.
+1. **Comprobar los doce arreglos de tu vuelta anterior** (sección 2). Es lo
+   primero.
+2. **Repasar el módulo** (secciones 3 a 7) por si algo se movió al arreglarlos.
+3. **Lo de la tercera vuelta** (sección 8) y **el resto** (secciones 9 a 13),
+   por si algo se rompió por el camino.
 
 **Para quien revisa:** esto se recorre **desde el navegador**, sin tocar el
 código ni la consola. No necesitas el repositorio. Tu trabajo es **usar la
@@ -21,10 +30,10 @@ aplicación como la usaría una persona** y anotar lo que no cuadre.
 1. **No arregles nada.** Anota y sigue.
 2. **No inventes cifras esperadas.** Donde esta guía dice un número,
    compáralo; donde no, juzga si lo que ves es coherente y explicable.
-3. **Antes de reportar un fallo, lee la sección 13** («Lo que ya sabemos que no
-   hace»). Lo que está ahí es una decisión, no un error. Esta vuelta la
-   sección creció: léela **antes** de empezar con Compras.
-4. Usa el **formato de reporte de la sección 14**.
+3. **Antes de reportar un fallo, lee la sección 14** («Lo que ya sabemos que no
+   hace»). Lo que está ahí es una decisión, no un error. Creció otra vez:
+   léela **antes** de empezar.
+4. Usa el **formato de reporte de la sección 15**.
 5. **Haz también los pasos que modifican datos.** Es una máquina local: se
    puede romper y se vuelve a crear con un comando.
 
@@ -59,7 +68,41 @@ la **fecha** sí es fija. Compara fechas, no cuentas de días.
 
 ---
 
-## 2. Lo nuevo · Compras y proveedores
+## 2. Lo que se arregló de tu vuelta anterior
+
+Esto primero: es lo que reportaste.
+
+| # | Qué comprobar | Qué debería pasar |
+|---|---|---|
+| 0.1 | **Compras** → mira la tabla | Hay una columna **«Adjunto»** con un botón **«Adjuntar»** en cada fila |
+| 0.2 | Pulsa «Adjuntar» en FE-2041 y elige un PDF o una foto | Mientras sube dice «Subiendo…»; al terminar la fila muestra **«Ver»** y **«Cambiar»** |
+| 0.3 | Pulsa **«Ver»** | Se abre el archivo en otra pestaña |
+| 0.4 | Entra como `co.sup1` y pide `/api/t/construandinas/purchases/1/attachment/` | **403**: el soporte es parte de la compra, y la compra es del Administrador |
+| 0.5 | **Equipos** → Retroexcavadora → «Editar» → en **Depreciación anual (%)** escribe `siete coma cinco` y guarda | **No se pierde el 10,0.** El servidor responde que ahí va un número, y lo que escribiste **sigue en el campo** |
+| 0.6 | Ahora escribe `7,5` y guarda | Entra. Con coma, que es como se escribe aquí |
+| 0.7 | Retroexcavadora → «Historia» → anota un **SOAT** que venza el 01/12/2027 | En la tabla, **«Próximo vencimiento»** pasa a decir el del **01/12/2027**, no el del 25/12/2026 |
+| 0.8 | **Proveedores** → crea uno con NIT `901555777-1`, y después otro con `901555777` | El segundo **no entra**, y el aviso **dice con quién choca**: «… ya está registrado con ese documento (901555777-1)» |
+| 0.9 | En AmbuGroup, crea proveedores con EIN `59-1234567` y `59-1234568` | **Los dos entran**: el guion de un EIN no es un dígito de verificación |
+| 0.10 | **Compras** → «Editar» en FE-2041 | La cantidad se lee **«20»**, no «20.000» |
+| 0.11 | **Dotación** → «Entregar» junto a alguien de la lista de arriba | La página **se desplaza al formulario** |
+| 0.12 | **Tablero** → «Con factura contra con recibo» | El **86,8 %** se ve en grande, no solo en el lector de pantalla |
+| 0.13 | Tablero → los porcentajes por obra | Con **coma**: «0,6 %», no «0.6 %» |
+| 0.14 | Tablero → «Proveedores que más pesan» | El número de la derecha dice **«2 compras»**, no un «2» suelto |
+| 0.15 | Tablero → «Costo por obra» | Primero la obra que **más** pesa, no la primera del abecedario. Las que no tienen compras dicen **«Sin compras»** |
+| 0.16 | Tablero de **AmbuGroup** → el eje de la gráfica | **«Nov 2026»**, no «Nov 26», que se leía como un día |
+| 0.17 | **Equipos** → el horómetro | **«4.180 h»**, con separador de miles |
+| 0.18 | Equipos → la **Torre grúa** (alquilada) | En «Costo» dice **«Se paga cada mes»**, no «COP 0» |
+| 0.19 | Historia de la Retroexcavadora → anota una lectura **menor** que el horómetro actual | Se guarda en la historia **y lo dice**: el horómetro no baja |
+| 0.20 | Historia → anota una **«Baja o venta»** | **Pregunta antes** y explica qué implica |
+| 0.21 | `co.sup1` → Equipos → «Historia» de la Retroexcavadora | **No aparece ninguna «Cuota».** Sin importe seguía diciendo que hay un crédito |
+| 0.22 | Lo mismo en F12 → Red → `events/` | Sin `cost` y **sin `expense_id`** |
+| 0.23 | **Compras** y **Dotación** → guarda un formulario vacío | Dice **qué** falta («Falta el proveedor, la obra.»), y el aviso **desaparece** en cuanto lo llenas |
+| 0.24 | **Proveedores** en Colombia y en AmbuGroup | La etiqueta dice **«NIT o cédula»** o **«EIN or SSN»** según el país |
+| 0.25 | AmbuGroup en inglés → Equipment y Workwear | **«Taxes»**, **«Notes»**, **«Jobsite»**, **«All»** y **«Yes»** traducidos |
+
+---
+
+## 3. El módulo · Compras y proveedores
 
 Entra como **`co.admin`**. En el menú lateral hay cinco entradas nuevas:
 **Compras**, **Equipos**, **Dotación** y **Proveedores** (y el **Tablero**, al
@@ -109,8 +152,8 @@ van**.
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 1.19 | Abre una compra y busca dónde subir la factura | Se sube **después** de registrar la compra, no dentro del formulario |
-| 1.20 | Sube un PDF o una foto cualquiera | Queda marcada como que tiene adjunto, y se puede volver a abrir |
+| 1.19 | Mira la columna **«Adjunto»** de la tabla | El soporte se sube **desde la fila**, después de registrar la compra: primero se teclea lo que se pagó y luego se busca el papel |
+| 1.20 | Sube un PDF o una foto cualquiera | La fila pasa a ofrecer «Ver» y «Cambiar», y «Ver» abre el archivo |
 
 ### 2.5 Proveedores
 
@@ -123,7 +166,7 @@ van**.
 
 ---
 
-## 3. Lo nuevo · Equipos
+## 4. El módulo · Equipos
 
 Sigue como **`co.admin`** → **Equipos**.
 
@@ -170,7 +213,7 @@ Sigue como **`co.admin`** → **Equipos**.
 
 ---
 
-## 4. Lo nuevo · Dotación
+## 5. El módulo · Dotación
 
 Sigue como **`co.admin`** → **Dotación**.
 
@@ -194,7 +237,7 @@ Sigue como **`co.admin`** → **Dotación**.
 
 ---
 
-## 5. Lo nuevo · El tablero
+## 6. El módulo · El tablero
 
 **Compras** → botón **«Tablero»** (o `/construandinas/compras/tablero`).
 
@@ -217,7 +260,7 @@ Cinco preguntas. La segunda es la que decide, y por eso está arriba.
 
 ---
 
-## 6. Lo nuevo · Permisos del módulo
+## 7. El módulo · Permisos
 
 Esta es la parte donde más duele un fallo: **el Supervisor no ve dinero en
 ninguna pantalla**, y aquí hay cuatro pantallas nuevas llenas de importes.
@@ -241,7 +284,7 @@ ninguna pantalla**, y aquí hay cuatro pantallas nuevas llenas de importes.
 
 ---
 
-## 7. Lo que se arregló en la vuelta anterior
+## 8. Lo que se arregló en la tercera vuelta
 
 Si ya lo comprobaste, sáltatelo. Si no, son diez minutos.
 
@@ -265,7 +308,7 @@ Si ya lo comprobaste, sáltatelo. Si no, son diez minutos.
 
 ---
 
-## 8. Cómo entrar
+## 9. Cómo entrar
 
 | | Dirección |
 |---|---|
@@ -290,7 +333,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 9. Repaso — Estados Unidos (`ambugroup`)
+## 10. Repaso — Estados Unidos (`ambugroup`)
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
@@ -304,7 +347,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 10. Repaso — Colombia (`construandinas`)
+## 11. Repaso — Colombia (`construandinas`)
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
@@ -324,7 +367,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 11. Permisos del resto de la aplicación
+## 12. Permisos del resto de la aplicación
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
@@ -337,7 +380,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 12. Lo que modifica datos — **hazlo**
+## 13. Lo que modifica datos — **hazlo**
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
@@ -356,7 +399,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 13. Lo que ya sabemos que no hace (no es un fallo)
+## 14. Lo que ya sabemos que no hace (no es un fallo)
 
 ### Del módulo nuevo
 
@@ -388,6 +431,11 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
   tiene porcentaje, porque un 0 % se leería como «no se ha gastado nada».
 - **Los dos avisos de vencimiento no miran la misma ventana.** La pantalla de **Equipos** avisa de lo que vence en **30 días**; el **tablero**, en **60**. El tablero es la vista de lejos. Por eso la DR-405 del *backhoe* (01/04/2027) no sale en ninguno de los dos
   todavía.
+- **Las descripciones de los gastos en Finanzas se guardan en español.** «Recibo
+  o cuenta de cobro», «Nómina 07/12/2026 – 13/12/2026»: las escribe el servidor
+  el día que se crea el movimiento y quedan guardadas, como los avisos del
+  cálculo de la nómina. Traducirlas exige guardar un código por movimiento en
+  vez de una frase. Está pendiente y decidido.
 - **La app no calcula depreciación** ni decide si algo es deducible. Guarda el
   porcentaje y la clase que diga el contador, y avisa de las fechas.
 - **Las referencias legales de la ficha** (RUNT, SOAT, artículo 137, DR-405,
@@ -422,7 +470,7 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 
 ---
 
-## 14. Cómo reportar
+## 15. Cómo reportar
 
 Un hallazgo por bloque, de más grave a menos.
 

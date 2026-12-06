@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
@@ -64,7 +65,7 @@ const PAGE_SIZE = 25;
     }
 
     @if (editando()) {
-      <form class="panel" [formGroup]="form" (submit)="guardar($event)">
+      <form class="panel" data-formulario [formGroup]="form" (submit)="guardar($event)">
         <h2>{{ form.controls.id.value ? 'Editar entrega' : 'Nueva entrega' }}</h2>
 
         <div class="form-row">
@@ -279,6 +280,11 @@ export class PpePage implements OnInit {
     notes: '',
   });
 
+  constructor() {
+    // El aviso de lo que falta estorba en cuanto deja de ser verdad.
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.error.set(null));
+  }
+
   ngOnInit(): void {
     this.employeesApi
       .list({ active: 'true', pageSize: 200 })
@@ -349,6 +355,7 @@ export class PpePage implements OnInit {
     });
     this.error.set(null);
     this.editando.set(true);
+    this.alaVista();
   }
 
   protected entregarA(p: PpePending): void {
@@ -363,6 +370,18 @@ export class PpePage implements OnInit {
     });
     this.error.set(null);
     this.editando.set(true);
+    this.alaVista();
+  }
+
+  /** El formulario sale debajo de «A quién le toca»: con ocho nombres encima,
+   *  sin esto parece que el botón no hizo nada. */
+  private alaVista(): void {
+    setTimeout(() =>
+      document.querySelector('[data-formulario]')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      }),
+    );
   }
 
   protected cancelar(): void {
@@ -373,8 +392,13 @@ export class PpePage implements OnInit {
   protected guardar(evento: Event): void {
     evento.preventDefault();
     const v = this.form.getRawValue();
-    if (!v.employee || !v.item.trim() || !v.delivered_on) {
-      this.error.set('Faltan el trabajador, qué se entregó o la fecha.');
+    const falta = [
+      !v.employee ? 'el trabajador' : '',
+      !v.item.trim() ? 'qué se entregó' : '',
+      !v.delivered_on ? 'la fecha de entrega' : '',
+    ].filter(Boolean);
+    if (falta.length) {
+      this.error.set(`Falta ${falta.join(', ')}.`);
       return;
     }
 

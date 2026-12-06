@@ -256,6 +256,58 @@ Finanzas.
 
 ---
 
+## 6.3 Lo que encontró la cuarta vuelta de QA
+
+Doce hallazgos. El grave y tres medios eran fallos de verdad; el resto,
+redacción y formato. Lo que se arregló:
+
+**El adjunto de la compra no existía.** La API y el método del servicio
+estaban desde la entrega 1, y la pantalla no: no había dónde pulsar. Peor, la
+guía de QA decía que sí. Ahora la tabla tiene su columna, con «Adjuntar»,
+«Cambiar» y «Ver», y el soporte se sube después de registrar la compra, que es
+el orden en que ocurre.
+
+**Un dato de país mal tecleado borraba el que había.** El campo numérico del
+navegador tira lo que no sabe leer, así que «siete coma cinco» dejaba la
+casilla vacía y al guardar se perdía el 10,0 sin que nadie lo dijera. Los
+campos numéricos del país son ahora de texto con teclado decimal: lo escrito
+se queda a la vista y el servidor responde si no es un número —que ya sabía
+hacerlo, pero nunca llegaba a ejecutarse—.
+
+**«Próximo vencimiento» usaba otra regla que el aviso.** La ficha tomaba el
+`due_on` menor, así que un SOAT ya renovado seguía saliendo como el próximo
+hasta que pasara su fecha. Ahora, como el aviso: el último de cada tipo y
+después el más cercano. Es la misma lección de la entrega 2, en otro sitio.
+
+**El mismo NIT con y sin dígito de verificación eran dos proveedores**, y con
+eso la misma factura se podía registrar dos veces. Se compara por una clave
+—«901555777-1» y «901555777» son el mismo NIT—, cuidando que el guion de un
+EIN estadounidense no se confunda con un dígito de verificación.
+
+**El Supervisor veía que hay cuotas.** Sin importes, pero una «Cuota» en la
+historia sigue diciendo que hay un crédito y cada cuánto se paga. La línea
+quedó en lo que la máquina **hace** frente a lo que **cuesta**: el Supervisor
+no ve los eventos financieros ni el identificador del gasto.
+
+Lo demás: la cantidad «20.000» que se leía como veinte mil, el formulario de
+dotación que se abría fuera de la pantalla, el porcentaje del tablero que solo
+estaba en el `aria-label`, los decimales con punto, el horómetro sin separador
+de miles, «Nov 26» que parecía un día, «COP 0» en una máquina alquilada, la
+lectura menor del horómetro que se guardaba sin decir nada, la baja sin
+confirmar, las obras del tablero ordenadas por nombre en vez de por peso, los
+mensajes de «falta algo» que no decían qué, y nueve textos que seguían en
+español en la vista en inglés.
+
+**Dos cosas reportadas que ya estaban bien:** la cabecera de «Marcar por
+trabajador» y el `404` de `/notifications/`. Las dos se arreglaron en la vuelta
+anterior; lo que se vio fue el paquete viejo en caché.
+
+**Y una lección de las pruebas:** dos clases nuevas heredaban de una clase que
+*es* una prueba, con lo que volvían a correr toda la suite de la madre con otro
+montaje. Separadas en una base sin pruebas, como ya hacía `purchases/tests.py`.
+
+---
+
 ## 7. Riesgos
 
 **Doble registro.** Alguien carga la compra aquí y otra vez como gasto suelto.
