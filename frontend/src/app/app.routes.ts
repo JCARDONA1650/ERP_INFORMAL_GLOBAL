@@ -129,6 +129,39 @@ export const routes: Routes = [
         loadComponent: () => import('./features/payroll/period-detail').then((m) => m.PeriodDetail),
       },
       {
+        path: 'compras',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Compras · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/purchases-page').then((m) => m.PurchasesPage),
+      },
+      {
+        path: 'compras/tablero',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Tablero de compras · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/purchases-dashboard').then((m) => m.PurchasesDashboard),
+      },
+      {
+        path: 'dotacion',
+        canActivate: [roleGuard('Administrador', 'RRHH', 'Supervisor')],
+        title: 'Dotación · ERP INFORMAL GLOBAL',
+        loadComponent: () => import('./features/purchases/ppe-page').then((m) => m.PpePage),
+      },
+      {
+        path: 'equipos',
+        canActivate: [roleGuard('Administrador', 'Supervisor')],
+        title: 'Equipos · ERP INFORMAL GLOBAL',
+        loadComponent: () => import('./features/purchases/assets-page').then((m) => m.AssetsPage),
+      },
+      {
+        path: 'proveedores',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Proveedores · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/suppliers-page').then((m) => m.SuppliersPage),
+      },
+      {
         path: 'finanzas',
         canActivate: [roleGuard('Administrador')],
         title: 'Finanzas · ERP INFORMAL GLOBAL',

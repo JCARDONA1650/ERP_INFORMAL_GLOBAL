@@ -36,6 +36,29 @@ from payroll.models import (
 )
 from payroll.novelties import INCAPACIDAD_GENERAL, PayrollNovelty
 from payroll.services import close_period, recalculate_period
+from purchases.models import (
+    KIND_EQUIPMENT,
+    KIND_MATERIAL,
+    KIND_PPE,
+    KIND_TOOL,
+    Purchase,
+    PurchaseCategory,
+    PurchaseLine,
+    Supplier,
+)
+from purchases.assets import (
+    ACQ_CREDIT,
+    ACQ_RENTAL,
+    EVENT_HOURMETER,
+    EVENT_INSTALMENT,
+    EVENT_MAINTENANCE,
+    EVENT_SOAT,
+    EVENT_TAX_FILING,
+    Asset,
+    AssetEvent,
+)
+from purchases.ppe import PpeDelivery
+from purchases.services import asset_from_purchase, register_event, save_purchase
 from projects.models import Project, ProjectSite
 from tenants.context import tenant_context
 from tenants.models import ROLE_ADMINISTRADOR, ROLE_RRHH, ROLE_SUPERVISOR, Company
@@ -149,6 +172,16 @@ ANDINAS_POR_HORA = [
 ]
 EPS, AFP, CCF = "Sura", "Porvenir", "Compensar"
 
+# Lo que compra una constructora: material, dotación, herramienta y una
+# máquina. Las categorías son el catálogo que después amplía cada empresa.
+CATEGORIAS = [
+    ("Pintura y acabados", KIND_MATERIAL),
+    ("Concreto y agregados", KIND_MATERIAL),
+    ("Dotación y EPP", KIND_PPE),
+    ("Herramienta menor", KIND_TOOL),
+    ("Maquinaria", KIND_EQUIPMENT),
+]
+
 # Lo que cambia con el decreto del año y por eso no está en `seed_legal`.
 LEGAL_DEMO_CO = {
     "smmlv": str(SMMLV),
@@ -222,6 +255,9 @@ class Command(BaseCommand):
         from payroll.models import PayrollLine, PayrollPeriod
         from payroll.novelties import PayrollNovelty
         from projects.models import Project, ProjectSite
+        from purchases.assets import Asset
+        from purchases.models import Purchase, PurchaseCategory, Supplier
+        from purchases.ppe import PpeDelivery
         from tenants.models import Membership
         from workers.models import Employee, RateHistory
 
@@ -232,6 +268,15 @@ class Command(BaseCommand):
             AttendanceScan,
             Attendance,
             ProjectLunchRule,
+            # El equipo protege su obra, así que va antes. Sus eventos no
+            # se nombran: cuelgan de él por CASCADE y se van con él.
+            Asset,
+            # La entrega protege al trabajador y a la línea de la compra.
+            PpeDelivery,
+            # Una compra y su gasto van juntos: la compra primero.
+            Purchase,
+            PurchaseCategory,
+            Supplier,
             # El gasto de nómina apunta a su periodo, así que va antes que él.
             ProjectExpense,
             ProjectIncome,
@@ -421,6 +466,9 @@ class Command(BaseCommand):
 
             semana = self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
             self._cerrar(semana, usuarios["us.admin"])
+            self._compras_estados_unidos(obras, usuarios["us.admin"])
+            self._equipos_estados_unidos(obras[0], usuarios["us.admin"])
+            self._dotacion_estados_unidos(gente, usuarios["us.admin"])
         return company
 
     # ── Colombia ──
@@ -495,6 +543,9 @@ class Command(BaseCommand):
             # La quincena cerrada deja el gasto en Finanzas; las demás quedan
             # abiertas para poder recalcularlas durante la demostración.
             self._cerrar(quincena, usuarios["co.admin"])
+            self._compras_colombia(obras[0], usuarios["co.admin"])
+            self._equipos_colombia(obras[0], usuarios["co.admin"])
+            self._dotacion_colombia(mensuales, porHora, usuarios["co.admin"])
         return company
 
     def _asistencia_colombia(self, mensuales, porHora, zona):
@@ -526,6 +577,280 @@ class Command(BaseCommand):
     def _cerrar(periodo, usuario) -> None:
         if periodo.is_open:
             close_period(periodo, usuario)
+
+    # ── compras ──
+
+    def _compras_colombia(self, obra, usuario) -> None:
+        """Cuatro compras, una de cada clase, con su proveedor y su soporte."""
+        categorias = {
+            nombre: PurchaseCategory.objects.get_or_create(
+                name=nombre, defaults={"kind": clase}
+            )[0]
+            for nombre, clase in CATEGORIAS
+        }
+        proveedores = {
+            nombre: Supplier.objects.get_or_create(
+                tax_id=nit, defaults={"name": nombre, "city": "Bogotá D.C."}
+            )[0]
+            for nombre, nit in (
+                ("Ferretería El Tornillo", "900123456"),
+                ("Distribuciones Andinas", "901222333"),
+                ("Maquinaria del Oriente", "830445566"),
+            )
+        }
+
+        compras = [
+            ("Ferretería El Tornillo", "Pintura y acabados", "FE-2041", "formal",
+             [("Pintura blanca tipo 1", 20, "galón", "92000"),
+              ("Brocha de 4 pulgadas", 12, "unidad", "18500")]),
+            ("Distribuciones Andinas", "Concreto y agregados", "FE-7788", "formal",
+             [("Cemento gris 50 kg", 80, "bulto", "34500"),
+              ("Arena de río", 6, "m³", "145000")]),
+            ("Ferretería El Tornillo", "Dotación y EPP", "", "informal",
+             [("Casco de seguridad", 12, "unidad", "38000"),
+              ("Botas con puntera", 12, "par", "129000")]),
+            ("Maquinaria del Oriente", "Maquinaria", "FE-0912", "formal",
+             [("Mezcladora de concreto 1 saco", 1, "unidad", "7450000")]),
+        ]
+        for proveedor, categoria, numero, soporte, lineas in compras:
+            if numero and Purchase.objects.filter(doc_number=numero).exists():
+                continue
+            compra = Purchase(
+                created_by=usuario, date=dt.date(2026, 12, 2),
+                supplier=proveedores[proveedor], category=categorias[categoria],
+                project=obra, doc_type=soporte, doc_number=numero,
+            )
+            save_purchase(
+                compra,
+                [
+                    {"description": d, "quantity": Decimal(c), "unit": u,
+                     "unit_price": Decimal(p)}
+                    for d, c, u, p in lineas
+                ],
+                usuario,
+            )
+
+    def _compras_estados_unidos(self, obras, usuario) -> None:
+        """Cuatro compras en dos meses: el tablero necesita forma, no una barra."""
+        categorias = {
+            nombre: PurchaseCategory.objects.get_or_create(
+                name=nombre, defaults={"kind": clase}
+            )[0]
+            for nombre, clase in (
+                ("Lumber and drywall", KIND_MATERIAL),
+                ("Safety gear", KIND_PPE),
+                ("Power tools", KIND_TOOL),
+            )
+        }
+        proveedores = {
+            nombre: Supplier.objects.get_or_create(
+                tax_id=ein, defaults={"name": nombre, "city": "Miami, FL"}
+            )[0]
+            for nombre, ein in (
+                ("Gulf Building Supply", "59-1234567"),
+                ("Miami Safety Depot", "65-7654321"),
+            )
+        }
+
+        compras = [
+            (dt.date(2026, 11, 6), "Gulf Building Supply", "Lumber and drywall",
+             "INV-4471", "formal",
+             [("2x4 stud, 8 ft", 220, "unit", "6.85"),
+              ("Drywall sheet 4x8", 60, "sheet", "17.40")]),
+            (dt.date(2026, 11, 20), "Miami Safety Depot", "Safety gear",
+             "INV-8810", "formal",
+             [("Hard hat", 14, "unit", "28.00"),
+              ("Hi-vis vest", 14, "unit", "12.50")]),
+            (dt.date(2026, 12, 1), "Gulf Building Supply", "Lumber and drywall",
+             "INV-4620", "formal",
+             [("Concrete mix 60 lb", 90, "bag", "7.20")]),
+            (dt.date(2026, 12, 3), "Miami Safety Depot", "Power tools", "", "informal",
+             [("Circular saw", 2, "unit", "189.00")]),
+        ]
+        for i, (fecha, proveedor, categoria, numero, soporte, lineas) in enumerate(compras):
+            if numero and Purchase.objects.filter(doc_number=numero).exists():
+                continue
+            compra = Purchase(
+                created_by=usuario, date=fecha, supplier=proveedores[proveedor],
+                category=categorias[categoria], project=obras[i % len(obras)],
+                doc_type=soporte, doc_number=numero,
+            )
+            save_purchase(
+                compra,
+                [
+                    {"description": d, "quantity": Decimal(str(c)), "unit": u,
+                     "unit_price": Decimal(pr)}
+                    for d, c, u, pr in lineas
+                ],
+                usuario,
+            )
+
+    # ── equipos ──
+
+    def _equipos_colombia(self, obra, usuario) -> None:
+        """Tres máquinas: una comprada, una a crédito y una alquilada.
+
+        La de crédito es la que explica el módulo: no entra de golpe el día de
+        la compra, entra cuota a cuota. Y su SOAT vence pronto, para que el
+        aviso se vea sin tener que inventar nada en la demostración.
+        """
+        mezcladora = Purchase.objects.filter(doc_number="FE-0912").first()
+        if mezcladora and not Asset.objects.filter(purchase=mezcladora).exists():
+            asset_from_purchase(
+                mezcladora, usuario, name="Mezcladora de concreto",
+                brand="Imcoinsa", model="1S", year=2024,
+                serial="IMC-1S-4471", in_service_on=dt.date(2026, 12, 3),
+                useful_life_months=120,
+            )
+
+        retro, nueva = Asset.objects.get_or_create(
+            serial="CAT420F-0099",
+            defaults={
+                "name": "Retroexcavadora", "brand": "Caterpillar", "model": "420F",
+                "year": 2019, "engine_serial": "C44-118873",
+                "acquisition": ACQ_CREDIT, "project": obra,
+                "cost": Decimal("320000000"), "bought_on": dt.date(2026, 3, 10),
+                "in_service_on": dt.date(2026, 3, 20), "useful_life_months": 120,
+                "hourmeter": 4180, "created_by": usuario,
+                "country_data": {
+                    "runt_codigo": "RNMA-884512",
+                    "tarjeta_registro": "TR-2019-44821",
+                    "organismo_transito": "SDM Bogotá D.C.",
+                    "placa": "SKT123",
+                    "gps_proveedor": "Rastreo Seguro S.A.S.",
+                    "gps_imei": "356938035643809",
+                    "soat_numero": "SOAT-9912034",
+                    "soat_aseguradora": "Sura",
+                    "depreciacion_anual_pct": "10.0",
+                },
+            },
+        )
+        if nueva:
+            # Dos cuotas pagadas, el SOAT que vence en veinte días y un taller.
+            for mes, dia in ((10, 10), (11, 10)):
+                register_event(
+                    AssetEvent(
+                        asset=retro, type=EVENT_INSTALMENT, date=dt.date(2026, mes, dia),
+                        cost=Decimal("8500000"), notes="Cuota del crédito",
+                    ),
+                    usuario,
+                )
+            register_event(
+                AssetEvent(
+                    asset=retro, type=EVENT_SOAT, date=dt.date(2026, 3, 20),
+                    due_on=dt.date(2026, 12, 25), notes="Póliza anual",
+                ),
+                usuario,
+            )
+            register_event(
+                AssetEvent(
+                    asset=retro, type=EVENT_MAINTENANCE, date=dt.date(2026, 11, 18),
+                    cost=Decimal("1240000"), hourmeter=4180,
+                    notes="Cambio de aceite y filtros a las 4.000 horas",
+                ),
+                usuario,
+            )
+
+        grua, nueva = Asset.objects.get_or_create(
+            name="Torre grúa 32 m",
+            defaults={
+                "brand": "Potain", "model": "MDT 219", "acquisition": ACQ_RENTAL,
+                "project": obra, "bought_on": dt.date(2026, 9, 1), "created_by": usuario,
+                "notes": "Alquilada por obra. No se deprecia: cuesta cada mes.",
+            },
+        )
+        if nueva:
+            register_event(
+                AssetEvent(
+                    asset=grua, type=EVENT_INSTALMENT, date=dt.date(2026, 12, 1),
+                    cost=Decimal("14800000"), notes="Alquiler de diciembre",
+                ),
+                usuario,
+            )
+
+    def _equipos_estados_unidos(self, obra, usuario) -> None:
+        """Una máquina de Florida: sin título, con su DR-405 y su clase MACRS."""
+        excavadora, nueva = Asset.objects.get_or_create(
+            serial="JD310SL-77312",
+            defaults={
+                "name": "Backhoe loader", "brand": "John Deere", "model": "310SL",
+                "year": 2021, "project": obra, "cost": Decimal("68500.00"),
+                "bought_on": dt.date(2026, 2, 4), "in_service_on": dt.date(2026, 2, 10),
+                "useful_life_months": 180, "hourmeter": 2310, "created_by": usuario,
+                "country_data": {
+                    "bill_of_sale": "BOS-2026-0204",
+                    "titled": False,
+                    "dr405_county": "Miami-Dade",
+                    "dr405_account": "TPP-558120",
+                    "dr405_year": "2026.0",
+                    "sales_tax": "4795.0",
+                    "macrs_class": "15.0",
+                    "section_179": True,
+                },
+            },
+        )
+        if nueva:
+            # La DR-405 se presenta antes del 1.º de abril: el aviso del año
+            # que viene ya queda puesto.
+            register_event(
+                AssetEvent(
+                    asset=excavadora, type=EVENT_TAX_FILING, date=dt.date(2026, 3, 28),
+                    due_on=dt.date(2027, 4, 1), notes="Tangible personal property return",
+                ),
+                usuario,
+            )
+            register_event(
+                AssetEvent(
+                    asset=excavadora, type=EVENT_HOURMETER, date=dt.date(2026, 12, 1),
+                    hourmeter=2310,
+                ),
+                usuario,
+            )
+
+    # ── dotación ──
+
+    def _dotacion_colombia(self, mensuales, porHora, usuario) -> None:
+        """Dotación entregada: unos al día, uno atrasado y otros sin nada.
+
+        No se le entrega a todo el mundo a propósito: así el aviso de «a quién
+        le toca» tiene a quién nombrar sin que haya que inventar datos.
+        """
+        if PpeDelivery.objects.exists():
+            return
+        linea = PurchaseLine.objects.filter(
+            purchase__category__kind=KIND_PPE, description__icontains="Botas"
+        ).first()
+
+        gente = list(mensuales.values()) + list(porHora)
+        al_dia = gente[:4]
+        atrasado = gente[4] if len(gente) > 4 else None
+
+        for trabajador in al_dia:
+            for que, talla in (("Botas con puntera", "42"), ("Casco de seguridad", "")):
+                PpeDelivery.objects.create(
+                    employee=trabajador, item=que, size=talla,
+                    delivered_on=dt.date(2026, 12, 2),
+                    purchase_line=linea if que.startswith("Botas") else None,
+                    signed=True, created_by=usuario,
+                )
+        if atrasado is not None:
+            # El artículo 230 manda entregar el 30 de abril, el 31 de agosto
+            # y el 20 de diciembre. A este se le entregó en abril y en agosto
+            # no: en diciembre lleva siete meses con las mismas botas.
+            PpeDelivery.objects.create(
+                employee=atrasado, item="Botas con puntera", size="41",
+                delivered_on=dt.date(2026, 4, 30), signed=True, created_by=usuario,
+                notes="Entrega del primer periodo.",
+            )
+
+    def _dotacion_estados_unidos(self, gente, usuario) -> None:
+        if PpeDelivery.objects.exists():
+            return
+        for trabajador in gente[:2]:
+            PpeDelivery.objects.create(
+                employee=trabajador, item="Hard hat", size="",
+                delivered_on=dt.date(2026, 11, 20), signed=True, created_by=usuario,
+            )
 
     # ── salida ──
 
