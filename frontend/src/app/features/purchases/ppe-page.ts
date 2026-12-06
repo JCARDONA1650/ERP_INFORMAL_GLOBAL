@@ -11,6 +11,7 @@ import {
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
+import { enumerar } from '../../core/util/texto';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { PageHeader } from '../../shared/page-header/page-header';
 
@@ -398,7 +399,7 @@ export class PpePage implements OnInit {
       !v.delivered_on ? 'la fecha de entrega' : '',
     ].filter(Boolean);
     if (falta.length) {
-      this.error.set(`Falta ${falta.join(', ')}.`);
+      this.error.set(`Falta ${enumerar(falta)}.`);
       return;
     }
 

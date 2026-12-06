@@ -27,7 +27,7 @@ from .novelties import (
     PayrollNovelty,
 )
 from .regimes.colombia import dias_nomina, peso_dia
-from .services import recalculate_period
+from .services import BelowMinimumWage, close_period, recalculate_period
 
 QUINCENA_INICIO = dt.date(2026, 12, 1)
 QUINCENA_FIN = dt.date(2026, 12, 15)
@@ -618,3 +618,64 @@ class LoQueEncontroLaRevisionTests(Base):
         self.assertEqual(partidas["hora_extra_dominical_diurna"].rate, Decimal("10750"))
         # Y el recargo de las ordinarias del día sube con él: 90 % de 5.000.
         self.assertEqual(partidas["recargo_dominical"].rate, Decimal("4500"))
+
+
+class SalarioBajoElMinimoTests(Base):
+    """Un salario por debajo del mínimo no puede pasar en una nota entre otras.
+
+    El SMMLV de estas pruebas es 1.000.000 (ver `PARAMETROS`).
+    """
+
+    def linea(self, empleado, periodo):
+        return periodo.lines.get(employee=empleado)
+
+    def test_un_contrato_por_debajo_del_minimo_se_marca(self):
+        empleado = self.trabajador(salario="700000")
+        periodo = self.liquidar()
+        linea = self.linea(empleado, periodo)
+        self.assertTrue(linea.below_minimum)
+        self.assertTrue(any("por debajo del mínimo" in a for a in linea.warnings))
+
+    def test_el_aviso_dice_las_dos_cifras_con_puntos(self):
+        self.trabajador(salario="700000")
+        periodo = self.liquidar()
+        aviso = next(a for a in periodo.lines.first().warnings if "del contrato" in a)
+        self.assertIn("700.000", aviso)
+        self.assertIn("1.000.000", aviso)
+
+    def test_justo_en_el_minimo_no_se_marca(self):
+        empleado = self.trabajador(salario="1000000")
+        self.assertFalse(self.linea(empleado, self.liquidar()).below_minimum)
+
+    def test_un_aprendiz_no_se_marca(self):
+        """El aprendizaje tiene su propia tabla: por debajo del mínimo es legal."""
+        empleado = self.trabajador(salario="500000", contract_type=CONTRACT_APRENDIZ)
+        self.assertFalse(self.linea(empleado, self.liquidar()).below_minimum)
+
+    def test_un_salario_integral_tampoco(self):
+        empleado = self.trabajador(salario="700000", integral_salary=True)
+        self.assertFalse(self.linea(empleado, self.liquidar()).below_minimum)
+
+    def test_no_se_cierra_sin_que_alguien_responda_por_ello(self):
+        self.trabajador(salario="700000")
+        periodo = self.liquidar()
+        with self.assertRaises(BelowMinimumWage) as caso:
+            close_period(periodo, self.user)
+        self.assertIn("Ana Gomez", caso.exception.nombres)
+        periodo.refresh_from_db()
+        self.assertTrue(periodo.is_open)
+
+    def test_confirmándolo_sí_se_cierra(self):
+        """El tiempo parcial cobra en proporción: es legal y hay que poder cerrarlo."""
+        self.trabajador(salario="700000")
+        periodo = self.liquidar()
+        close_period(periodo, self.user, allow_below_minimum=True)
+        periodo.refresh_from_db()
+        self.assertFalse(periodo.is_open)
+
+    def test_sin_nadie_por_debajo_se_cierra_sin_preguntar(self):
+        self.trabajador(salario="1200000")
+        periodo = self.liquidar()
+        close_period(periodo, self.user)
+        periodo.refresh_from_db()
+        self.assertFalse(periodo.is_open)

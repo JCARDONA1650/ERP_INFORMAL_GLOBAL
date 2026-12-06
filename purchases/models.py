@@ -48,15 +48,23 @@ DOC_CHOICES = [
 # «901555777-1» y «901555777» son el mismo NIT: lo de después del guion es el
 # dígito de verificación, que se calcula a partir del resto. Un EIN
 # estadounidense («59-1234567») también lleva guion, pero con siete cifras
-# detrás, así que no entra en esta regla.
+# detrás: ahí el guion es solo cómo se escribe, y «591234567» es el mismo EIN.
 NIT_CON_DV = re.compile(r"^(\d{5,15})-(\d)$")
 
 
 def clave_fiscal(tax_id: str) -> str:
-    """Con qué se compara un documento para saber si ya existe."""
+    """Con qué se compara un documento para saber si ya existe.
+
+    Primero el dígito de verificación colombiano, que **sí** es un dato aparte;
+    después los guiones que quedan, que son solo presentación. En los dos casos
+    lo que se guarda es lo que la persona escribió: el documento se imprime en
+    la factura tal cual.
+    """
     limpio = (tax_id or "").strip().upper().replace(".", "").replace(" ", "")
     con_dv = NIT_CON_DV.match(limpio)
-    return con_dv.group(1) if con_dv else limpio
+    if con_dv:
+        return con_dv.group(1)
+    return limpio.replace("-", "")
 
 
 class Supplier(TenantModel):

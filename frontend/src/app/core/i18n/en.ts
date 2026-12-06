@@ -616,6 +616,23 @@ export const EN_EXACT: Record<string, string> = {
   'Sin compras': 'No purchases',
   'Deja de contarse entre las máquinas en uso y sus vencimientos dejan de avisar.':
     'It stops counting among the machines in use and its due dates stop warning.',
+  // ── Quinta vuelta de QA: lo que quedaba en español ──
+  Costo: 'Cost',
+  Marca: 'Make',
+  Modelo: 'Model',
+  'Año': 'Year',
+  'Teléfono': 'Phone',
+  Correo: 'Email',
+  Ciudad: 'City',
+  'Abriendo…': 'Opening…',
+  'Deja de aparecer al registrar una compra. Las compras que ya tiene se conservan.':
+    'It stops showing up when registering a purchase. The purchases it already has are kept.',
+  'Estas son tus empresas.': 'These are your companies.',
+  'Hay salarios por debajo del mínimo legal.': 'There are salaries below the legal minimum.',
+  'Un periodo cerrado es el papel que dice lo que se pagó: esto solo es válido si son contratos de tiempo parcial, y entonces se paga en proporción a la jornada pactada.':
+    'A closed period is the paper that says what was paid: this is only valid for part-time contracts, and then it is paid in proportion to the agreed working day.',
+  'Lo he revisado y es correcto: cierro el periodo así.':
+    'I have reviewed it and it is correct: I am closing the period like this.',
   'Plegar el menú': 'Collapse the menu',
   'Desplegar el menú': 'Expand the menu',
   Acumulado: 'Cumulative',
@@ -758,6 +775,11 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  // ── Quinta vuelta de QA ──
+  [/^¿Desactivar a «(.+)»\?$/, 'Deactivate “{0}”?'],
+  [/^No tienes acceso a «(.+)»\. Estas son tus empresas\.$/,
+   'You do not have access to “{0}”. These are your companies.'],
+  [/^Falta (.+)\.$/, 'Missing {0}.'],
   // ── Cuarta vuelta de QA ──
   [/^Falta (.+)\.$/, 'Missing {0}.'],
   [/^(\d+) (compras?)$/, (m) => `${m[1]} ${EN_EXACT[m[2]] ?? m[2]}`],

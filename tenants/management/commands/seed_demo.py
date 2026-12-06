@@ -81,8 +81,13 @@ SUPERADMIN = ("superadmin", "SuperAdmin.Demo-2026", "superadmin@informalerp.test
 # Salario mínimo de demostración. Es el del decreto de 2025: sirve para que las
 # cifras de la demo sean verosímiles, no para liquidar. El del año lo carga el
 # área de nómina en «Parámetros legales».
-SMMLV = Decimal("1423500")
-AUXILIO = Decimal("200000")
+# Cifras de 2026. El salario mínimo se fijó con el Decreto 1469 de 2025, el
+# Consejo de Estado lo suspendió, el Decreto 0159 de 2026 lo sostuvo de forma
+# transitoria y en julio se levantó la suspensión; la nulidad sigue en
+# trámite. Es decir: **hay que confirmarlas con el contador antes de
+# liquidar de verdad**, y por eso el conjunto se llama «de demostración».
+SMMLV = Decimal("1750905")
+AUXILIO = Decimal("249095")
 
 DICIEMBRE = dt.date(2026, 12, 1)
 QUINCENA = (dt.date(2026, 12, 1), dt.date(2026, 12, 15))

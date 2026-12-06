@@ -129,10 +129,21 @@ describe('PurchasesPage', () => {
     expect(boton(el, 'Cambiar')).toBeDefined();
   });
 
-  it('una compra con soporte se puede abrir', () => {
+  it('el soporte se abre pidiéndolo, no con un enlace', () => {
+    // Un `<a href>` no pasa por el interceptor —le falta el prefijo de la
+    // empresa— ni lleva el token: daba 404 y después 401.
     const { el } = setup([{ ...COMPRA, has_attachment: true }]);
-    const ver = Array.from(el.querySelectorAll('a')).find((a) => a.textContent?.trim() === 'Ver');
-    expect(ver?.getAttribute('href')).toBe('/api/purchases/11/attachment/');
+    const crear = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    boton(el, 'Ver').click();
+    const req = http.expectOne({ url: '/api/purchases/11/attachment/', method: 'GET' });
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+
+    expect(crear).toHaveBeenCalled();
+    expect(abrir).toHaveBeenCalledWith('blob:x', '_blank', 'noopener');
   });
 
   it('la cantidad de una línea no se lee como veinte mil', () => {

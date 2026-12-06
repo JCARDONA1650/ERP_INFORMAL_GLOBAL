@@ -24,7 +24,7 @@ const COUNTRY_NAMES: Record<string, string> = { CO: 'Colombia', US: 'Estados Uni
 
         @if (sinAcceso()) {
           <p class="alert" role="alert">
-            No tienes acceso a «{{ sinAcceso() }}». Estas son tus empresas.
+            {{ avisoSinAcceso() }}
           </p>
         }
 
@@ -119,6 +119,11 @@ export class CompanyPicker {
   private readonly companyService = inject(CompanyService);
 
   /** Empresa que se pidió sin tener acceso, si se llegó aquí por eso. */
+  /** Una sola frase: partida en dos trozos, el traductor no la reconoce. */
+  protected readonly avisoSinAcceso = computed(
+    () => `No tienes acceso a «${this.sinAcceso()}». Estas son tus empresas.`,
+  );
+
   protected readonly sinAcceso = signal(
     inject(ActivatedRoute).snapshot.queryParamMap.get('sinAcceso') ?? '',
   );

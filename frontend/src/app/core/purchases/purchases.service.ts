@@ -135,8 +135,17 @@ export class PurchasesService {
     return this.http.post<Purchase>(`${API_URL}/purchases/${id}/attachment/`, datos);
   }
 
-  attachmentUrl(id: number): string {
-    return `${API_URL}/purchases/${id}/attachment/`;
+  /**
+   * El soporte, pedido como archivo y no como enlace.
+   *
+   * Un `<a href>` no pasa por el interceptor —así que le falta el prefijo de
+   * la empresa— y tampoco lleva el token, así que daba 404 primero y 401
+   * después. Pidiéndolo por `HttpClient` llegan los dos.
+   */
+  attachment(id: number): Observable<Blob> {
+    return this.http.get(`${API_URL}/purchases/${id}/attachment/`, {
+      responseType: 'blob',
+    });
   }
 
   suppliers(soloActivos = true): Observable<Page<Supplier>> {

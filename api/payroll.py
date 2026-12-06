@@ -12,6 +12,7 @@ from billing.services import assert_regime_allowed, check_payrolls_in_month
 from payroll.models import REGIME_INFORMAL, PayrollLine, PayrollLineConcept, PayrollPeriod
 from payroll.services import (
     PayrollError,
+    BelowMinimumWage,
     close_period,
     recalculate_period,
     reopen_period,
@@ -50,7 +51,7 @@ class PayrollLineSerializer(serializers.ModelSerializer):
             "currency", "base_amount", "adjustment", "notes", "total",
             "earnings_amount", "deductions_amount", "employer_amount",
             "provisions_amount", "employer_cost",
-            "warnings", "concepts",
+            "warnings", "below_minimum", "concepts",
         ]
         read_only_fields = fields
 
@@ -175,9 +176,25 @@ class PayrollPeriodViewSet(
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdministrador])
     def close(self, request, pk=None):
+        """Cierra el periodo. Si hay salarios bajo el mínimo, pide confirmarlo.
+
+        No es un permiso que falta ni un tope de plan: es una decisión que
+        alguien tiene que tomar con nombre y apellido. Por eso 409 con la lista
+        de quiénes son, y el reintento con `confirm_below_minimum`.
+        """
         period = self.get_object()
+        confirmado = bool(request.data.get("confirm_below_minimum"))
         try:
-            close_period(period, request.user)
+            close_period(period, request.user, allow_below_minimum=confirmado)
+        except BelowMinimumWage as exc:
+            return Response(
+                {
+                    "code": "below_minimum_wage",
+                    "detail": str(exc),
+                    "employees": exc.nombres,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         except PayrollError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return self._detail(period)

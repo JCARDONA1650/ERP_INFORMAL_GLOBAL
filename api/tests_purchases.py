@@ -287,3 +287,14 @@ class DocumentoEstadounidenseTests(TenantAPITestCase):
             self.url(PROVEEDORES), {"tax_id": "59-1234568", "name": "Miami Depot"}, format="json"
         )
         self.assertEqual(segundo.status_code, 201, segundo.data)
+
+    def test_el_mismo_ein_con_y_sin_guion_es_el_mismo(self):
+        """En Estados Unidos el guion es cómo se escribe, no un dato aparte."""
+        self.client.post(
+            self.url(PROVEEDORES), {"tax_id": "59-1234567", "name": "Gulf Supply"}, format="json"
+        )
+        r = self.client.post(
+            self.url(PROVEEDORES), {"tax_id": "591234567", "name": "Gulf Supply Inc"}, format="json"
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Gulf Supply", str(r.data["tax_id"]))

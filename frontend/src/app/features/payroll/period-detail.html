@@ -54,8 +54,34 @@
         }
         Solo un Administrador puede reabrirlo.
       </p>
+
+      @if (bajoMinimo().length) {
+        <p class="alert" role="alert">
+          <strong>Hay salarios por debajo del mínimo legal.</strong>
+          Un periodo cerrado es el papel que dice lo que se pagó: esto solo es válido si
+          son contratos de tiempo parcial, y entonces se paga en proporción a la jornada
+          pactada.
+        </p>
+        <ul class="bajo-minimo">
+          @for (nombre of bajoMinimo(); track nombre) {
+            <li>{{ nombre }}</li>
+          }
+        </ul>
+        <label class="check">
+          <input type="checkbox" [checked]="aceptaMinimo()" (change)="alternarMinimo()" />
+          Lo he revisado y es correcto: cierro el periodo así.
+        </label>
+      }
+
       <div class="form-row" style="margin-top: 0.75rem">
-        <button class="btn btn--danger" type="button" [disabled]="busy()" (click)="confirmClose()">Sí, cerrar periodo</button>
+        <button
+          class="btn btn--danger"
+          type="button"
+          [disabled]="busy() || (bajoMinimo().length > 0 && !aceptaMinimo())"
+          (click)="confirmClose()"
+        >
+          Sí, cerrar periodo
+        </button>
         <button class="btn btn--ghost" type="button" (click)="cancelClose()">Cancelar</button>
       </div>
     </section>

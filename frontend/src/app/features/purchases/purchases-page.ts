@@ -24,6 +24,7 @@ import {
 } from '../../core/purchases/purchases.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { CompanyService } from '../../core/tenant/company.service';
+import { enumerar } from '../../core/util/texto';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
@@ -230,13 +231,14 @@ const PAGE_SIZE = 25;
               <td class="num">{{ dinero(c.total, c.currency) }}</td>
               <td class="row-actions">
                 @if (c.has_attachment) {
-                  <a
+                  <button
                     class="btn btn--ghost btn--sm"
-                    [href]="urlAdjunto(c)"
-                    target="_blank"
-                    rel="noopener"
-                    >Ver</a
+                    type="button"
+                    [disabled]="abriendo() === c.id"
+                    (click)="verAdjunto(c)"
                   >
+                    {{ abriendo() === c.id ? 'Abriendo…' : 'Ver' }}
+                  </button>
                 }
                 <button
                   class="btn btn--ghost btn--sm"
@@ -326,6 +328,8 @@ export class PurchasesPage implements OnInit {
   protected readonly editando = signal(false);
   /** Id de la compra cuyo adjunto se está subiendo, o null. */
   protected readonly subiendo = signal<number | null>(null);
+  /** Id de la compra cuyo soporte se está abriendo, o null. */
+  protected readonly abriendo = signal<number | null>(null);
   private readonly archivo = viewChild.required<ElementRef<HTMLInputElement>>('archivo');
   private paraAdjuntar: Purchase | null = null;
   protected readonly pagina = signal(1);
@@ -495,7 +499,7 @@ export class PurchasesPage implements OnInit {
       !v.project ? 'la obra' : '',
     ].filter(Boolean);
     if (falta.length) {
-      this.error.set(`Falta ${falta.join(', ')}.`);
+      this.error.set(`Falta ${enumerar(falta)}.`);
       return;
     }
     const lineas = v.lines.filter((l) => l.description.trim());
@@ -581,8 +585,23 @@ export class PurchasesPage implements OnInit {
     });
   }
 
-  protected urlAdjunto(c: Purchase): string {
-    return this.api.attachmentUrl(c.id);
+  protected verAdjunto(c: Purchase): void {
+    this.abriendo.set(c.id);
+    this.error.set(null);
+    this.api.attachment(c.id).subscribe({
+      next: (archivo) => {
+        this.abriendo.set(null);
+        const url = URL.createObjectURL(archivo);
+        window.open(url, '_blank', 'noopener');
+        // Se suelta después: si se revoca en el acto, la pestaña nueva se
+        // queda sin nada que mostrar.
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (err: unknown) => {
+        this.abriendo.set(null);
+        this.error.set(apiErrorMessage(err));
+      },
+    });
   }
 
   // ── presentación ──

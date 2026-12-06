@@ -30,6 +30,18 @@ from .regimes import get_regime
 logger = logging.getLogger(__name__)
 
 
+class BelowMinimumWage(Exception):
+    """Hay contratos por debajo del mínimo legal y nadie lo ha confirmado."""
+
+    def __init__(self, nombres: list[str]):
+        self.nombres = nombres
+        super().__init__(
+            f"{len(nombres)} trabajador(es) con salario por debajo del mínimo legal: "
+            f"{', '.join(nombres)}. Solo es válido en contratos de tiempo parcial. "
+            "Revísalo o confirma que es correcto para poder cerrar."
+        )
+
+
 class PayrollError(Exception):
     """Operación de nómina no permitida (p. ej. periodo cerrado)."""
 
@@ -137,6 +149,7 @@ def _recalculate(period: PayrollPeriod, user) -> PayrollPeriod:
         # El redondeo depende de la moneda: en pesos no hay centavos que repartir.
         line.base_amount = money(resultado.amount, line.currency)
         line.warnings = list(resultado.warnings)
+        line.below_minimum = bool(resultado.below_minimum)
         line.save()
 
         totales = _write_concepts(line, resultado.concepts, catalogo)
@@ -174,7 +187,7 @@ def _aplicar_totales(line: PayrollLine, totales: dict) -> None:
     line.save(
         update_fields=[
             "earnings_amount", "deductions_amount", "employer_amount",
-            "provisions_amount", "base_amount", "warnings",
+            "provisions_amount", "base_amount", "warnings", "below_minimum",
         ]
     )
 
@@ -290,10 +303,23 @@ def _post_payroll_expenses(period: PayrollPeriod, user) -> int:
 
 
 @transaction.atomic
-def close_period(period: PayrollPeriod, user) -> PayrollPeriod:
+def close_period(period: PayrollPeriod, user, allow_below_minimum: bool = False) -> PayrollPeriod:
     """Cierra el periodo (queda inmutable) y registra el gasto de nómina en Finanzas por proyecto.
-    Solo el Administrador puede reabrirlo (ver `reopen_period`)."""
+    Solo el Administrador puede reabrirlo (ver `reopen_period`).
+
+    Si alguien quedó por debajo del salario mínimo, no se cierra sin que lo
+    confirmen: un periodo cerrado es inmutable y se convierte en el papel que
+    dice lo que se pagó. Que el aviso esté en el desprendible no basta.
+    """
     _ensure_open(period)
+
+    bajos = list(
+        period.lines.filter(below_minimum=True)
+        .select_related("employee")
+        .values_list("employee__full_name", flat=True)
+    )
+    if bajos and not allow_below_minimum:
+        raise BelowMinimumWage(bajos)
     from finance.models import ProjectExpense
 
     ProjectExpense.objects.filter(payroll_period=period).delete()  # por si quedó algo de un cierre anterior

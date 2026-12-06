@@ -16,7 +16,7 @@ import { I18n } from '../../core/i18n/i18n.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
 import { apiErrorMessage } from '../../core/util/http-error';
-import { formatMoney } from '../../core/util/money';
+import { formatMoney, formatNumber } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
@@ -747,7 +747,12 @@ export class AssetsPage implements OnInit {
       .subscribe({
         next: () => {
           this.anotando.set(false);
-          this.verHistoria(maquina);
+          // La ficha de la lista todavía trae el horómetro de antes: sin esto,
+          // el siguiente aviso compara contra un número viejo.
+          if (leida !== null && leida > maquina.hourmeter) {
+            this.abierto.set({ ...maquina, hourmeter: leida });
+          }
+          this.verHistoria(this.abierto() ?? maquina);
           this.cargarAvisos();
           this.cargar();
         },
@@ -769,8 +774,13 @@ export class AssetsPage implements OnInit {
     return formatMoney(valor, this.companies.current()?.currency ?? '');
   }
 
-  /** 4.620 h, no «4620 h»: son horas de máquina y se leen de un vistazo. */
+  /** 4.620 h en Colombia y 4,620 h en Estados Unidos: el separador de miles
+   *  es del país del dinero, no del idioma de quien mira. */
   protected horas(valor: number): string {
-    return `${new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US').format(valor)} h`;
+    return `${formatNumber(valor, this.moneda())} h`;
+  }
+
+  private moneda(): string {
+    return this.companies.current()?.currency ?? '';
   }
 }

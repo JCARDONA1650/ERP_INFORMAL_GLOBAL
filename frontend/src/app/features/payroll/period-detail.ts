@@ -130,7 +130,20 @@ export class PeriodDetail implements OnInit {
     this.run(this.api.recalculate(Number(this.id())));
   }
 
+  /** Quién tiene el contrato por debajo del mínimo legal del país. */
+  protected readonly bajoMinimo = computed(() =>
+    (this.period()?.lines ?? [])
+      .filter((l: PayrollLine) => l.below_minimum)
+      .map((l: PayrollLine) => l.employee.full_name),
+  );
+  protected readonly aceptaMinimo = signal(false);
+
+  protected alternarMinimo(): void {
+    this.aceptaMinimo.update((v) => !v);
+  }
+
   protected askClose(): void {
+    this.aceptaMinimo.set(false);
     this.confirmingClose.set(true);
   }
 
@@ -140,7 +153,7 @@ export class PeriodDetail implements OnInit {
 
   protected confirmClose(): void {
     this.confirmingClose.set(false);
-    this.run(this.api.close(Number(this.id())));
+    this.run(this.api.close(Number(this.id()), this.aceptaMinimo()));
   }
 
   protected askReopen(): void {

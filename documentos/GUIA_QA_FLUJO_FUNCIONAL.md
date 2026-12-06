@@ -461,7 +461,11 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
   no se modelan: la liquidación lo avisa.
 - Las **vacaciones** se calculan en dinero, no en días hábiles.
 - Los **precios de los planes están en cero** hasta que el negocio los cargue.
-- Las **cifras legales colombianas de la demo son de demostración.**
+- Las **cifras legales colombianas de la demo son de demostración**, aunque
+  ahora sean las de 2026 (SMMLV 1.750.905, auxilio 249.095). El salario mínimo
+  de 2026 viene del Decreto 1469 de 2025, estuvo suspendido, lo sostuvo el
+  Decreto 0159 de 2026 de forma transitoria y la nulidad sigue en trámite:
+  **hay que confirmarlo con el contador antes de liquidar de verdad.**
 - **El Super Admin puede operar dentro de una empresa**: es soporte, queda
   registrado y la pantalla lo advierte con una franja.
 - Un periodo de **prestaciones no carga su costo a Finanzas**.

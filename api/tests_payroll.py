@@ -8,9 +8,10 @@ from rest_framework.test import APITestCase
 from accounts.models import AuditLog
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from attendance.models import Attendance
-from payroll.models import PayrollLine, PayrollPeriod
+from legal.models import LegalParameterSet
+from payroll.models import REGIME_CO_FORMAL, PayrollLine, PayrollPeriod
 from projects.models import Project
-from workers.models import Employee
+from workers.models import PAY_MONTHLY, Employee
 from .testing import TenantAPITestCase
 
 TZ = ZoneInfo("America/New_York")
@@ -273,3 +274,60 @@ class PayrollApiTests(TenantAPITestCase):
         self.assertEqual(self.client.get(URL + "?month=2026-12").data["count"], 1)
         self.assertEqual(self.client.get(URL + "?month=2027-01").data["count"], 0)
         self.assertEqual(self.client.get(URL + "?month=xx").status_code, 400)
+
+
+class CierreConSalarioBajoElMinimoTests(TenantAPITestCase):
+    """Cerrar es firmar: si alguien va por debajo del mínimo, hay que decirlo."""
+
+    company_slug = "andinas"
+    company_country = "CO"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm", ADMINISTRADOR)
+        cls.obra = Project.objects.create(name="Torre Chapinero")
+        LegalParameterSet.objects.create(
+            country="CO", name="Prueba", effective_from=dt.date(2026, 1, 1),
+            values={
+                "smmlv": "1000000",
+                "auxilio_transporte": "100000",
+                "jornada_diaria_horas": "8",
+                "jornada_semanal_horas": "42",
+            },
+        )
+        cls.empleado = Employee.objects.create(
+            full_name="Ana Gomez", pay_type=PAY_MONTHLY, monthly_salary="700000",
+            hourly_rate="0", arl_risk_class="v",
+        )
+        cls.obra.employees.add(cls.empleado)
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+        periodo = PayrollPeriod.objects.create(
+            start_date=dt.date(2026, 12, 1), end_date=dt.date(2026, 12, 15),
+            regime=REGIME_CO_FORMAL, created_by=self.adm,
+        )
+        self.client.post(self.url(f"payroll/periods/{periodo.pk}/recalculate/"))
+        self.periodo = periodo
+
+    def cerrar(self, **cuerpo):
+        return self.client.post(
+            self.url(f"payroll/periods/{self.periodo.pk}/close/"), cuerpo, format="json"
+        )
+
+    def test_el_cierre_se_frena_y_dice_quién(self):
+        r = self.cerrar()
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data["code"], "below_minimum_wage")
+        self.assertEqual(r.data["employees"], ["Ana Gomez"])
+
+    def test_la_línea_viene_marcada_para_que_la_pantalla_lo_pinte(self):
+        detalle = self.client.get(self.url(f"payroll/periods/{self.periodo.pk}/")).data
+        self.assertTrue(detalle["lines"][0]["below_minimum"])
+
+    def test_confirmándolo_se_cierra(self):
+        r = self.cerrar(confirm_below_minimum=True)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["status"], "CLOSED")

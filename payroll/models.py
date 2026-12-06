@@ -168,6 +168,10 @@ class PayrollLine(TenantModel):
     # Avisos del cálculo: no bloquean el pago, lo señalan. Por ejemplo, una tarifa
     # por debajo del salario mínimo del estado.
     warnings = models.JSONField("Avisos del cálculo", default=list, blank=True)
+    below_minimum = models.BooleanField(
+        "Salario bajo el mínimo", default=False,
+        help_text="El contrato paga menos del salario mínimo del país.",
+    )
 
     class Meta:
         ordering = ["employee__full_name"]

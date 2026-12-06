@@ -8,7 +8,12 @@ import { PurchaseKind } from '../../core/purchases/purchases.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
 import { apiErrorMessage } from '../../core/util/http-error';
-import { formatMoney } from '../../core/util/money';
+import {
+  formatCompact,
+  formatMoney,
+  formatPercent,
+  localeFor,
+} from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
 
 // Lienzo fijo de la gráfica de meses; el SVG se escala al ancho.
@@ -137,8 +142,10 @@ interface Tramo {
               <span class="barras__pct num">
                 @if (!o.contract || o.contract === '0') {
                   <span class="muted">Sin contrato</span>
-                } @else {
+                } @else if (gastado(o.purchases)) {
                   {{ porcentaje(o.pct) }} de {{ dinero(o.contract) }}
+                } @else {
+                  <span class="muted">de {{ dinero(o.contract) }}</span>
                 }
               </span>
             </li>
@@ -457,15 +464,14 @@ export class PurchasesDashboard implements OnInit {
     return `${this.etiquetaMes(mes)} · ${this.i18n.t(tramo.label)}: ${this.dinero(tramo.value)}`;
   }
 
-  /** «86,8 %» en español y «86.8 %» en inglés: el separador no es decorativo. */
+  /** «86,8 %» en Colombia y «86.8 %» en Estados Unidos: el separador decimal
+   *  es del país, no del idioma de la pantalla. */
   protected porcentaje(valor: string | null): string {
-    if (valor === null) return '—';
-    const n = Number(valor);
-    if (Number.isNaN(n)) return valor;
-    return `${new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(n)} %`;
+    return formatPercent(valor, this.moneda());
+  }
+
+  private moneda(): string {
+    return this.datos()?.currency ?? this.companies.current()?.currency ?? '';
   }
 
   protected compras(cuantas: number): string {
@@ -483,10 +489,10 @@ export class PurchasesDashboard implements OnInit {
   protected etiquetaMes(iso: string): string {
     const [y, m] = iso.split('-').map(Number);
     // Año de cuatro cifras: «nov 26» se lee como el 26 de noviembre.
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US', {
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(y, m - 1, 15));
+    return new Intl.DateTimeFormat(
+      this.i18n.lang() === 'en' ? 'en-US' : localeFor(this.moneda()),
+      { month: 'short', year: 'numeric' },
+    ).format(new Date(y, m - 1, 15));
   }
 
   // ── las barras ──
@@ -507,13 +513,10 @@ export class PurchasesDashboard implements OnInit {
   }
 
   protected dinero(valor: number | string): string {
-    return formatMoney(String(valor), this.datos()?.currency ?? this.companies.current()?.currency ?? '');
+    return formatMoney(String(valor), this.moneda());
   }
 
   private compacto(valor: number): string {
-    return new Intl.NumberFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-US', {
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    }).format(valor);
+    return formatCompact(valor, this.moneda());
   }
 }

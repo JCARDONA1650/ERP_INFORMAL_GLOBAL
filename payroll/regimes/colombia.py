@@ -195,6 +195,8 @@ class ColombiaFormalRegime(PayrollRegime):
                 "Revísalo a mano."
             )
 
+        self._revisar_minimo(resultado, ctx, empleado, salario)
+
         dias = _Dias(inicio, fin, novedades)
         resultado.days = dias.base
         salarioDiario = salario / MES_NOMINA
@@ -338,6 +340,25 @@ class ColombiaFormalRegime(PayrollRegime):
             devengado.salarial += valor
             resultado.add(codigo, horas, tarifa, valor)
 
+    def _revisar_minimo(self, resultado, ctx, empleado, salario) -> None:
+        """¿Este contrato paga menos del mínimo?
+
+        No se bloquea aquí porque hay casos en que es legal —el aprendiz tiene
+        su propia tabla y el tiempo parcial cobra en proporción—, pero tampoco
+        se deja pasar en una nota entre otras diez: se marca, y al cerrar hay
+        que responder por ello.
+        """
+        if not ctx.smmlv or empleado.contract_type == CONTRACT_APRENDIZ:
+            return
+        if empleado.integral_salary or salario >= ctx.smmlv:
+            return
+        resultado.below_minimum = True
+        resultado.warnings.append(
+            f"El salario del contrato ({pesos(salario)}) está por debajo del mínimo "
+            f"legal ({pesos(ctx.smmlv)}). Solo es válido si es de tiempo parcial, y "
+            "entonces se paga en proporción a la jornada pactada. Revísalo."
+        )
+
     # ── ingreso base de cotización ──
 
     def _ibc(self, resultado, ctx, empleado, devengado, dias) -> Decimal:
@@ -356,7 +377,7 @@ class ColombiaFormalRegime(PayrollRegime):
             maximo = ctx.smmlv * ctx.ibc_maximo * proporcion
             if base < minimo:
                 resultado.warnings.append(
-                    f"El IBC quedó por debajo del mínimo legal y se ajustó a {minimo:.0f}."
+                    f"El IBC quedó por debajo del mínimo legal y se ajustó a {pesos(minimo)}."
                 )
                 base = minimo
             if maximo and base > maximo:

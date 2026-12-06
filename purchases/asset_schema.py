@@ -123,7 +123,9 @@ def clean_country_data(country: str, datos: dict) -> tuple[dict, dict]:
             try:
                 valores[clave] = str(float(str(crudo).replace(",", ".")))
             except ValueError:
-                errores[clave] = "Escribe un número."
+                errores[clave] = (
+                    "Escribe un número, con coma o con punto. Por ejemplo: 7,5."
+                )
         elif campo.kind == DATE:
             texto = str(crudo).strip()
             try:
@@ -131,7 +133,7 @@ def clean_country_data(country: str, datos: dict) -> tuple[dict, dict]:
 
                 dt.date.fromisoformat(texto)
             except ValueError:
-                errores[clave] = "Usa el formato AAAA-MM-DD."
+                errores[clave] = "Escribe una fecha con el formato AAAA-MM-DD."
             else:
                 valores[clave] = texto
         else:
