@@ -238,13 +238,19 @@ def proximos_vencimientos(dias: int = AVISO_DIAS) -> list[AssetEvent]:
     eventos = (
         AssetEvent.objects.filter(
             due_on__isnull=False,
-            due_on__lte=limite,
             asset__in=Asset.objects.filter(status__in=(STATUS_ACTIVE, STATUS_REPAIR)),
         )
         .select_related("asset")
         .order_by("asset_id", "type", "-due_on")
     )
+    # Primero se elige el último de cada tipo y máquina, y **después** se mira
+    # si cae dentro del plazo. Al revés —filtrando por fecha antes— renovar el
+    # SOAT para el año que viene no callaría el aviso del que está venciendo:
+    # el nuevo se quedaría fuera del plazo y el viejo seguiría siendo el único
+    # candidato. Es justo lo contrario de lo que se quiere.
     ultimos: dict[tuple[int, str], AssetEvent] = {}
     for evento in eventos:
         ultimos.setdefault((evento.asset_id, evento.type), evento)
-    return sorted(ultimos.values(), key=lambda e: e.due_on)
+    return sorted(
+        (e for e in ultimos.values() if e.due_on <= limite), key=lambda e: e.due_on
+    )

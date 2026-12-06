@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 
 from finance.models import ProjectExpense
 from projects.models import Project
@@ -46,7 +47,9 @@ from .services import (
     save_purchase,
 )
 
-HOY = dt.date(2026, 12, 5)
+# El reloj, no una fecha escrita a mano: hay avisos que cuentan días
+# desde hoy y con un «hoy» fijo la prueba se cae al día siguiente.
+HOY = timezone.localdate()
 
 
 class Base(TenantTestCase):
@@ -327,6 +330,17 @@ class VencimientosTests(EquipoBase):
         self._vence(self.maquina, EVENT_SOAT, 10)
         self.maquina.status = STATUS_RETIRED
         self.maquina.save()
+        self.assertEqual(proximos_vencimientos(dias=30), [])
+
+    def test_renovar_para_el_ano_que_viene_tambien_calla_el_aviso(self):
+        """El caso real: el SOAT vence este mes y se renueva hasta el que viene.
+
+        Si se filtrara por plazo **antes** de quedarse con el último, el nuevo
+        se saldría del plazo, el viejo seguiría siendo el único candidato y el
+        aviso no se callaría nunca.
+        """
+        self._vence(self.maquina, EVENT_SOAT, 10)
+        self._vence(self.maquina, EVENT_SOAT, 375)
         self.assertEqual(proximos_vencimientos(dias=30), [])
 
     def test_una_empresa_no_ve_los_vencimientos_de_la_otra(self):

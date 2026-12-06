@@ -2,6 +2,8 @@
 import datetime as dt
 from decimal import Decimal
 
+from django.utils import timezone
+
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR
 from finance.models import ProjectExpense
 from projects.models import Project
@@ -17,7 +19,9 @@ from purchases.assets import (
 from .testing import TenantAPITestCase
 
 EQUIPOS = "assets/"
-HOY = dt.date(2026, 12, 5)
+# El reloj: el aviso cuenta los días que faltan contra hoy.
+HOY = timezone.localdate()
+VENCE_EN_15 = (HOY + dt.timedelta(days=15)).isoformat()
 
 
 class EquiposApiTests(TenantAPITestCase):
@@ -208,7 +212,7 @@ class EquiposApiTests(TenantAPITestCase):
     def test_avisa_de_lo_que_vence_pronto(self):
         self.client.post(
             self.eventos(),
-            {"type": EVENT_SOAT, "date": "2026-12-05", "due_on": "2026-12-20"},
+            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
             format="json",
         )
         r = self.client.get(self.url(f"{EQUIPOS}alerts/"))
@@ -220,7 +224,7 @@ class EquiposApiTests(TenantAPITestCase):
     def test_el_supervisor_solo_recibe_los_avisos_de_su_obra(self):
         self.client.post(
             self.url(f"{EQUIPOS}{self.ajena.pk}/events/"),
-            {"type": EVENT_SOAT, "date": "2026-12-05", "due_on": "2026-12-20"},
+            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
             format="json",
         )
         self.client.force_authenticate(self.sup)
@@ -229,7 +233,7 @@ class EquiposApiTests(TenantAPITestCase):
     def test_de_una_maquina_dada_de_baja_no_se_avisa(self):
         self.client.post(
             self.eventos(),
-            {"type": EVENT_SOAT, "date": "2026-12-05", "due_on": "2026-12-20"},
+            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
             format="json",
         )
         self.client.patch(

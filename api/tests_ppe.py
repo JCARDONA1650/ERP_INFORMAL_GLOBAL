@@ -2,6 +2,8 @@
 import datetime as dt
 from decimal import Decimal
 
+from django.utils import timezone
+
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR
 from projects.models import Project
 from purchases.assets import EVENT_SOAT, Asset, AssetEvent
@@ -14,7 +16,8 @@ from .testing import TenantAPITestCase
 
 DOTACION = "ppe-deliveries/"
 TABLERO = "purchases/overview/"
-HOY = dt.date(2026, 12, 5)
+# El reloj: el tablero cuenta los días que faltan contra hoy.
+HOY = timezone.localdate()
 
 
 class DotacionApiTests(TenantAPITestCase):
@@ -46,7 +49,7 @@ class DotacionApiTests(TenantAPITestCase):
     def cuerpo(self, **extra) -> dict:
         datos = {
             "employee": self.juan.pk, "item": "Botas con puntera", "size": "42",
-            "quantity": "1", "delivered_on": "2026-12-05",
+            "quantity": "1", "delivered_on": HOY.isoformat(),
         }
         datos.update(extra)
         return datos

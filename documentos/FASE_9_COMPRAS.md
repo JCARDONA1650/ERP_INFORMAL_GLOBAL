@@ -176,10 +176,18 @@ pantalla: el servidor no los manda. Tampoco crea ni edita fichas, solo ve las
 de **sus** obras, y de los eventos únicamente puede anotar el horómetro y el
 mantenimiento. Si un importe llega por la API y no por la pantalla, se ignora.
 
-**Un error que encontró la prueba con datos reales.** `AssetEvent` no lleva
-`company_id` —lo lleva su máquina—, así que el aviso de vencimientos devolvía
-los de **todas** las empresas. Se filtra por `Asset.objects`, que sí es del
-inquilino, y queda una prueba que lo vigila.
+**Dos errores que encontraron las pruebas con datos reales.**
+
+1. `AssetEvent` no lleva `company_id` —lo lleva su máquina—, así que el aviso
+   de vencimientos devolvía los de **todas** las empresas. Se filtra por
+   `Asset.objects`, que sí es del inquilino.
+2. El aviso recortaba por plazo **antes** de quedarse con el último de cada
+   tipo. Con eso, renovar el SOAT hasta el año que viene no callaba el aviso
+   del que estaba venciendo: el nuevo quedaba fuera del plazo y el viejo
+   seguía siendo el único candidato. Ahora se elige el último y **después** se
+   mira el plazo.
+
+Las dos tienen su prueba, y las dos se comprobaron quitando el arreglo.
 
 **Lo que no hace:** no calcula depreciación ni decide si algo es deducible.
 Guarda el porcentaje y la clase que diga el contador, y avisa de las fechas.
