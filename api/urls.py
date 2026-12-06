@@ -19,7 +19,13 @@ from .manual_scan import ManualScanContextView, ManualScanView
 from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
 from .assets import AssetViewSet
-from .purchases import PurchaseCategoryViewSet, PurchaseViewSet, SupplierViewSet
+from .ppe import PpeDeliveryViewSet
+from .purchases import (
+    PurchaseCategoryViewSet,
+    PurchaseOverviewView,
+    PurchaseViewSet,
+    SupplierViewSet,
+)
 from .reports import (
     AttendanceReportView,
     BenefitsReportView,
@@ -47,6 +53,7 @@ router.register("purchases", PurchaseViewSet, basename="purchase")
 router.register("suppliers", SupplierViewSet, basename="supplier")
 router.register("purchase-categories", PurchaseCategoryViewSet, basename="purchase-category")
 router.register("assets", AssetViewSet, basename="asset")
+router.register("ppe-deliveries", PpeDeliveryViewSet, basename="ppe-delivery")
 router.register("finance/incomes", IncomeViewSet, basename="finance-income")
 router.register("finance/expenses", ExpenseViewSet, basename="finance-expense")
 
@@ -57,6 +64,11 @@ urlpatterns = [
     path("attendance/manual/", ManualScanView.as_view(), name="api-manual-scan"),
     path("payroll/lines/<int:pk>/adjust/", PayrollLineAdjustView.as_view(), name="payroll-line-adjust"),
     path("finance/overview/", FinanceOverviewView.as_view(), name="api-finance-overview"),
+    path(
+        "purchases/overview/",
+        PurchaseOverviewView.as_view(),
+        name="api-purchases-overview",
+    ),
     path("projects/<int:pk>/finance/", ProjectFinanceSummaryView.as_view(), name="api-project-finance"),
     path("reports/payroll/<int:pk>/<str:fmt>/", PayrollReportView.as_view(), name="report-payroll"),
     path("reports/attendance/<str:fmt>/", AttendanceReportView.as_view(), name="report-attendance"),

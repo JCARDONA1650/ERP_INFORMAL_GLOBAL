@@ -549,6 +549,53 @@ export const EN_EXACT: Record<string, string> = {
   '¿Se dedujo por Section 179 o bonus?': 'Deducted under Section 179 or bonus?',
   'Desde la obra solo se apunta el horómetro y el mantenimiento.':
     'From the jobsite only the hour meter and maintenance can be recorded.',
+  // ── Dotación ──
+  'Dotación': 'Workwear & PPE',
+  'Quién tiene qué, de qué talla y desde cuándo. Es la prueba de la entrega.':
+    'Who has what, in what size and since when. It is the proof of delivery.',
+  'Nueva entrega': 'New delivery',
+  'Editar entrega': 'Edit delivery',
+  'A quién le toca': 'Who is due',
+  'Nunca ha recibido nada': 'Has never received anything',
+  Entregar: 'Hand out',
+  'Qué se entregó': 'What was handed out',
+  Talla: 'Size',
+  'Fecha de entrega': 'Delivery date',
+  'La del trabajador': "The worker's",
+  'Firmada por el trabajador': 'Signed by the worker',
+  Firmada: 'Signed',
+  'No hay entregas con esos filtros.': 'No deliveries match those filters.',
+  'Faltan el trabajador, qué se entregó o la fecha.':
+    'The worker, what was handed out or the date is missing.',
+  'En Colombia la dotación va tres veces al año para quien gana hasta dos salarios mínimos (artículo 230 del CST). Aquí solo se cuentan los días desde la última entrega: a quién le corresponde lo sabes tú.':
+    'In Colombia workwear is due three times a year for anyone earning up to two minimum wages (article 230 of the labour code). Here only the days since the last delivery are counted: who qualifies is for you to decide.',
+  'Son los trabajadores sin entrega registrada en los últimos cuatro meses.':
+    'These are the workers with no delivery recorded in the last four months.',
+  // ── Tablero de compras ──
+  Tablero: 'Dashboard',
+  'Tablero de compras': 'Purchases dashboard',
+  'En qué se va la plata, qué obra todavía deja algo, a quién se le compra, cuánto tiene factura y qué vence.':
+    'Where the money goes, which jobsite still leaves something, who you buy from, how much has an invoice and what is coming due.',
+  'Gasto por mes y clase': 'Spend by month and kind',
+  'Costo por obra contra el contrato': 'Cost per jobsite against the contract',
+  'Solo compras. La nómina tiene su propia pantalla.':
+    'Purchases only. Payroll has its own screen.',
+  'Proveedores que más pesan': 'Suppliers that weigh most',
+  'Con factura contra con recibo': 'With invoice against with receipt',
+  'En obra se compra con recibo todos los días y eso no es un error. Lo que importa es saber qué parte del gasto respalda una declaración.':
+    'On site things get bought with a receipt every day, and that is not a mistake. What matters is knowing which part of the spend backs a tax return.',
+  'Equipos y lo que vence': 'Equipment and what is coming due',
+  'En uso': 'In use',
+  Propias: 'Owned',
+  Alquiladas: 'Rented',
+  'Costo de las propias': 'Cost of the owned ones',
+  'Sin contrato': 'No contract',
+  'No hay compras en este rango.': 'No purchases in this range.',
+  'Todavía no hay obras.': 'There are no jobsites yet.',
+  'No hay nada por vencer.': 'Nothing is coming due.',
+  'Sin compras en este rango.': 'No purchases in this range.',
+  'Quitarla borra la prueba de que se entregó.':
+    'Removing it deletes the proof that it was handed out.',
   'Plegar el menú': 'Collapse the menu',
   'Desplegar el menú': 'Expand the menu',
   Acumulado: 'Cumulative',
@@ -691,6 +738,15 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  // ── Dotación y tablero ──
+  [/^(\d+) entregas?$/, (m) => `${m[1]} ${m[1] === '1' ? 'delivery' : 'deliveries'}`],
+  [/^Última: (.+)$/, 'Last one: {0}'],
+  [/^Hace (\d+) días$/, '{0} days ago'],
+  [/^([\d.,]+) % de (.+)$/, '{0} % of {1}'],
+  [/^Con factura: (.+)$/, 'With invoice: {0}'],
+  [/^Con recibo: (.+)$/, 'With receipt: {0}'],
+  [/^Gasto de (.+) a (.+): (.+)$/, 'Spend from {0} to {1}: {2}'],
+  [/^Con factura (.+) %$/, 'With invoice {0} %'],
   // ── Equipos ──
   [/^(\d+) equipos?$/, (m) => `${m[1]} ${m[1] === '1' ? 'item' : 'items'} of equipment`],
   [/^Vencido hace (\d+) días$/, 'Overdue by {0} days'],

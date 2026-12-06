@@ -136,6 +136,19 @@ export const routes: Routes = [
           import('./features/purchases/purchases-page').then((m) => m.PurchasesPage),
       },
       {
+        path: 'compras/tablero',
+        canActivate: [roleGuard('Administrador')],
+        title: 'Tablero de compras · ERP INFORMAL GLOBAL',
+        loadComponent: () =>
+          import('./features/purchases/purchases-dashboard').then((m) => m.PurchasesDashboard),
+      },
+      {
+        path: 'dotacion',
+        canActivate: [roleGuard('Administrador', 'RRHH', 'Supervisor')],
+        title: 'Dotación · ERP INFORMAL GLOBAL',
+        loadComponent: () => import('./features/purchases/ppe-page').then((m) => m.PpePage),
+      },
+      {
         path: 'equipos',
         canActivate: [roleGuard('Administrador', 'Supervisor')],
         title: 'Equipos · ERP INFORMAL GLOBAL',

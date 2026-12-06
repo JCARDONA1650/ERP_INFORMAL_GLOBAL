@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { signInAs } from '../../core/testing/tenant-spec';
 import { PurchasesPage } from './purchases-page';
@@ -27,7 +28,7 @@ describe('PurchasesPage', () => {
   const setup = (compras: unknown[] = [COMPRA]) => {
     TestBed.configureTestingModule({
       imports: [PurchasesPage],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     signInAs('Administrador');
     http = TestBed.inject(HttpTestingController);

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import {
   DOC_TYPES,
@@ -29,12 +30,15 @@ const PAGE_SIZE = 25;
  */
 @Component({
   selector: 'app-purchases-page',
-  imports: [ReactiveFormsModule, DatePipe, PageHeader],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink, PageHeader],
   template: `
     <app-page-header
       title="Compras"
       subtitle="Materiales, dotación, herramienta y maquinaria. Cada compra deja su gasto en Finanzas, con su proveedor y su soporte."
     >
+      <a actions class="btn btn--ghost" [routerLink]="companies.link('compras', 'tablero')">
+        Tablero
+      </a>
       <button actions class="btn btn--primary" type="button" (click)="nueva()">
         Nueva compra
       </button>
@@ -261,7 +265,7 @@ export class PurchasesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(PurchasesService);
   private readonly projectsApi = inject(ProjectsService);
-  private readonly companies = inject(CompanyService);
+  protected readonly companies = inject(CompanyService);
 
   protected readonly clases = PURCHASE_KINDS;
   protected readonly tiposDocumento = DOC_TYPES;

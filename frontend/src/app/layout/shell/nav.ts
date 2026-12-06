@@ -21,6 +21,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Nómina', path: 'nomina', icon: 'nomina', roles: ['Administrador', 'RRHH'] },
   { label: 'Compras', path: 'compras', icon: 'compras', roles: ['Administrador'] },
   { label: 'Equipos', path: 'equipos', icon: 'equipos', roles: ['Administrador', 'Supervisor'] },
+  { label: 'Dotación', path: 'dotacion', icon: 'dotacion', roles: ['Administrador', 'RRHH', 'Supervisor'] },
   { label: 'Proveedores', path: 'proveedores', icon: 'proveedores', roles: ['Administrador'] },
   { label: 'Finanzas', path: 'finanzas', icon: 'finanzas', roles: ['Administrador'] },
   { label: 'Reportes', path: 'reportes', icon: 'reportes', roles: ['Supervisor', 'Administrador', 'RRHH'] },

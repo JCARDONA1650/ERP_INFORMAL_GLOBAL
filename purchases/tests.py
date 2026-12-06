@@ -31,6 +31,13 @@ from .assets import (
     AssetEvent,
     proximos_vencimientos,
 )
+from .overview import (
+    formal_contra_informal,
+    por_mes_y_clase,
+    por_obra_contra_contrato,
+    top_proveedores,
+)
+from .ppe import PpeDelivery, pendientes
 from .services import (
     PurchaseError,
     asset_from_purchase,
@@ -329,3 +336,170 @@ class VencimientosTests(EquipoBase):
         otra = make_company("otra", country="CO")
         with tenant_context(otra):
             self.assertEqual(proximos_vencimientos(dias=30), [])
+
+
+# ───────────────── dotación ─────────────────
+
+
+class DotacionTests(Base):
+    """Comprar cascos deja un gasto; entregarlos deja una responsabilidad."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from workers.models import Employee
+
+        cls.juan = Employee.objects.create(full_name="Juan Pérez", document_id="CO-100")
+        cls.obra.employees.add(cls.juan)
+
+    def entregar(self, **extra) -> PpeDelivery:
+        datos = {"employee": self.juan, "item": "Botas con puntera", "size": "42",
+                 "delivered_on": HOY}
+        datos.update(extra)
+        return PpeDelivery.objects.create(created_by=self.user, **datos)
+
+    def test_la_talla_se_guarda_en_mayusculas(self):
+        self.assertEqual(self.entregar(size="xl").size, "XL")
+
+    def test_hereda_la_obra_del_trabajador(self):
+        """Una entrega sin obra no se puede mirar por obra, que es como se mira."""
+        self.assertEqual(self.entregar().project_id, self.obra.pk)
+
+    def test_no_se_entrega_algo_manana(self):
+        with self.assertRaises(DjangoValidationError):
+            self.entregar(delivered_on=HOY + dt.timedelta(days=1))
+
+    def test_una_caja_se_reparte_entre_varios(self):
+        """Seis pares de botas son una compra y seis entregas."""
+        from workers.models import Employee
+
+        otros = [
+            Employee.objects.create(full_name=nombre, document_id=f"CO-20{i}")
+            for i, nombre in enumerate(("Ana Gómez", "Luis Mora", "Pedro Díaz"))
+        ]
+        compra = self.comprar(
+            lineas=[{"description": "Botas con puntera", "quantity": Decimal("6"),
+                     "unit": "par", "unit_price": Decimal("129000")}],
+        )
+        linea = compra.lines.get()
+        for trabajador in [self.juan, *otros]:
+            PpeDelivery.objects.create(
+                employee=trabajador, item="Botas con puntera", size="42",
+                delivered_on=HOY, purchase_line=linea, created_by=self.user,
+            )
+        self.assertEqual(linea.ppe_deliveries.count(), 4)
+        self.assertEqual(Purchase.objects.count(), 1)
+
+    def test_quien_nunca_ha_recibido_nada_sale_primero(self):
+        from workers.models import Employee
+
+        Employee.objects.create(full_name="Ana Nueva", document_id="CO-300")
+        self.entregar()
+        nombres = [f["employee_name"] for f in pendientes(dias=120)]
+        self.assertEqual(nombres, ["Ana Nueva"])
+        self.assertIsNone(pendientes(dias=120)[0]["last_delivery"])
+
+    def test_el_que_acaba_de_recibir_no_aparece(self):
+        self.entregar()
+        self.assertEqual([f["employee"] for f in pendientes(dias=120)], [])
+
+    def test_a_los_cuatro_meses_vuelve_a_aparecer(self):
+        """El artículo 230 la manda tres veces al año: a los 120 días toca mirar."""
+        self.entregar(delivered_on=HOY - dt.timedelta(days=130))
+        fila = next(f for f in pendientes(dias=120) if f["employee"] == self.juan.pk)
+        self.assertEqual(fila["days_since"], 130)
+
+
+# ───────────────── el tablero ─────────────────
+
+
+class TableroTests(Base):
+    """Las cinco preguntas que se hace quien paga."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.maquinaria = PurchaseCategory.objects.create(
+            name="Maquinaria", kind=KIND_EQUIPMENT
+        )
+        cls.otra_obra = Project.objects.create(
+            name="Vía Soacha", contract_value=Decimal("500000000")
+        )
+        cls.obra.contract_value = Decimal("100000000")
+        cls.obra.save()
+
+        # Noviembre: material con factura. Diciembre: maquinaria con recibo en
+        # la otra obra. Dos meses, dos clases, dos soportes, dos obras.
+        cls.comprar_en = cls.comprar
+        compra = Purchase(
+            created_by=cls.user, date=dt.date(2026, 11, 10), supplier=cls.proveedor,
+            category=cls.categoria, project=cls.obra, doc_type="formal",
+            doc_number="FE-500",
+        )
+        save_purchase(
+            compra,
+            [{"description": "Pintura", "quantity": Decimal("10"), "unit": "galón",
+              "unit_price": Decimal("90000")}],
+            cls.user,
+        )
+        maquina = Purchase(
+            created_by=cls.user, date=dt.date(2026, 12, 2), supplier=cls.proveedor,
+            category=cls.maquinaria, project=cls.otra_obra, doc_type="informal",
+            doc_number="",
+        )
+        save_purchase(
+            maquina,
+            [{"description": "Mezcladora", "quantity": Decimal("1"), "unit": "unidad",
+              "unit_price": Decimal("7000000")}],
+            cls.user,
+        )
+
+    def test_el_gasto_se_abre_por_mes_y_por_clase(self):
+        datos = por_mes_y_clase()
+        meses = {m["month"]: m for m in datos["months"]}
+        self.assertEqual(sorted(meses), ["2026-11-01", "2026-12-01"])
+        self.assertEqual(meses["2026-11-01"]["by_kind"]["material"], "900000.00")
+        self.assertEqual(meses["2026-12-01"]["by_kind"]["equipment"], "7000000.00")
+        # El mes sin compras no es un cero: no está.
+        self.assertNotIn("2026-10-01", meses)
+
+    def test_un_mes_sin_compras_de_esa_clase_va_en_cero(self):
+        meses = {m["month"]: m for m in por_mes_y_clase()["months"]}
+        self.assertEqual(meses["2026-11-01"]["by_kind"]["equipment"], "0")
+
+    def test_el_rango_recorta_los_meses(self):
+        datos = por_mes_y_clase(desde=dt.date(2026, 12, 1))
+        self.assertEqual([m["month"] for m in datos["months"]], ["2026-12-01"])
+
+    def test_lo_comprado_se_compara_con_lo_contratado(self):
+        porObra = {f["project_name"]: f for f in por_obra_contra_contrato()}
+        self.assertEqual(porObra["Torre Chapinero"]["purchases"], "900000.00")
+        self.assertEqual(porObra["Torre Chapinero"]["pct"], "0.9")
+        self.assertEqual(porObra["Vía Soacha"]["pct"], "1.4")
+
+    def test_una_obra_sin_contrato_no_tiene_porcentaje(self):
+        """Un 0 ahí se leería como «no se ha gastado nada», que es lo contrario."""
+        Project.objects.create(name="Mantenimiento", contract_value=Decimal("0"))
+        fila = next(
+            f for f in por_obra_contra_contrato() if f["project_name"] == "Mantenimiento"
+        )
+        self.assertIsNone(fila["pct"])
+
+    def test_los_proveedores_salen_de_mayor_a_menor(self):
+        top = top_proveedores()
+        self.assertEqual(top[0]["supplier_name"], "Ferretería El Tornillo")
+        self.assertEqual(top[0]["total"], "7900000.00")
+        self.assertEqual(top[0]["purchases"], 2)
+
+    def test_se_sabe_cuanto_del_gasto_tiene_factura(self):
+        datos = formal_contra_informal()
+        self.assertEqual(datos["formal"], "900000.00")
+        self.assertEqual(datos["informal"], "7000000.00")
+        self.assertEqual(datos["formal_pct"], "11.4")
+        self.assertEqual(datos["purchases"], {"formal": 1, "informal": 1})
+
+    def test_sin_compras_no_hay_porcentaje_que_inventar(self):
+        Purchase.objects.all().delete()
+        datos = formal_contra_informal()
+        self.assertEqual(datos["total"], "0")
+        self.assertIsNone(datos["formal_pct"])

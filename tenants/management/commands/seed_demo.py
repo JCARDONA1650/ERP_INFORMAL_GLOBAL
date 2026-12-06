@@ -43,6 +43,7 @@ from purchases.models import (
     KIND_TOOL,
     Purchase,
     PurchaseCategory,
+    PurchaseLine,
     Supplier,
 )
 from purchases.assets import (
@@ -56,6 +57,7 @@ from purchases.assets import (
     Asset,
     AssetEvent,
 )
+from purchases.ppe import PpeDelivery
 from purchases.services import asset_from_purchase, register_event, save_purchase
 from projects.models import Project, ProjectSite
 from tenants.context import tenant_context
@@ -255,6 +257,7 @@ class Command(BaseCommand):
         from projects.models import Project, ProjectSite
         from purchases.assets import Asset
         from purchases.models import Purchase, PurchaseCategory, Supplier
+        from purchases.ppe import PpeDelivery
         from tenants.models import Membership
         from workers.models import Employee, RateHistory
 
@@ -268,6 +271,8 @@ class Command(BaseCommand):
             # El equipo protege su obra, así que va antes. Sus eventos no
             # se nombran: cuelgan de él por CASCADE y se van con él.
             Asset,
+            # La entrega protege al trabajador y a la línea de la compra.
+            PpeDelivery,
             # Una compra y su gasto van juntos: la compra primero.
             Purchase,
             PurchaseCategory,
@@ -461,7 +466,9 @@ class Command(BaseCommand):
 
             semana = self._periodo(*SEMANA_FLSA, REGIME_US_HOURLY, usuarios["us.admin"])
             self._cerrar(semana, usuarios["us.admin"])
+            self._compras_estados_unidos(obras, usuarios["us.admin"])
             self._equipos_estados_unidos(obras[0], usuarios["us.admin"])
+            self._dotacion_estados_unidos(gente, usuarios["us.admin"])
         return company
 
     # ── Colombia ──
@@ -538,6 +545,7 @@ class Command(BaseCommand):
             self._cerrar(quincena, usuarios["co.admin"])
             self._compras_colombia(obras[0], usuarios["co.admin"])
             self._equipos_colombia(obras[0], usuarios["co.admin"])
+            self._dotacion_colombia(mensuales, porHora, usuarios["co.admin"])
         return company
 
     def _asistencia_colombia(self, mensuales, porHora, zona):
@@ -618,6 +626,61 @@ class Command(BaseCommand):
                     {"description": d, "quantity": Decimal(c), "unit": u,
                      "unit_price": Decimal(p)}
                     for d, c, u, p in lineas
+                ],
+                usuario,
+            )
+
+    def _compras_estados_unidos(self, obras, usuario) -> None:
+        """Cuatro compras en dos meses: el tablero necesita forma, no una barra."""
+        categorias = {
+            nombre: PurchaseCategory.objects.get_or_create(
+                name=nombre, defaults={"kind": clase}
+            )[0]
+            for nombre, clase in (
+                ("Lumber and drywall", KIND_MATERIAL),
+                ("Safety gear", KIND_PPE),
+                ("Power tools", KIND_TOOL),
+            )
+        }
+        proveedores = {
+            nombre: Supplier.objects.get_or_create(
+                tax_id=ein, defaults={"name": nombre, "city": "Miami, FL"}
+            )[0]
+            for nombre, ein in (
+                ("Gulf Building Supply", "59-1234567"),
+                ("Miami Safety Depot", "65-7654321"),
+            )
+        }
+
+        compras = [
+            (dt.date(2026, 11, 6), "Gulf Building Supply", "Lumber and drywall",
+             "INV-4471", "formal",
+             [("2x4 stud, 8 ft", 220, "unit", "6.85"),
+              ("Drywall sheet 4x8", 60, "sheet", "17.40")]),
+            (dt.date(2026, 11, 20), "Miami Safety Depot", "Safety gear",
+             "INV-8810", "formal",
+             [("Hard hat", 14, "unit", "28.00"),
+              ("Hi-vis vest", 14, "unit", "12.50")]),
+            (dt.date(2026, 12, 1), "Gulf Building Supply", "Lumber and drywall",
+             "INV-4620", "formal",
+             [("Concrete mix 60 lb", 90, "bag", "7.20")]),
+            (dt.date(2026, 12, 3), "Miami Safety Depot", "Power tools", "", "informal",
+             [("Circular saw", 2, "unit", "189.00")]),
+        ]
+        for i, (fecha, proveedor, categoria, numero, soporte, lineas) in enumerate(compras):
+            if numero and Purchase.objects.filter(doc_number=numero).exists():
+                continue
+            compra = Purchase(
+                created_by=usuario, date=fecha, supplier=proveedores[proveedor],
+                category=categorias[categoria], project=obras[i % len(obras)],
+                doc_type=soporte, doc_number=numero,
+            )
+            save_purchase(
+                compra,
+                [
+                    {"description": d, "quantity": Decimal(str(c)), "unit": u,
+                     "unit_price": Decimal(pr)}
+                    for d, c, u, pr in lineas
                 ],
                 usuario,
             )
@@ -742,6 +805,51 @@ class Command(BaseCommand):
                     hourmeter=2310,
                 ),
                 usuario,
+            )
+
+    # ── dotación ──
+
+    def _dotacion_colombia(self, mensuales, porHora, usuario) -> None:
+        """Dotación entregada: unos al día, uno atrasado y otros sin nada.
+
+        No se le entrega a todo el mundo a propósito: así el aviso de «a quién
+        le toca» tiene a quién nombrar sin que haya que inventar datos.
+        """
+        if PpeDelivery.objects.exists():
+            return
+        linea = PurchaseLine.objects.filter(
+            purchase__category__kind=KIND_PPE, description__icontains="Botas"
+        ).first()
+
+        gente = list(mensuales.values()) + list(porHora)
+        al_dia = gente[:4]
+        atrasado = gente[4] if len(gente) > 4 else None
+
+        for trabajador in al_dia:
+            for que, talla in (("Botas con puntera", "42"), ("Casco de seguridad", "")):
+                PpeDelivery.objects.create(
+                    employee=trabajador, item=que, size=talla,
+                    delivered_on=dt.date(2026, 12, 2),
+                    purchase_line=linea if que.startswith("Botas") else None,
+                    signed=True, created_by=usuario,
+                )
+        if atrasado is not None:
+            # El artículo 230 manda entregar el 30 de abril, el 31 de agosto
+            # y el 20 de diciembre. A este se le entregó en abril y en agosto
+            # no: en diciembre lleva siete meses con las mismas botas.
+            PpeDelivery.objects.create(
+                employee=atrasado, item="Botas con puntera", size="41",
+                delivered_on=dt.date(2026, 4, 30), signed=True, created_by=usuario,
+                notes="Entrega del primer periodo.",
+            )
+
+    def _dotacion_estados_unidos(self, gente, usuario) -> None:
+        if PpeDelivery.objects.exists():
+            return
+        for trabajador in gente[:2]:
+            PpeDelivery.objects.create(
+                employee=trabajador, item="Hard hat", size="",
+                delivered_on=dt.date(2026, 11, 20), signed=True, created_by=usuario,
             )
 
     # ── salida ──

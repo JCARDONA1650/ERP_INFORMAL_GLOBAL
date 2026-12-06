@@ -1,6 +1,6 @@
 # Fase 9 — Compras, materiales y equipos
 
-**Rama:** `feature/compras` · **Fecha:** 5 de diciembre de 2026 · **En curso**
+**Rama:** `feature/compras` · **Fecha:** 5 de diciembre de 2026 · **Terminada**
 
 Todo lo que la empresa paga **fuera de la nómina**: materiales, dotación,
 herramienta y maquinaria. Cada compra queda con su proveedor, su soporte y su
@@ -62,7 +62,7 @@ usan obras y nómina.
 | `PurchaseCategory` | `name`, `kind`, `active` | Empresa |
 | `Purchase` | `date`, `doc_type`, `doc_number`, `subtotal`, `tax`, `total`, `original_currency`, `fx_rate`, `attachment`, `notes` | Empresa, proveedor, obra, categoría, **gasto (1:1)**; único (empresa, proveedor, número) |
 | `PurchaseLine` | `description`, `qty`, `unit`, `unit_price`, `amount` | Compra |
-| `PpeDelivery` | `item`, `size`, `qty`, `delivered_on` | Línea de compra, trabajador |
+| `PpeDelivery` | `item`, `size`, `quantity`, `delivered_on`, `signed`, `notes` | Empresa, trabajador, obra, línea de compra (opcional) |
 | `Asset` | `kind`, `brand`, `model`, `year`, `serial`, `cost`, `in_service_on`, `status`, `hourmeter`, `country_data` | Empresa, compra, obra |
 | `AssetEvent` | `type`, `date`, `due_on`, `cost`, `notes` | Activo; su costo crea un gasto |
 
@@ -108,11 +108,12 @@ costo; y la clase MACRS que decida el contador.
 | Acción | Administrador | RRHH | Supervisor |
 |---|---|---|---|
 | Ver compras y montos | Sí | No | No |
-| Registrar una compra | Sí | No | **Solicitar**, sin importe |
+| Registrar una compra | Sí | No | **Solicitar**, sin importe *(sin construir)* |
 | Proveedores | Crear y editar | No | No |
 | Ver la ficha de un equipo | Sí | No | De su obra, **sin costo** |
+| Ver el tablero de compras | Sí | No | No |
 | Horómetro y mantenimiento | Sí | No | De su obra |
-| Entregar dotación | Sí | Sí | En su obra |
+| Entregar dotación | Sí | Sí | En su obra, a la gente de su obra |
 
 Todo queda en la bitácora, como los movimientos de Finanzas.
 
@@ -185,6 +186,68 @@ Guarda el porcentaje y la clase que diga el contador, y avisa de las fechas.
 
 ---
 
+## 6.2 Cómo quedó la entrega 3
+
+### Dotación
+
+**Comprar cascos deja un gasto; entregarlos deja una responsabilidad.** Son dos
+cosas y por eso son dos tablas: una caja de seis pares de botas comprada el
+lunes se reparte entre seis personas el jueves. La entrega guarda quién, qué,
+qué talla, cuándo, en qué obra y si firmó —que es la prueba—, y puede quedar
+enlazada a la línea de la compra de la que salió.
+
+**El enlace con la compra es opcional a propósito.** En obra se entrega lo que
+había en la bodega; exigir la factura para poder registrar la entrega haría que
+no se registre ninguna.
+
+**A quién le toca.** En Colombia la dotación es obligación: el artículo 230 del
+CST la manda tres veces al año —30 de abril, 31 de agosto y 20 de diciembre—
+para quien gana hasta dos salarios mínimos. La aplicación **cuenta los días
+desde la última entrega** y nombra a quien lleva más de cuatro meses, o a quien
+nunca ha recibido nada. **Quién tiene derecho lo decide quien entrega**, que es
+el que conoce el contrato: la app no mira sueldos para esto.
+
+**El Supervisor entrega.** Es el que está delante de la caja de botas. Entrega
+en sus obras y a la gente de sus obras, y ve solo eso. No hay importes que
+esconder: una entrega no los tiene.
+
+### El tablero
+
+Cinco preguntas con respuesta, en una sola petición
+(`GET /api/t/<empresa>/purchases/overview/`), siempre en la moneda de la
+empresa:
+
+| # | Pregunta | Cómo se ve |
+|---|---|---|
+| 1 | ¿En qué se va la plata y cuándo? | Barras apiladas por mes y clase |
+| 2 | **¿Esta obra todavía deja algo?** | Lo comprado contra lo contratado, por obra |
+| 3 | ¿A quién le compro? | Los proveedores que más pesan |
+| 4 | ¿Cuánto de esto es deducible? | Con factura contra con recibo |
+| 5 | ¿Qué máquina me va a costar dinero? | Equipos en uso y lo que vence |
+
+**La segunda es la que decide**, y por eso está arriba del todo: es la única
+que compara con un número que no sale de las compras. Son **solo compras**: la
+nómina tiene su propia pantalla y mezclarlas daría un porcentaje que no se
+parece a ninguno de los dos.
+
+**Lo que el tablero no inventa.** Un mes sin compras no sale como un cero, sale
+como que no está: no se compró. Una obra sin contrato no tiene porcentaje, y
+no un 0 %, que se leería como «no se ha gastado nada». Y si no hay compras en
+el rango, no se dibuja una gráfica vacía.
+
+Las gráficas son SVG y barras de CSS escritas a mano, sin librerías, como la de
+Finanzas.
+
+| Qué | Dónde |
+|---|---|
+| Modelo `PpeDelivery` y «a quién le toca» | `purchases/ppe.py` |
+| Las cinco consultas del tablero | `purchases/overview.py` |
+| API de dotación y permisos | `api/ppe.py` |
+| Endpoint del tablero | `api/purchases.py` · `PurchaseOverviewView` |
+| Pantallas | `frontend/src/app/features/purchases/ppe-page.ts` · `purchases-dashboard.ts` |
+
+---
+
 ## 7. Riesgos
 
 **Doble registro.** Alguien carga la compra aquí y otra vez como gasto suelto.
@@ -211,7 +274,8 @@ se guarda cifrado y se muestra enmascarado. Los datos bancarios del proveedor
       Finanzas el día que se pagan, y avisos de vencimiento. Es la única
       pantalla de Compras en la que entra el Supervisor: ve la máquina de su
       obra y apunta el horómetro y el mantenimiento, **sin importes**.
-- [ ] Entrega 3 — Dotación y tablero
+- [x] **Entrega 3 — Dotación y tablero.** Hecha. Entregas por trabajador con
+      talla, firma y aviso de a quién le toca, y las cinco gráficas del tablero.
 
 Fuentes de los requisitos legales: Resolución 12335 de 2012 y Resolución 1068
 de 2015 (RUNT/RNMA), Decreto 723 de 2014 (GPS), artículo 137 del Estatuto

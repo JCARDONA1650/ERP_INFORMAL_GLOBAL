@@ -3,19 +3,23 @@
 El Supervisor no entra: no ve dinero en ninguna pantalla y las compras son
 dinero. Quien compra es el Administrador.
 """
+from datetime import date
+
 from django.http import FileResponse, Http404
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts.services import audit
 from projects.models import Project
 from purchases.models import Purchase, PurchaseCategory, PurchaseLine, Supplier
+from purchases.overview import overview
 from purchases.services import delete_purchase, save_purchase
 
 from .fields import CompanyScopedPrimaryKeyRelatedField
-from .permissions import IsAdministrador
+from .permissions import IsAdministrador, company_of
 
 
 class SupplierSerializer(serializers.ModelSerializer):
@@ -223,3 +227,34 @@ class PurchaseViewSet(
         compra.save(update_fields=["attachment"])
         audit(request.user, "adjuntar", "Purchase", compra.pk, archivo.name[:120])
         return Response(self.get_serializer(compra).data)
+
+
+class PurchaseOverviewView(APIView):
+    """El tablero de compras: las cinco preguntas, en una sola petición.
+
+    Es del Administrador, como las compras: todo lo que hay aquí son importes.
+    """
+
+    permission_classes = [IsAdministrador]
+
+    def get(self, request):
+        desde = _fecha(request, "from")
+        hasta = _fecha(request, "to")
+        if desde and hasta and desde > hasta:
+            raise serializers.ValidationError(
+                {"detail": "La fecha inicial no puede ser mayor que la final."}
+            )
+        empresa = company_of(request)
+        return Response(overview(desde, hasta, empresa.currency if empresa else ""))
+
+
+def _fecha(request, nombre):
+    crudo = request.query_params.get(nombre)
+    if not crudo:
+        return None
+    try:
+        return date.fromisoformat(crudo)
+    except ValueError as exc:
+        raise serializers.ValidationError(
+            {nombre: "Usa el formato AAAA-MM-DD."}
+        ) from exc
