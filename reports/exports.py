@@ -19,7 +19,10 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
+from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PdfTable, TableStyle
+
+from .letterhead import header_flowables, header_tint, page_footer, signature_flowables
 
 from core.money import excel_number_format
 from finance.models import ProjectExpense, ProjectIncome
@@ -48,6 +51,9 @@ class Table:
     # Moneda del reporte: decide si las celdas llevan decimales. Por defecto la de
     # la empresa que lo pidió, porque en pesos no se muestran centavos.
     currency: str = ""
+    # Si el documento lleva la firma escaneada de la empresa. **Solo la nómina**:
+    # en un informe de costos una firma sobra.
+    signed: bool = False
 
     def __post_init__(self):
         if not self.currency:
@@ -99,6 +105,7 @@ def payroll_table(period: PayrollPeriod) -> Table:
         money_cols={4, 5, 6, 7},
         totals=totals,
         filename=f"nomina_{period.start_date:%Y%m%d}_{period.end_date:%Y%m%d}",
+        signed=True,
     )
 
 
@@ -378,7 +385,8 @@ def to_letter_pdf(letter: Letter) -> bytes:
         out, pagesize=A4, leftMargin=2.5 * cm, rightMargin=2.5 * cm,
         topMargin=2.5 * cm, bottomMargin=2.5 * cm, title=letter.title,
     )
-    story = [Paragraph(escape(letter.title), styles["Title"]), Spacer(1, 0.8 * cm)]
+    story = header_flowables(doc.width)
+    story += [Paragraph(escape(letter.title), styles["Title"]), Spacer(1, 0.8 * cm)]
     for parrafo in letter.paragraphs:
         story += [Paragraph(escape(parrafo), cuerpo), Spacer(1, 0.4 * cm)]
 
@@ -400,8 +408,42 @@ def to_letter_pdf(letter: Letter) -> bytes:
     ]
     if letter.footer:
         story += [Spacer(1, 0.6 * cm), Paragraph(escape(letter.footer), styles["Normal"])]
-    doc.build(story)
+    doc.build(story, canvasmaker=_constructor_de_canvas(page_footer(letter.title)))
     return out.getvalue()
+
+
+class _CanvasNumerado(canvas.Canvas):
+    """Un lienzo que sabe cuántas páginas hubo al final.
+
+    «Página 2» no dice nada; «2 de 3» sí. Para escribir el total hay que
+    conocerlo, y solo se conoce cuando el documento está armado: por eso las
+    páginas se guardan y se escriben todas al cerrar.
+    """
+
+    def __init__(self, *args, pie=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._paginas = []
+        self._pie = pie
+
+    def showPage(self):
+        self._paginas.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        total = len(self._paginas)
+        for estado in self._paginas:
+            self.__dict__.update(estado)
+            if self._pie:
+                self._pie(self, total)
+            super().showPage()
+        super().save()
+
+
+def _constructor_de_canvas(pie):
+    def fabrica(*args, **kwargs):
+        return _CanvasNumerado(*args, pie=pie, **kwargs)
+
+    return fabrica
 
 
 def to_pdf(table: Table) -> bytes:
@@ -415,7 +457,9 @@ def to_pdf(table: Table) -> bytes:
         out, pagesize=landscape(A4), leftMargin=1.2 * cm, rightMargin=1.2 * cm,
         topMargin=1.2 * cm, bottomMargin=1.2 * cm, title=table.title,
     )
-    story = [Paragraph(escape(table.title), styles["Title"])]
+    ancho = doc.width
+    story = header_flowables(ancho)
+    story.append(Paragraph(escape(table.title), styles["Title"]))
     story += [Paragraph(escape(line), styles["Normal"]) for line in table.context]
     story.append(Spacer(1, 0.4 * cm))
 
@@ -429,11 +473,13 @@ def to_pdf(table: Table) -> bytes:
 
     pdf_table = PdfTable(data, repeatRows=1)
     pdf_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8edf4")),
+        ("BACKGROUND", (0, 0), (-1, 0), header_tint()),
         ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#b8c0cc")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         *[("ALIGN", (i, 1), (i, -1), "RIGHT") for i in table.money_cols],
     ]))
     story.append(pdf_table)
-    doc.build(story)
+    if table.signed:
+        story += signature_flowables(ancho)
+    doc.build(story, canvasmaker=_constructor_de_canvas(page_footer(table.title)))
     return out.getvalue()

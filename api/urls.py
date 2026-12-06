@@ -19,6 +19,7 @@ from .manual_scan import ManualScanContextView, ManualScanView
 from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
 from .assets import AssetViewSet
+from .letterhead import LetterheadView
 from .ppe import PpeDeliveryViewSet
 from .purchases import (
     PurchaseCategoryViewSet,
@@ -89,6 +90,7 @@ urlpatterns = [
         CompanyLegalParametersView.as_view(),
         name="api-legal-parameters",
     ),
+    path("letterhead/", LetterheadView.as_view(), name="api-letterhead"),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),
     path("users/<int:pk>/", UserDetailView.as_view(), name="api-user-detail"),

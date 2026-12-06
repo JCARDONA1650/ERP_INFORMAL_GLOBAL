@@ -174,6 +174,40 @@ manda.
 
 ## 9. Estado
 
-- [ ] Entrega 1 — La plantilla y el membrete
+- [x] **Entrega 1 — La plantilla y el membrete.** Hecha. Modelo, API, el módulo
+      que arma cabecera, pie y firma, la numeración de páginas y los cuatro
+      documentos saliendo con membrete.
 - [ ] Entrega 2 — La pantalla con previsualización
 - [ ] Entrega 3 — La firma en la nómina
+
+---
+
+## 10. Cómo quedó la entrega 1
+
+| Qué | Dónde |
+|---|---|
+| El modelo `Letterhead` | `reports/models.py` |
+| Cómo se dibuja | `reports/letterhead.py` |
+| Dónde se engancha | `reports/exports.py` · `to_pdf` y `to_letter_pdf` |
+| API | `api/letterhead.py` · `GET/PATCH/POST/DELETE /api/t/<empresa>/letterhead/` |
+
+**La firma salió del plan un poco distinta, y a mejor.** Iba a exigir la imagen
+escaneada; al escribir las pruebas se vio que así el formulario era una trampa
+—no dejaba subir la firma antes de teclear el nombre— y que en obra lo normal
+es **imprimir y firmar a mano**. Ahora basta con cualquiera de las dos cosas:
+con nombre sale el renglón con el nombre debajo, con imagen sale la imagen, y
+con las dos, las dos.
+
+**La numeración de páginas** entró con esta entrega porque hacía falta: una
+hoja suelta de un documento impreso no decía de dónde venía ni cuántas
+faltaban. Ahora el pie lleva «06/12/2026 · 2 de 3» y, si la empresa escribió un
+texto de pie, lo lleva a la izquierda.
+
+**Un defecto que cazaron las pruebas:** la vista aceptaba solo `multipart`, así
+que guardar los datos en JSON devolvía 415. Lo habría encontrado la pantalla de
+la entrega 2, pero más tarde y peor.
+
+**Lo que no puede pasar:** que el membrete impida la descarga. Si el logo está
+roto o el archivo ya no está en disco, se registra el aviso y el documento sale
+**sin logo**. Hay una prueba que lo vigila con un archivo que no es una imagen.
+
