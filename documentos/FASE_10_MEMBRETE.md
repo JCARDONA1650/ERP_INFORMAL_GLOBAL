@@ -1,0 +1,179 @@
+# Fase 10 — Membrete de la empresa en los documentos
+
+**Rama:** `feature/membrete` · **Fecha:** 6 de diciembre de 2026 · **Plan**
+
+Hoy un desprendible de nómina sale con el nombre de la empresa en texto y nada
+más. Esta fase hace que salga **con su logo, su firma y sus datos**, para que
+lo que se le entrega a un trabajador o a un banco parezca lo que es: un
+documento de la empresa, no una impresión de una prueba.
+
+---
+
+## 1. Qué es y qué no es
+
+**Dentro:** una plantilla por empresa con logo, firma, datos de pie y color de
+acento; una pantalla para configurarla; una previsualización que enseña **el
+PDF de verdad**; y el membrete aplicado a los documentos que se descargan.
+
+**Fuera, y es deliberado:**
+
+- **Un editor de plantillas.** No se mueven cajas ni se eligen tipografías: se
+  cargan unos datos y el membrete se arma solo. Un editor libre produce
+  documentos rotos y soporte infinito.
+- **Varias plantillas por empresa.** Una. Decidido con el dueño del proyecto.
+- **Plantillas por obra o por tipo de documento.** La misma para todos.
+- **Firma digital con validez jurídica** (certificado, estampado de tiempo).
+  Esto es una **firma escaneada**, que es lo que hoy lleva un desprendible en
+  papel. No se presenta como otra cosa.
+
+---
+
+## 2. Decisiones
+
+| Pregunta | Decisión | Por qué |
+|---|---|---|
+| ¿Dónde va la firma? | **Solo en la nómina** | Decidido con el dueño del proyecto. Una firma escaneada en un desprendible es lo normal; en un informe de costos, sobra |
+| ¿Cuántas plantillas? | **Una por empresa** | Decidido con el dueño del proyecto. Varias multiplican la pantalla sin que haga falta |
+| ¿Cómo se previsualiza? | **Generando el PDF de verdad** con datos de ejemplo | Una maqueta en HTML se vería distinta del PDF y acabaríamos arreglando el preview en vez del documento |
+| ¿Quién la configura? | **Solo el Administrador** | Es la cara de la empresa. RRHH descarga documentos, no decide cómo se ven |
+| ¿Y si no hay plantilla? | **Los documentos salen como hoy** | Nadie se queda sin poder descargar por no haber subido un logo |
+
+Y dos que vienen de cómo está hecho el resto:
+
+**El membrete lo arma un solo sitio.** `reports/letterhead.py` construye la
+cabecera y el pie, y `to_pdf` y `to_letter_pdf` los reciben. Si cada reporte se
+dibujara su propio encabezado, en tres meses habría cuatro membretes distintos.
+
+**El archivo se sube aparte del formulario**, como el adjunto de una compra y
+como la foto de una marcación: primero se guardan los datos, después se cargan
+las imágenes.
+
+---
+
+## 3. Modelo de datos
+
+Una tabla, con `company_id` y la misma multiempresa de siempre.
+
+| Campo | Para qué |
+|---|---|
+| `company` | 1:1 con la empresa. Una plantilla, no más |
+| `logo` | Imagen de la cabecera. PNG o JPG |
+| `signature_image` | Firma escaneada. **Solo se usa en la nómina** |
+| `signature_name` | Quién firma |
+| `signature_title` | Su cargo |
+| `accent_color` | Color de la línea de la cabecera y del encabezado de las tablas |
+| `header_lines` | Lo que va bajo el nombre: NIT o EIN, dirección, teléfono, correo. Se propone con lo que ya tiene la empresa y se puede cambiar |
+| `footer_text` | Texto libre del pie |
+| `show_signature_in_payroll` | Para apagar la firma sin borrarla |
+
+**Lo que no se guarda otra vez:** el nombre de la empresa, el NIT y la
+dirección ya están en `Company`. `header_lines` nace de ellos; si alguien lo
+deja vacío, se vuelven a leer de la empresa.
+
+**Los límites del archivo se validan en el servidor:** tipo de imagen real (no
+solo la extensión), 2 MB y 3000 px de lado como máximo. Un logo de 8 MB en la
+cabecera de cada página hace un PDF que no se puede enviar por correo.
+
+---
+
+## 4. Cómo se ve el documento
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  [logo]   CONSTRUCCIONES ANDINAS S.A.S.                  │
+│           NIT 901.234.567-8 · Calle 100 #15-20, Bogotá   │
+│           (601) 555 0100 · nomina@andinas.co             │
+│  ────────────────────────────────────── (color de acento)│
+│                                                          │
+│  Nómina 01/12/2026 – 15/12/2026                          │
+│  Régimen: nómina formal de Colombia · Cerrado            │
+│                                                          │
+│  [ la tabla de siempre ]                                 │
+│                                                          │
+│                      ________________________            │
+│                      Ana María Torres                    │
+│                      Jefe de Nómina                      │
+│                                                          │
+│  ──────────────────────────────────────                  │
+│  Documento generado el 06/12/2026 · ERP INFORMAL GLOBAL  │
+└──────────────────────────────────────────────────────────┘
+```
+
+- La **cabecera** se repite en todas las páginas; la **firma**, solo en la
+  última, y solo en la nómina.
+- El pie lleva **la numeración de páginas** («1 de 3»), que hoy no existe y en
+  un documento que se imprime hace falta.
+- Sin plantilla: la cabecera es el título, como hoy.
+
+---
+
+## 5. Pantalla
+
+**Administración → Membrete** (`/<empresa>/membrete`), solo Administrador.
+
+A la izquierda el formulario; a la derecha, **el PDF**. Se genera con un
+periodo de nómina de ejemplo —el último cerrado, o datos inventados si no hay
+ninguno— y se vuelve a pedir cada vez que se guarda. No se refresca en cada
+tecla: generar un PDF por pulsación es gastar el servidor para nada.
+
+| Acción | Qué hace |
+|---|---|
+| Subir logo / firma | Se suben aparte, cada una con su botón, y la vista previa se rehace |
+| Quitar logo / firma | Borra el archivo; el documento vuelve a salir sin él |
+| Guardar | Guarda los datos y rehace la vista previa |
+| Descargar el ejemplo | Baja el PDF de muestra para verlo a tamaño real o imprimirlo |
+
+---
+
+## 6. Permisos
+
+| Acción | Administrador | RRHH | Supervisor |
+|---|---|---|---|
+| Ver la pantalla de membrete | Sí | No | No |
+| Cambiar la plantilla | Sí | No | No |
+| Que sus descargas salgan con membrete | Sí | Sí | Sí |
+
+Cambiar la plantilla **queda en la bitácora**: es la cara de la empresa.
+
+---
+
+## 7. Entregas
+
+**Entrega 1 — La plantilla y el membrete.** Modelo, API, el módulo que arma
+cabecera y pie, numeración de páginas y los cuatro documentos saliendo con
+membrete. Sin pantalla todavía.
+
+**Entrega 2 — La pantalla con previsualización.** El formulario, la carga de
+imágenes y el PDF de ejemplo al lado.
+
+**Entrega 3 — La firma en la nómina.** La firma escaneada en la última página
+del desprendible, con su nombre y su cargo, y el interruptor para apagarla.
+
+---
+
+## 8. Riesgos
+
+**Un logo pesado o roto rompe el PDF.** Se valida en el servidor que la imagen
+abra de verdad, su tamaño y sus dimensiones, y si falla al dibujarse el
+documento sale **sin logo** en vez de no salir. Un reporte que no se descarga
+es peor que uno sin logo.
+
+**La firma escaneada parece más de lo que es.** No tiene validez de firma
+digital. La pantalla lo dice con todas las letras, y el documento no afirma
+estar firmado electrónicamente.
+
+**Quien suba la firma puede firmar por otro.** Por eso solo el Administrador, y
+por eso queda en la bitácora.
+
+**El PDF de ejemplo con datos reales.** Se usa el último periodo cerrado, que
+lleva salarios. La vista previa la ve solo el Administrador, que ya los ve en
+la nómina; pero el archivo de ejemplo **no se guarda en disco**, se genera y se
+manda.
+
+---
+
+## 9. Estado
+
+- [ ] Entrega 1 — La plantilla y el membrete
+- [ ] Entrega 2 — La pantalla con previsualización
+- [ ] Entrega 3 — La firma en la nómina
