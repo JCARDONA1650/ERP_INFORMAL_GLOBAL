@@ -28,6 +28,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/legal/privacy').then((m) => m.Privacy),
   },
   {
+    // Pública a propósito: la mira quien todavía no tiene usuario.
+    path: 'planes',
+    title: 'Planes · ERP INFORMAL GLOBAL',
+    loadComponent: () => import('./features/billing/public-plans').then((m) => m.PublicPlans),
+  },
+  {
     path: 'cambiar-clave',
     canActivate: [sessionGuard],
     title: 'Cambiar contraseña · ERP INFORMAL GLOBAL',

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { safeReturnUrl } from '../../../core/auth/auth.guards';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -12,7 +12,7 @@ import { Logo } from '../../../shared/logo/logo';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Logo, AppFooter, LangSwitch],
+  imports: [ReactiveFormsModule, RouterLink, Logo, AppFooter, LangSwitch],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

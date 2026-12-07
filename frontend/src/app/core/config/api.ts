@@ -10,6 +10,8 @@ export const API_URL = '/api';
 export const GLOBAL_ENDPOINTS = [
   `${API_URL}/auth/`,
   `${API_URL}/health/`,
+  // Los planes los mira quien todavía no es cliente: no hay empresa que poner.
+  `${API_URL}/plans/`,
   `${API_URL}/admin/`,
   // Los avisos son de la persona, no de una empresa: puede tenerlos de varias.
   `${API_URL}/notifications/`,

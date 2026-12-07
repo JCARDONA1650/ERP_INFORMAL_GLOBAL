@@ -34,6 +34,15 @@ describe('Login', () => {
 
   afterEach(() => http.verify());
 
+  it('ofrece ver los planes a quien todavía no es cliente', () => {
+    const { el } = setup();
+    const enlace = Array.from(el.querySelectorAll('a')).find((a) =>
+      a.textContent?.includes('Mira los planes'),
+    ) as HTMLAnchorElement | undefined;
+    expect(enlace).toBeDefined();
+    expect(enlace!.getAttribute('href')).toBe('/planes');
+  });
+
   it('no envía si el formulario está vacío y muestra avisos', async () => {
     const { fixture, el, submit } = setup();
     await submit();

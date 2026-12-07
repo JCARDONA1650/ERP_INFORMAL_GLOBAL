@@ -42,6 +42,12 @@
         {{ loading() ? 'Ingresando…' : 'Ingresar' }}
       </button>
     </form>
+
+    <!-- Para quien llega sin usuario: lo primero que necesita no es entrar,
+         es saber si esto le sirve. -->
+    <p class="login__planes">
+      ¿Todavía no eres cliente? <a routerLink="/planes">Mira los planes</a>
+    </p>
   </section>
   <app-footer />
 </main>
