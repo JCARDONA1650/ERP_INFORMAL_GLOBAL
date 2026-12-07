@@ -12,7 +12,9 @@ import {
   PayrollService,
   REGIME_NAMES,
 } from '../../core/payroll/payroll.service';
+import { ReportsService } from '../../core/reports/reports.service';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { saveBlob } from '../../core/util/download';
 import { formatMoney } from '../../core/util/money';
 import { CompanyService } from '../../core/tenant/company.service';
 import { PageHeader } from '../../shared/page-header/page-header';
@@ -25,6 +27,7 @@ import { PageHeader } from '../../shared/page-header/page-header';
 export class PeriodDetail implements OnInit {
   protected readonly companies = inject(CompanyService);
   private readonly api = inject(PayrollService);
+  private readonly reports = inject(ReportsService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
@@ -39,6 +42,8 @@ export class PeriodDetail implements OnInit {
   protected readonly confirmingClose = signal(false);
   protected readonly confirmingReopen = signal(false);
   protected readonly adjusting = signal<PayrollLine | null>(null);
+  /** La línea cuyo desprendible se está generando, para no pedirlo dos veces. */
+  protected readonly printing = signal<number | null>(null);
   /** Líneas con el detalle del cálculo desplegado. */
   private readonly expanded = signal<ReadonlySet<number>>(new Set());
 
@@ -167,6 +172,28 @@ export class PeriodDetail implements OnInit {
   protected confirmReopen(): void {
     this.confirmingReopen.set(false);
     this.run(this.api.reopen(Number(this.id())));
+  }
+
+  /**
+   * El desprendible de un trabajador, en PDF.
+   *
+   * No se bloquea la pantalla entera mientras se genera: en una quincena se
+   * bajan treinta seguidos y `busy()` haría esperar a cada uno por el anterior.
+   */
+  protected downloadPayslip(line: PayrollLine): void {
+    if (this.printing()) return;
+    this.printing.set(line.id);
+    this.error.set(null);
+    this.reports.payslip(line.id).subscribe({
+      next: (blob) => {
+        this.printing.set(null);
+        saveBlob(blob, `desprendible_${line.employee.full_name}.pdf`);
+      },
+      error: (err: unknown) => {
+        this.printing.set(null);
+        this.error.set(apiErrorMessage(err, 'No se pudo generar el desprendible.'));
+      },
+    });
   }
 
   protected openAdjust(line: PayrollLine): void {

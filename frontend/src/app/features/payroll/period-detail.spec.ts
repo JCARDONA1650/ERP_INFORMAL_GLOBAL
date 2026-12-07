@@ -77,6 +77,27 @@ describe('PeriodDetail', () => {
     expect(el.textContent).toContain('Sin líneas');
   });
 
+  it('baja el desprendible de un trabajador, no el de todos', () => {
+    setup(['RRHH']);
+    const saved: string[] = [];
+    const createObjectURL = URL.createObjectURL;
+    URL.createObjectURL = () => 'blob:desprendible';
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    };
+
+    buttonByText('Desprendible')!.click();
+    const req = http.expectOne('/api/reports/payslip/11/');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+    fixture.detectChanges();
+
+    expect(saved).toEqual(['desprendible_Ana Gomez.pdf']);
+    HTMLAnchorElement.prototype.click = click;
+    URL.createObjectURL = createObjectURL;
+  });
+
   it('el cierre pide confirmación explícita y no cierra al cancelar', () => {
     setup(['Administrador']);
     buttonByText('Cerrar periodo')!.click();

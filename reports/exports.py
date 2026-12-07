@@ -19,10 +19,15 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PdfTable, TableStyle
 
-from .letterhead import header_flowables, header_tint, page_footer, signature_flowables
+from .letterhead import (
+    canvas_numerado,
+    header_flowables,
+    header_tint,
+    page_footer,
+    signature_flowables,
+)
 
 from core.money import excel_number_format
 from finance.models import ProjectExpense, ProjectIncome
@@ -408,42 +413,8 @@ def to_letter_pdf(letter: Letter) -> bytes:
     ]
     if letter.footer:
         story += [Spacer(1, 0.6 * cm), Paragraph(escape(letter.footer), styles["Normal"])]
-    doc.build(story, canvasmaker=_constructor_de_canvas(page_footer(letter.title)))
+    doc.build(story, canvasmaker=canvas_numerado(page_footer(letter.title)))
     return out.getvalue()
-
-
-class _CanvasNumerado(canvas.Canvas):
-    """Un lienzo que sabe cuántas páginas hubo al final.
-
-    «Página 2» no dice nada; «2 de 3» sí. Para escribir el total hay que
-    conocerlo, y solo se conoce cuando el documento está armado: por eso las
-    páginas se guardan y se escriben todas al cerrar.
-    """
-
-    def __init__(self, *args, pie=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._paginas = []
-        self._pie = pie
-
-    def showPage(self):
-        self._paginas.append(dict(self.__dict__))
-        self._startPage()
-
-    def save(self):
-        total = len(self._paginas)
-        for estado in self._paginas:
-            self.__dict__.update(estado)
-            if self._pie:
-                self._pie(self, total)
-            super().showPage()
-        super().save()
-
-
-def _constructor_de_canvas(pie):
-    def fabrica(*args, **kwargs):
-        return _CanvasNumerado(*args, pie=pie, **kwargs)
-
-    return fabrica
 
 
 def to_pdf(table: Table) -> bytes:
@@ -481,5 +452,5 @@ def to_pdf(table: Table) -> bytes:
     story.append(pdf_table)
     if table.signed:
         story += signature_flowables(ancho)
-    doc.build(story, canvasmaker=_constructor_de_canvas(page_footer(table.title)))
+    doc.build(story, canvasmaker=canvas_numerado(page_footer(table.title)))
     return out.getvalue()

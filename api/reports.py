@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from accounts.roles import ADMINISTRADOR, RRHH, user_has_role
 from accounts.services import audit
 from finance.services import expenses_by_category, project_summary
-from payroll.models import PayrollPeriod
+from payroll.models import PayrollLine, PayrollPeriod
 from workers.models import Employee
 from projects.models import Project
 from projects.services import projects_for
@@ -25,6 +25,7 @@ from reports.exports import (
     to_pdf,
     to_xlsx,
 )
+from reports.payslip import payslip_for, to_payslip_pdf
 from reports.services import attendance_rows, benefits_balance_rows
 
 from .attendance import IsStaffRole
@@ -66,6 +67,34 @@ class PayrollReportView(APIView):
         period = get_object_or_404(PayrollPeriod.objects.select_related("project"), pk=pk)
         response = _file_response(payroll_table(period), fmt)
         audit(request.user, "exportar", "PayrollPeriod", period.pk, f"nómina {fmt}")
+        return response
+
+
+class PayslipView(APIView):
+    """El desprendible de **un** trabajador, en PDF.
+
+    El reporte de nómina lleva a todo el mundo y por eso no se le puede
+    entregar a nadie. Esto es la hoja que sí se entrega: lo que se le pagó a
+    una persona, de dónde sale y con la firma de la empresa.
+
+    Va por línea y no por periodo + trabajador porque la línea ya es la pareja
+    de los dos, y el filtro de empresa la alcanza igual.
+    """
+
+    permission_classes = [IsBackoffice]
+
+    def get(self, request, pk):
+        line = get_object_or_404(
+            PayrollLine.objects.select_related("employee", "period", "period__project"), pk=pk
+        )
+        slip = payslip_for(line)
+        response = HttpResponse(to_payslip_pdf(slip), content_type=CONTENT_TYPES["pdf"])
+        response["Content-Disposition"] = f'attachment; filename="{slip.filename}.pdf"'
+        response["Cache-Control"] = "no-store"  # es el sueldo de una persona
+        audit(
+            request.user, "exportar", "PayrollLine", line.pk,
+            f"desprendible · {line.employee.full_name}",
+        )
         return response
 
 

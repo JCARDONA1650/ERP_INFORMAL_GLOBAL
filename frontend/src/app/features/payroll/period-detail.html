@@ -159,6 +159,16 @@
                   {{ isExpanded(l.id) ? 'Ocultar cálculo' : 'Ver cálculo' }}
                 </button>
               }
+              <!-- También con el periodo abierto: el documento dice si lo está,
+                   y antes de cerrar es cuando se revisa que las cifras cuadren. -->
+              <button
+                class="btn btn--ghost btn--sm"
+                type="button"
+                [disabled]="printing() !== null"
+                (click)="downloadPayslip(l)"
+              >
+                {{ printing() === l.id ? 'Generando…' : 'Desprendible' }}
+              </button>
             </td>
           </tr>
 

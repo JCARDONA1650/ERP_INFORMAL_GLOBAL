@@ -35,7 +35,11 @@ def texto_del_pdf(pdf: bytes) -> list[str]:
     """
     crudo = pdf.decode("latin-1")
     return [
+        # En un PDF los paréntesis del texto van escapados, porque son los
+        # delimitadores de la cadena. «Salud \(trabajador\)» no es lo que lee
+        # nadie: se devuelven como se imprimieron.
         pieza.encode("latin-1").decode("unicode_escape", "replace")
+        .replace(r"\(", "(").replace(r"\)", ")")
         for pieza in re.findall(r"\((.*?)\)\s*Tj", crudo)
     ]
 
@@ -125,13 +129,18 @@ class LogoTests(Base):
         """Un reporte sin logo es peor que ninguno, pero mucho mejor que nada."""
         plantilla = Letterhead.objects.create()
         plantilla.logo.save("roto.png", SimpleUploadedFile("roto.png", b"no soy una imagen"))
-        piezas = self.pdf()
-        self.assertIn(self.company.name, piezas)
+        pdf = to_pdf(payroll_table(self.periodo))
+        self.assertIn(self.company.name, texto_del_pdf(pdf))
+        self.assertNotIn(b"/XObject", pdf)
 
-    def test_con_logo_el_documento_se_genera(self):
+    def test_el_logo_de_verdad_se_dibuja(self):
+        """Comprobar solo que el documento «sale» no comprueba nada: salía
+        igual con el logo roto, y así estuvo saliendo sin logo ninguno."""
         plantilla = Letterhead.objects.create()
         plantilla.logo.save("logo.png", png())
-        self.assertIn(self.company.name, self.pdf())
+        pdf = to_pdf(payroll_table(self.periodo))
+        self.assertIn(b"/XObject", pdf)
+        self.assertIn(self.company.name, texto_del_pdf(pdf))
 
 
 class FirmaTests(Base):
@@ -167,6 +176,11 @@ class FirmaTests(Base):
         piezas = texto_del_pdf(to_pdf(tabla))
         self.assertIn(self.company.name, piezas)  # cabecera sí
         self.assertNotIn("Ana María Torres", piezas)  # firma no
+
+    def test_la_firma_escaneada_se_dibuja(self):
+        self.plantilla.signature_image = png(300, 100)
+        self.plantilla.save()
+        self.assertIn(b"/XObject", to_pdf(payroll_table(self.periodo)))
 
     def test_la_imagen_se_puede_subir_antes_que_el_nombre(self):
         """Exigir el nombre primero convierte el formulario en una trampa."""

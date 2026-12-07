@@ -419,6 +419,8 @@ export const EN_EXACT: Record<string, string> = {
   Ajuste: 'Adjustment',
   'Motivo del ajuste': 'Adjustment reason',
   'Sin líneas. Usa «Recalcular desde asistencia».': 'No lines. Use “Recalculate from attendance”.',
+  Desprendible: 'Payslip',
+  'No se pudo generar el desprendible.': 'The payslip could not be generated.',
   'Elige un periodo.': 'Choose a period.',
   // ── Reportes ──
   'Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.': 'Download as Excel or PDF. Every download is recorded in the audit log.',

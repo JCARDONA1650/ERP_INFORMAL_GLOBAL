@@ -146,8 +146,9 @@ membrete. Sin pantalla todavía.
 **Entrega 2 — La pantalla con previsualización.** El formulario, la carga de
 imágenes y el PDF de ejemplo al lado.
 
-**Entrega 3 — La firma en la nómina.** La firma escaneada en la última página
-del desprendible, con su nombre y su cargo, y el interruptor para apagarla.
+**Entrega 3 — El desprendible de un trabajador.** La firma en la nómina se
+adelantó en la entrega 1, así que esta entrega es lo que faltaba de verdad: el
+documento de **una** persona, que es el que se le entrega.
 
 ---
 
@@ -179,7 +180,9 @@ reenviar «para que lo veas» sin que viaje el sueldo de un trabajador.
 - [x] **Entrega 2 — La pantalla con previsualización.** Hecha. El formulario,
       la carga de imágenes y el PDF de muestra al lado, en
       `/<empresa>/membrete`.
-- [ ] Entrega 3 — La firma en la nómina
+- [x] **Entrega 3 — El desprendible de un trabajador.** Hecha. El documento
+      de una persona, con sus partidas, su neto y la firma; el botón en la
+      pantalla del periodo. Y el arreglo del logo, que no se dibujaba.
 
 ---
 
@@ -241,3 +244,58 @@ el texto tal cual: con `#2F6FB0` se queda en negro y parece que no guardó.
 **Cada muestra es un archivo en memoria**, y se suelta al pedir la siguiente.
 Sin eso, configurar el membrete diez minutos deja diez PDF colgando del
 navegador.
+
+
+---
+
+## 12. Cómo quedó la entrega 3
+
+**La entrega 3 del plan ya estaba hecha.** La firma en la nómina, con su nombre,
+su cargo y el interruptor para apagarla, entró con la entrega 1: el módulo del
+membrete la trajo entera y `payroll_table` ya salía firmada. Lo que faltaba no
+era la firma: era **el documento**.
+
+El reporte de nómina es una tabla con todos. Sirve para la oficina, para el
+banco y para el archivo, pero **no se le puede entregar a nadie**, porque lleva
+el sueldo de todo el mundo. La frase con la que abre esta fase —«lo que se le
+entrega a un trabajador»— no tenía todavía un documento que la cumpliera.
+
+| Qué | Dónde |
+|---|---|
+| El documento | `reports/payslip.py` |
+| El endpoint | `api/reports.py` · `GET /api/t/<empresa>/reports/payslip/<línea>/` |
+| El botón | `frontend/.../payroll/period-detail.html`, uno por trabajador |
+
+**Va por línea de nómina**, que ya es la pareja de periodo y trabajador, y el
+filtro de empresa la alcanza igual: el número se adivina en un segundo, y lo
+que impide ver el desprendible de otra empresa es el filtro, no que la URL sea
+difícil. Lo bajan el Administrador y RRHH —que es quien los reparte—, nunca el
+Supervisor, y cada descarga queda en la bitácora con el nombre de quien cobra.
+
+**Lo que la empresa paga por encima del salario va aparte, debajo del neto**, y
+con una línea que dice que no se descuenta de lo que se paga. Mezclar los
+aportes y las provisiones con las deducciones hace que alguien lea su
+desprendible y crea que le descontaron el triple: es la pregunta que después
+llega por teléfono.
+
+**También con el periodo abierto.** El documento dice si lo está, y antes de
+cerrar es justo cuando se revisa que las cifras cuadren.
+
+**Se lee de lo guardado, no se recalcula**, igual que la pantalla: un
+desprendible impreso en diciembre tiene que seguir explicándose igual el año
+que viene, aunque el cálculo haya cambiado.
+
+**El defecto que destapó mirar el documento:** el logo **nunca se dibujaba**.
+`Image` quiere una ruta o un archivo y se le estaba pasando el `ImageReader`;
+reventaba, el `except` que protege la descarga se lo tragaba y el PDF salía sin
+logo. Lo mismo la firma escaneada. La prueba que había comprobaba que el
+documento «se generaba», y se generaba: por eso no saltó. Ahora se comprueba
+que la imagen **está dentro** del PDF, y que con un logo roto no está. Dos
+lecciones: generar un PDF no es lo mismo que mirarlo, y una prueba que afirma
+«no se rompió» no afirma casi nada.
+
+**Y la firma se partía en dos páginas**: la raya en una hoja y el cargo en la
+siguiente. Va de una pieza, y el desprendible se apretó para que una quincena
+normal —diez partidas, aportes y provisiones— quepa en una sola hoja.
+
+Backend: 893 pruebas. Frontend: 261.

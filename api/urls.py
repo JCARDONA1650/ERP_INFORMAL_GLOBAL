@@ -34,6 +34,7 @@ from .reports import (
     FinanceLedgerReportView,
     FinanceReportView,
     PayrollReportView,
+    PayslipView,
 )
 from .scan import ScanContextView, ScanView
 from .users import (
@@ -72,6 +73,7 @@ urlpatterns = [
     ),
     path("projects/<int:pk>/finance/", ProjectFinanceSummaryView.as_view(), name="api-project-finance"),
     path("reports/payroll/<int:pk>/<str:fmt>/", PayrollReportView.as_view(), name="report-payroll"),
+    path("reports/payslip/<int:pk>/", PayslipView.as_view(), name="report-payslip"),
     path("reports/attendance/<str:fmt>/", AttendanceReportView.as_view(), name="report-attendance"),
     path("reports/benefits/<str:fmt>/", BenefitsReportView.as_view(), name="report-benefits"),
     path(

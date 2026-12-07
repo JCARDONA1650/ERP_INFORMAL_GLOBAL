@@ -11,6 +11,7 @@ sin membrete.
 """
 import logging
 from html import escape
+from io import BytesIO
 
 from django.utils import timezone
 from reportlab.lib import colors
@@ -18,7 +19,8 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
-from reportlab.platypus import Image, Paragraph, Spacer, Table, TableStyle
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Image, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
 from tenants.context import current_company
 
@@ -46,19 +48,25 @@ def _color(plantilla) -> colors.Color:
 def _imagen(campo, ancho, alto):
     """La imagen, o nada si no se puede dibujar.
 
-    `ImageReader` abre el archivo de verdad: así una imagen rota o un archivo
-    que ya no está en disco se descubren aquí y no a mitad de `doc.build()`,
-    cuando ya no hay documento que salvar.
+    Se lee entera a memoria una sola vez. `ImageReader` la abre de verdad para
+    medirla, así una imagen rota o un archivo que ya no está se descubren aquí
+    y no a mitad de `doc.build()`, cuando ya no hay documento que salvar; y el
+    mismo contenido se le pasa a `Image`, que **no admite el lector**: quiere
+    una ruta o un archivo, y con el lector revienta. No se vuelve a ir al disco
+    porque el archivo puede estar en un almacenamiento remoto.
     """
     if not campo:
         return None
     try:
-        lector = ImageReader(campo.path if hasattr(campo, "path") else campo)
+        with campo.open("rb") as archivo:
+            datos = BytesIO(archivo.read())
+        lector = ImageReader(datos)
         ancho_px, alto_px = lector.getSize()
         if not ancho_px or not alto_px:
             return None
         escala = min(ancho / ancho_px, alto / alto_px)
-        return Image(lector, width=ancho_px * escala, height=alto_px * escala)
+        datos.seek(0)
+        return Image(datos, width=ancho_px * escala, height=alto_px * escala)
     except Exception:  # archivo perdido, formato raro, permisos…
         logger.warning("No se pudo leer una imagen del membrete", exc_info=True)
         return None
@@ -154,7 +162,10 @@ def signature_flowables(ancho: float) -> list:
             ]
         )
     )
-    return [Spacer(1, 1 * cm), bloque]
+    # De una pieza: la raya en una página y el cargo en la siguiente es lo que
+    # pasa cuando el documento termina justo al borde, y deja una hoja suelta
+    # con un nombre suelto.
+    return [Spacer(1, 1 * cm), KeepTogether([bloque])]
 
 
 def header_tint() -> colors.Color:
@@ -200,3 +211,43 @@ def page_footer(titulo: str):
         lienzo.restoreState()
 
     return dibujar
+
+
+class _CanvasNumerado(canvas.Canvas):
+    """Un lienzo que sabe cuántas páginas hubo al final.
+
+    «Página 2» no dice nada; «2 de 3» sí. Para escribir el total hay que
+    conocerlo, y solo se conoce cuando el documento está armado: por eso las
+    páginas se guardan y se escriben todas al cerrar.
+    """
+
+    def __init__(self, *args, pie=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._paginas = []
+        self._pie = pie
+
+    def showPage(self):
+        self._paginas.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        total = len(self._paginas)
+        for estado in self._paginas:
+            self.__dict__.update(estado)
+            if self._pie:
+                self._pie(self, total)
+            super().showPage()
+        super().save()
+
+
+def canvas_numerado(pie):
+    """El `canvasmaker` que hay que pasarle a `doc.build()` para que el pie salga.
+
+    Vive aquí y no en `exports.py` porque existe solo para dibujar lo que arma
+    `page_footer`: el día que el pie cambie, se cambian los dos a la vez.
+    """
+
+    def fabrica(*args, **kwargs):
+        return _CanvasNumerado(*args, pie=pie, **kwargs)
+
+    return fabrica
