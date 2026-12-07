@@ -29,6 +29,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Usuarios', path: 'usuarios', icon: 'usuarios', roles: ['Administrador'] },
   // Las novedades solo cuentan en la nómina formal colombiana.
   { label: 'Novedades', path: 'novedades', icon: 'novedades', roles: ['Administrador', 'RRHH'], countries: ['CO'] },
+  { label: 'Membrete', path: 'membrete', icon: 'membrete', roles: ['Administrador'] },
   { label: 'Parámetros legales', path: 'parametros-legales', icon: 'parametros', roles: ['Administrador', 'RRHH'] },
   { label: 'Mi plan', path: 'mi-plan', icon: 'plan', roles: [] },
 ] as const;

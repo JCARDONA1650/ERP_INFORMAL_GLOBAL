@@ -633,6 +633,40 @@ export const EN_EXACT: Record<string, string> = {
     'A closed period is the paper that says what was paid: this is only valid for part-time contracts, and then it is paid in proportion to the agreed working day.',
   'Lo he revisado y es correcto: cierro el periodo así.':
     'I have reviewed it and it is correct: I am closing the period like this.',
+  // ── Membrete ──
+  Membrete: 'Letterhead',
+  'El logo, los datos y la firma con los que salen los documentos que se descargan.':
+    'The logo, the details and the signature the downloaded documents come out with.',
+  'La cabecera': 'The header',
+  'Arriba va siempre el nombre de la empresa. Debajo, estas líneas: si las dejas vacías se usan el documento, la dirección y el contacto que ya tiene la empresa.':
+    "The company name always goes on top. These lines go underneath: leave them empty and the tax ID, address and contact the company already has are used.",
+  'Líneas de la cabecera': 'Header lines',
+  'Una por renglón': 'One per line',
+  'Color de acento': 'Accent colour',
+  'La línea de la cabecera y el encabezado de las tablas.':
+    'The header rule and the heading row of the tables.',
+  'Texto del pie': 'Footer text',
+  'Si lo dejas vacío sale el nombre de la empresa.':
+    'Leave it empty and the company name is used.',
+  Logo: 'Logo',
+  'Subir logo': 'Upload logo',
+  'Cambiar logo': 'Replace logo',
+  'Quitar logo': 'Remove logo',
+  'PNG o JPG, hasta 2 MB y 3000 px de lado.': 'PNG or JPG, up to 2 MB and 3000 px per side.',
+  Firma: 'Signature',
+  'Subir firma': 'Upload signature',
+  'Cambiar firma': 'Replace signature',
+  'Quitar firma': 'Remove signature',
+  'Quién firma': 'Who signs',
+  'Su cargo': 'Their job title',
+  'Firmar los desprendibles de nómina': 'Sign the payslips',
+  'Así queda': 'How it looks',
+  'Es el documento de verdad, no una imitación. Los nombres y las cifras son inventados.':
+    'It is the real document, not an imitation. The names and figures are made up.',
+  'Generando la muestra…': 'Generating the sample…',
+  'No se pudo generar la muestra.': 'The sample could not be generated.',
+  'Actualizar la muestra': 'Refresh the sample',
+  'Membrete guardado.': 'Letterhead saved.',
   'Plegar el menú': 'Collapse the menu',
   'Desplegar el menú': 'Expand the menu',
   Acumulado: 'Cumulative',
@@ -775,6 +809,7 @@ const DAYS_ES_EN: Record<string, string> = {
 
 /** [regex sobre el texto en español, plantilla en inglés con {0}, {1}… o función]. */
 export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
+  [/^Ahora mismo sale: (.+)$/, 'Right now it shows: {0}'],
   // ── Quinta vuelta de QA ──
   [/^¿Desactivar a «(.+)»\?$/, 'Deactivate “{0}”?'],
   [/^No tienes acceso a «(.+)»\. Estas son tus empresas\.$/,

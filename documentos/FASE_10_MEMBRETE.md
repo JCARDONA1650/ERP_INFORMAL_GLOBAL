@@ -34,7 +34,7 @@ PDF de verdad**; y el membrete aplicado a los documentos que se descargan.
 |---|---|---|
 | ¿Dónde va la firma? | **Solo en la nómina** | Decidido con el dueño del proyecto. Una firma escaneada en un desprendible es lo normal; en un informe de costos, sobra |
 | ¿Cuántas plantillas? | **Una por empresa** | Decidido con el dueño del proyecto. Varias multiplican la pantalla sin que haga falta |
-| ¿Cómo se previsualiza? | **Generando el PDF de verdad** con datos de ejemplo | Una maqueta en HTML se vería distinta del PDF y acabaríamos arreglando el preview en vez del documento |
+| ¿Cómo se previsualiza? | **Generando el PDF de verdad**, con datos **inventados** | Una maqueta en HTML se vería distinta del PDF y acabaríamos arreglando el preview en vez del documento. Y para mirar cómo queda un logo no hace falta enseñar los sueldos de nadie |
 | ¿Quién la configura? | **Solo el Administrador** | Es la cara de la empresa. RRHH descarga documentos, no decide cómo se ven |
 | ¿Y si no hay plantilla? | **Los documentos salen como hoy** | Nadie se queda sin poder descargar por no haber subido un logo |
 
@@ -111,9 +111,9 @@ cabecera de cada página hace un PDF que no se puede enviar por correo.
 
 **Administración → Membrete** (`/<empresa>/membrete`), solo Administrador.
 
-A la izquierda el formulario; a la derecha, **el PDF**. Se genera con un
-periodo de nómina de ejemplo —el último cerrado, o datos inventados si no hay
-ninguno— y se vuelve a pedir cada vez que se guarda. No se refresca en cada
+A la izquierda el formulario; a la derecha, **el PDF**. Se genera con una
+nómina inventada —nombres que no existen y cifras redondas— y se vuelve a
+pedir cada vez que se guarda o se cambia una imagen. No se refresca en cada
 tecla: generar un PDF por pulsación es gastar el servidor para nada.
 
 | Acción | Qué hace |
@@ -165,10 +165,9 @@ estar firmado electrónicamente.
 **Quien suba la firma puede firmar por otro.** Por eso solo el Administrador, y
 por eso queda en la bitácora.
 
-**El PDF de ejemplo con datos reales.** Se usa el último periodo cerrado, que
-lleva salarios. La vista previa la ve solo el Administrador, que ya los ve en
-la nómina; pero el archivo de ejemplo **no se guarda en disco**, se genera y se
-manda.
+**El PDF de ejemplo.** No lleva datos de nadie: la nómina de la muestra es
+inventada y el documento lo dice en su cabecera. Así el archivo se puede
+reenviar «para que lo veas» sin que viaje el sueldo de un trabajador.
 
 ---
 
@@ -177,7 +176,9 @@ manda.
 - [x] **Entrega 1 — La plantilla y el membrete.** Hecha. Modelo, API, el módulo
       que arma cabecera, pie y firma, la numeración de páginas y los cuatro
       documentos saliendo con membrete.
-- [ ] Entrega 2 — La pantalla con previsualización
+- [x] **Entrega 2 — La pantalla con previsualización.** Hecha. El formulario,
+      la carga de imágenes y el PDF de muestra al lado, en
+      `/<empresa>/membrete`.
 - [ ] Entrega 3 — La firma en la nómina
 
 ---
@@ -211,3 +212,32 @@ la entrega 2, pero más tarde y peor.
 roto o el archivo ya no está en disco, se registra el aviso y el documento sale
 **sin logo**. Hay una prueba que lo vigila con un archivo que no es una imagen.
 
+---
+
+## 11. Cómo quedó la entrega 2
+
+**La pantalla** está en `/<empresa>/membrete`, solo para el Administrador: el
+formulario a la izquierda y el PDF a la derecha, en un marco. El documento es
+el de verdad; lo que es mentira son los datos.
+
+| Qué | Dónde |
+|---|---|
+| La nómina inventada de la muestra | `reports/sample.py` |
+| El endpoint | `api/letterhead.py` · `GET /api/t/<empresa>/letterhead/preview/` |
+| La pantalla | `frontend/src/app/features/reports/letterhead-page.ts` |
+
+**La muestra se inventa entera**, no sale de la base: no hace falta tener
+nóminas hechas para configurar el membrete, y en pesos enseña gente con cédula
+y en dólares gente con SSN enmascarado, para que se vea cómo queda cada
+formato. Lleva la firma a propósito, porque es lo que más se quiere ver.
+
+**La pantalla dice dos cosas que el usuario necesita saber** y que no se
+deducen mirando: que la firma sale **solo en la nómina**, y que es una firma
+escaneada y **no tiene la validez de una firma digital**.
+
+**El color llega en minúsculas.** El selector de color del navegador compara
+el texto tal cual: con `#2F6FB0` se queda en negro y parece que no guardó.
+
+**Cada muestra es un archivo en memoria**, y se suelta al pedir la siguiente.
+Sin eso, configurar el membrete diez minutos deja diez PDF colgando del
+navegador.

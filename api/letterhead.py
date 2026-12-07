@@ -10,8 +10,12 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.http import HttpResponse
+
 from accounts.services import audit
+from reports.exports import to_pdf
 from reports.models import MAX_BYTES, MAX_LADO, Letterhead
+from reports.sample import sample_payroll_table
 
 from .permissions import IsAdministrador, company_of
 
@@ -160,3 +164,25 @@ class LetterheadView(APIView):
         plantilla.save()
         audit(request.user, "borrar", "Letterhead", plantilla.pk, f"{campo}")
         return Response(LetterheadSerializer(plantilla).data, status=status.HTTP_200_OK)
+
+
+class LetterheadPreviewView(APIView):
+    """El PDF de muestra: el documento de verdad con datos inventados.
+
+    Se genera el PDF y no una maqueta en HTML porque una maqueta se vería
+    distinta del documento, y acabaríamos arreglando la vista previa en vez
+    del archivo que de verdad se entrega.
+
+    Los datos son inventados a propósito: para mirar cómo queda un logo no
+    hace falta enseñar los sueldos de nadie.
+    """
+
+    permission_classes = [IsAdministrador]
+
+    def get(self, request):
+        pdf = to_pdf(sample_payroll_table())
+        respuesta = HttpResponse(pdf, content_type="application/pdf")
+        # `inline`: se mira dentro de la pantalla. Quien quiera el archivo lo
+        # descarga desde el visor.
+        respuesta["Content-Disposition"] = 'inline; filename="membrete_muestra.pdf"'
+        return respuesta

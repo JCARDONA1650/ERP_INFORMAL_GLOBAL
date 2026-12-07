@@ -16,8 +16,13 @@ from .testing import TenantAPITestCase
 
 DOTACION = "ppe-deliveries/"
 TABLERO = "purchases/overview/"
-# El reloj: el tablero cuenta los días que faltan contra hoy.
-HOY = timezone.localdate()
+def hoy() -> dt.date:
+    """El día de la empresa, preguntado cuando hace falta.
+
+    Como constante de módulo se calcularía al importar, cuando todavía no hay
+    zona horaria activada: a la una de la mañana en UTC, en Bogotá es ayer.
+    """
+    return timezone.localdate()
 
 
 class DotacionApiTests(TenantAPITestCase):
@@ -49,7 +54,7 @@ class DotacionApiTests(TenantAPITestCase):
     def cuerpo(self, **extra) -> dict:
         datos = {
             "employee": self.juan.pk, "item": "Botas con puntera", "size": "42",
-            "quantity": "1", "delivered_on": HOY.isoformat(),
+            "quantity": "1", "delivered_on": hoy().isoformat(),
         }
         datos.update(extra)
         return datos
@@ -188,8 +193,8 @@ class TableroApiTests(TenantAPITestCase):
     def test_los_equipos_entran_con_lo_que_vence(self):
         register_event(
             AssetEvent(
-                asset=self.maquina, type=EVENT_SOAT, date=HOY,
-                due_on=HOY + dt.timedelta(days=20),
+                asset=self.maquina, type=EVENT_SOAT, date=hoy(),
+                due_on=hoy() + dt.timedelta(days=20),
             ),
             self.adm,
         )

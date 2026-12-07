@@ -144,3 +144,38 @@ class MembreteApiTests(TenantAPITestCase):
         r = self.client.post(self.url(MEMBRETE), {"field": "logo"}, format="multipart")
         self.assertEqual(r.status_code, 400, r.data)
         self.assertIn("file", r.data)
+
+
+class MuestraTests(TenantAPITestCase):
+    """La vista previa: el PDF de verdad, con gente que no existe."""
+
+    company_slug = "andinas"
+    company_country = "CO"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm", ADMINISTRADOR)
+        cls.hr = cls.make_user("hr", RRHH)
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+
+    def test_devuelve_un_pdf_para_ver_dentro_de_la_pantalla(self):
+        r = self.client.get(self.url(f"{MEMBRETE}preview/"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertIn("inline", r["Content-Disposition"])
+        self.assertTrue(r.content.startswith(b"%PDF"))
+
+    def test_no_hace_falta_tener_nóminas_hechas(self):
+        """La muestra no busca nada en la base: se inventa entera."""
+        from payroll.models import PayrollPeriod
+
+        self.assertEqual(PayrollPeriod.objects.count(), 0)
+        self.assertEqual(self.client.get(self.url(f"{MEMBRETE}preview/")).status_code, 200)
+
+    def test_rrhh_no_la_ve(self):
+        self.client.force_authenticate(self.hr)
+        self.assertEqual(self.client.get(self.url(f"{MEMBRETE}preview/")).status_code, 403)

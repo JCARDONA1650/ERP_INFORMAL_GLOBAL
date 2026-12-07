@@ -191,3 +191,32 @@ class UnaPorEmpresaTests(Base):
         with tenant_context(otra):
             Letterhead.objects.create(footer_text="Otra")
         self.assertIsNone(for_company(self.company))
+
+
+class MuestraTests(Base):
+    """La muestra enseña el membrete, no los sueldos de nadie."""
+
+    def test_los_datos_son_inventados_y_lo_dice(self):
+        from .sample import sample_payroll_table
+
+        piezas = texto_del_pdf(to_pdf(sample_payroll_table()))
+        self.assertTrue(any("MUESTRA" in p for p in piezas))
+        self.assertTrue(any("inventad" in p for p in piezas))
+
+    def test_no_sale_nadie_de_la_empresa(self):
+        from .sample import sample_payroll_table
+
+        piezas = texto_del_pdf(to_pdf(sample_payroll_table()))
+        self.assertNotIn("Ana Gomez", piezas)  # la trabajadora de verdad
+
+    def test_en_pesos_sale_gente_con_cédula(self):
+        from .sample import sample_payroll_table
+
+        piezas = texto_del_pdf(to_pdf(sample_payroll_table()))
+        self.assertTrue(any(p.startswith("CC ") for p in piezas))
+
+    def test_lleva_la_firma_porque_es_lo_que_se_quiere_ver(self):
+        Letterhead.objects.create(signature_name="Ana María Torres")
+        from .sample import sample_payroll_table
+
+        self.assertIn("Ana María Torres", texto_del_pdf(to_pdf(sample_payroll_table())))
