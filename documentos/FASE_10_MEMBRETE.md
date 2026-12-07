@@ -150,6 +150,11 @@ imágenes y el PDF de ejemplo al lado.
 adelantó en la entrega 1, así que esta entrega es lo que faltaba de verdad: el
 documento de **una** persona, que es el que se le entrega.
 
+**Entrega 4 — Las dos descargas del periodo.** La nómina entera y los
+desprendibles en un ZIP, en la pantalla donde se está mirando el periodo. No
+estaba en el plan: salió de usar lo de la entrega 3 y ver que repartir treinta
+desprendibles a golpe de clic no es repartirlos.
+
 ---
 
 ## 8. Riesgos
@@ -183,6 +188,10 @@ reenviar «para que lo veas» sin que viaje el sueldo de un trabajador.
 - [x] **Entrega 3 — El desprendible de un trabajador.** Hecha. El documento
       de una persona, con sus partidas, su neto y la firma; el botón en la
       pantalla del periodo. Y el arreglo del logo, que no se dibujaba.
+- [x] **Entrega 4 — Las dos descargas del periodo.** Hecha. La nómina entera
+      en PDF y los desprendibles en ZIP, con tope y sin pisarse los nombres.
+
+**Fase cerrada.** Backend: 902 pruebas. Frontend: 263.
 
 ---
 
@@ -340,3 +349,43 @@ que ver. Si un día vuelven a fallar treinta pruebas de golpe en sitios
 distintos, el culpable es una sola que dejó algo a medias.
 
 Backend: 902 pruebas. Frontend: 263.
+
+
+---
+
+## 14. Cierre de la fase
+
+Un desprendible de nómina salía con el nombre de la empresa en texto y nada
+más. Ahora sale con su logo, sus datos, su color y su firma; hay una pantalla
+para configurarlo que enseña el PDF de verdad al lado; y existe el documento
+que no existía: el de **una** persona, que es el que se le entrega a un
+trabajador o a un banco.
+
+**Las dos decisiones del dueño del proyecto se mantuvieron** tal como se
+escribieron: la firma va solo en la nómina, y hay una sola plantilla por
+empresa. Nada de lo que se dejó fuera a propósito —el editor de plantillas, las
+plantillas por obra, llamar firma digital a una firma escaneada— se coló por la
+puerta de atrás.
+
+**Lo que la fase enseñó, y no estaba en el plan:**
+
+1. **La entrega 3 del plan ya estaba hecha** cuando llegó su turno: la firma se
+   había adelantado en la entrega 1. Lo que faltaba no era la firma, era el
+   documento. Partir una fase en entregas antes de empezarla acierta en el
+   orden, no siempre en el contenido.
+
+2. **El logo no se dibujó nunca** hasta que alguien miró un PDF. `Image` recibía
+   el `ImageReader`, reventaba, y el `except` que protege la descarga se lo
+   tragaba. Había una prueba y pasaba: comprobaba que el documento «se
+   generaba», y se generaba. **Generar un PDF no es mirarlo**, y una prueba que
+   solo afirma «no se rompió» no afirma casi nada.
+
+3. **La vista previa de la entrega 2 no habría encontrado el fallo**, aunque se
+   hizo precisamente para mirar el documento: enseña el PDF dentro de un marco,
+   y un membrete sin logo se ve como un membrete al que todavía no le han
+   subido el logo.
+
+**Lo que queda fuera y se sabe:** el desprendible no se le manda solo al
+trabajador por correo ni por WhatsApp —se baja y se reparte—, y no hay forma de
+que un trabajador consulte el suyo, porque en este sistema el trabajador no
+tiene usuario: marca con QR. Las dos cosas son fases, no remiendos.
