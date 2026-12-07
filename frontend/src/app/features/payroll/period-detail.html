@@ -24,6 +24,26 @@
     </ng-container>
 
     <ng-container actions>
+      <!-- Lo que casi siempre hace falta es la tabla entera; los desprendibles
+           uno a uno solo cuando hay que repartirlos. -->
+      <button
+        class="btn btn--ghost"
+        type="button"
+        [disabled]="downloading() !== null"
+        (click)="downloadPayroll('pdf')"
+      >
+        {{ downloading() === 'nomina' ? 'Generando…' : 'Nómina (PDF)' }}
+      </button>
+      @if (p.lines.length) {
+        <button
+          class="btn btn--ghost"
+          type="button"
+          [disabled]="downloading() !== null"
+          (click)="downloadBundle()"
+        >
+          {{ downloading() === 'zip' ? 'Generando…' : 'Desprendibles (.zip)' }}
+        </button>
+      }
       @if (isOpen()) {
         <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
           {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}

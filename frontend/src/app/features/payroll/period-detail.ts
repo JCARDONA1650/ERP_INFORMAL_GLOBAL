@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -12,7 +13,7 @@ import {
   PayrollService,
   REGIME_NAMES,
 } from '../../core/payroll/payroll.service';
-import { ReportsService } from '../../core/reports/reports.service';
+import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { saveBlob } from '../../core/util/download';
 import { formatMoney } from '../../core/util/money';
@@ -44,6 +45,8 @@ export class PeriodDetail implements OnInit {
   protected readonly adjusting = signal<PayrollLine | null>(null);
   /** La línea cuyo desprendible se está generando, para no pedirlo dos veces. */
   protected readonly printing = signal<number | null>(null);
+  /** Qué descarga del periodo está en curso: 'nomina' o 'zip'. */
+  protected readonly downloading = signal<string | null>(null);
   /** Líneas con el detalle del cálculo desplegado. */
   private readonly expanded = signal<ReadonlySet<number>>(new Set());
 
@@ -192,6 +195,42 @@ export class PeriodDetail implements OnInit {
       error: (err: unknown) => {
         this.printing.set(null);
         this.error.set(apiErrorMessage(err, 'No se pudo generar el desprendible.'));
+      },
+    });
+  }
+
+  /**
+   * La nómina del periodo: el listado y lo que se paga, que es lo que casi
+   * siempre hace falta. Los desprendibles uno a uno son la otra cosa.
+   */
+  protected downloadPayroll(fmt: ReportFormat): void {
+    const id = Number(this.id());
+    this.descargar('nomina', this.reports.payroll(id, fmt), `nomina_${id}.${fmt}`);
+  }
+
+  /** Los desprendibles de todos, cada uno en su PDF, dentro de un ZIP. */
+  protected downloadBundle(): void {
+    const p = this.period();
+    if (!p) return;
+    this.descargar(
+      'zip',
+      this.reports.payslipBundle(Number(this.id())),
+      `desprendibles_${p.start_date}_${p.end_date}.zip`,
+    );
+  }
+
+  private descargar(que: string, request: Observable<Blob>, archivo: string): void {
+    if (this.downloading()) return;
+    this.downloading.set(que);
+    this.error.set(null);
+    request.subscribe({
+      next: (blob) => {
+        this.downloading.set(null);
+        saveBlob(blob, archivo);
+      },
+      error: (err: unknown) => {
+        this.downloading.set(null);
+        this.error.set(apiErrorMessage(err, 'No se pudo generar la descarga.'));
       },
     });
   }

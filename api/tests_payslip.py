@@ -1,5 +1,8 @@
 """El desprendible desde la API: quién lo baja y de quién puede bajarlo."""
 import datetime as dt
+import zipfile
+from io import BytesIO
+from unittest.mock import patch
 from decimal import Decimal
 
 from accounts.models import AuditLog
@@ -95,3 +98,118 @@ class DesprendibleApiTests(TenantAPITestCase):
 
         r = self.client.get(self.ruta(ajena.pk))
         self.assertEqual(r.status_code, 404)
+
+
+class LoteDeDesprendiblesTests(TenantAPITestCase):
+    """El ZIP: cada trabajador en su PDF, no los treinta en uno.
+
+    Un solo PDF con todas las hojas sería otra vez el archivo que no se le
+    puede reenviar a nadie, que es justo lo que el desprendible viene a evitar.
+    """
+
+    company_slug = "andinas"
+    company_country = "CO"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm", ADMINISTRADOR)
+        cls.sup = cls.make_user("sup", SUPERVISOR)
+        cls.obra = Project.objects.create(name="Torre Chapinero")
+        cls.periodo = PayrollPeriod.objects.create(
+            start_date=QUINCENA[0], end_date=QUINCENA[1], project=cls.obra,
+            regime=REGIME_INFORMAL, created_by=cls.adm,
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+
+    def ruta(self, pk=None) -> str:
+        return self.url(f"reports/payslips/{pk or self.periodo.pk}/")
+
+    def linea(self, nombre, documento=""):
+        empleado = Employee.objects.create(
+            full_name=nombre, document_id=documento,
+            pay_type=PAY_HOURLY, hourly_rate=Decimal("12000"),
+        )
+        return PayrollLine.objects.create(
+            period=self.periodo, employee=empleado, minutes=7200, days=15,
+            hourly_rate=Decimal("12000"), currency="COP", base_amount=Decimal("1440000"),
+        )
+
+    def nombres_del_zip(self, respuesta) -> list[str]:
+        with zipfile.ZipFile(BytesIO(respuesta.content)) as z:
+            return sorted(z.namelist())
+
+    def test_trae_un_pdf_por_trabajador(self):
+        self.linea("Ana Gómez", "52.148.903")
+        self.linea("Carlos Mejía", "79.455.120")
+
+        r = self.client.get(self.ruta())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/zip")
+        self.assertEqual(
+            self.nombres_del_zip(r),
+            [
+                "desprendible_ana-gomez_20261201_20261215.pdf",
+                "desprendible_carlos-mejia_20261201_20261215.pdf",
+            ],
+        )
+
+    def test_cada_archivo_es_un_pdf_de_verdad(self):
+        self.linea("Ana Gómez", "52.148.903")
+        with zipfile.ZipFile(BytesIO(self.client.get(self.ruta()).content)) as z:
+            contenido = z.read(z.namelist()[0])
+        self.assertTrue(contenido.startswith(b"%PDF"))
+
+    def test_dos_trabajadores_que_se_llaman_igual_no_se_pisan(self):
+        """El nombre sale del nombre: sin esto uno se comería al otro y nadie
+        se enteraría hasta que alguien reclamara su desprendible."""
+        self.linea("Ana Gómez", "52.148.903")
+        self.linea("Ana Gómez", "41.900.112")
+
+        nombres = self.nombres_del_zip(self.client.get(self.ruta()))
+        self.assertEqual(len(nombres), 2)
+        self.assertEqual(len(set(nombres)), 2)
+
+    def test_el_archivo_dice_de_qué_periodo_es(self):
+        self.linea("Ana Gómez", "52.148.903")
+        r = self.client.get(self.ruta())
+        self.assertIn("desprendibles_20261201_20261215.zip", r["Content-Disposition"])
+
+    def test_no_se_guarda_en_cache(self):
+        self.linea("Ana Gómez", "52.148.903")
+        self.assertEqual(self.client.get(self.ruta())["Cache-Control"], "no-store")
+
+    def test_queda_una_sola_entrada_en_la_bitácora(self):
+        """Una por el lote, no treinta: la bitácora se lee."""
+        self.linea("Ana Gómez", "52.148.903")
+        self.linea("Carlos Mejía", "79.455.120")
+        antes = AuditLog.objects.count()
+        self.client.get(self.ruta())
+        self.assertEqual(AuditLog.objects.count(), antes + 1)
+        self.assertIn("2 trabajadores", AuditLog.objects.latest("id").detail)
+
+    def test_un_periodo_sin_líneas_lo_dice_en_vez_de_dar_un_zip_vacío(self):
+        r = self.client.get(self.ruta())
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Recalcula", r.data["detail"])
+
+    def test_el_supervisor_no_lo_baja(self):
+        self.linea("Ana Gómez", "52.148.903")
+        self.client.force_authenticate(self.sup)
+        self.assertEqual(self.client.get(self.ruta()).status_code, 403)
+
+    def test_hay_un_tope(self):
+        """Quinientos PDF en una petición no es una descarga: es una petición
+        que se cae a la mitad y deja al usuario sin saber qué pasó."""
+        from api.reports import MAX_DESPRENDIBLES
+
+        self.assertGreater(MAX_DESPRENDIBLES, 0)
+        with patch("api.reports.MAX_DESPRENDIBLES", 1):
+            self.linea("Ana Gómez", "52.148.903")
+            self.linea("Carlos Mejía", "79.455.120")
+            r = self.client.get(self.ruta())
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("uno a uno", r.data["detail"])

@@ -299,3 +299,44 @@ siguiente. Va de una pieza, y el desprendible se apretó para que una quincena
 normal —diez partidas, aportes y provisiones— quepa en una sola hoja.
 
 Backend: 893 pruebas. Frontend: 261.
+
+---
+
+## 13. Las dos descargas del periodo
+
+En la pantalla del periodo hay ahora **dos botones**, porque son dos
+necesidades distintas y casi siempre hace falta la primera:
+
+| Botón | Qué baja | Cuándo |
+|---|---|---|
+| **Nómina (PDF)** | La tabla de siempre: quién, cuánto y el total | Casi siempre. Es lo que se archiva, se imprime y se le pasa al banco |
+| **Desprendibles (.zip)** | Un PDF por trabajador, cada uno en su archivo | Cuando hay que repartirlos |
+
+El reporte de nómina ya existía, pero vivía solo en la pantalla de Reportes, y
+había que ir allí y volver a elegir el periodo que se estaba mirando. En Excel
+sigue estando donde estaba.
+
+**Un ZIP y no un PDF con las treinta hojas.** Un documento único se imprimiría
+de una vez, sí, pero volvería a ser el archivo que el desprendible viene a
+evitar: uno que lleva el sueldo de todos y que no se le puede reenviar a nadie.
+Separados, a cada quien se le manda el suyo. Y el pie seguiría contando las
+páginas del documento entero: el desprendible de Ana saldría con «7 de 30», que
+ni es cierto para su hoja ni es asunto suyo cuántos son.
+
+**Hay un tope** (`MAX_DESPRENDIBLES`, 200). Cada PDF vuelve a llevar el logo
+dentro: quinientos no son una descarga, son una petición que se cae a la mitad.
+Y una sola entrada en la bitácora por el lote, no treinta: la bitácora se lee.
+
+**Dos trabajadores que se llaman igual** darían el mismo nombre de archivo y
+uno se comería al otro dentro del ZIP sin avisar. Hay una prueba que lo vigila.
+
+**Un defecto de la entrega 3 que salió aquí:** el botón de la fila se llama
+«Desprendible» y el de la cabecera «Desprendibles (.zip)». El ayudante de las
+pruebas busca por `includes`, así que la prueba del desprendible individual
+estaba pulsando el del lote. Peor que el fallo fue cómo se manifestó: la
+petición quedaba sin atender, el `afterEach` reventaba y, como el TestBed se
+comparte entre archivos, caían en cascada pruebas de módulos que no tenían nada
+que ver. Si un día vuelven a fallar treinta pruebas de golpe en sitios
+distintos, el culpable es una sola que dejó algo a medias.
+
+Backend: 902 pruebas. Frontend: 263.

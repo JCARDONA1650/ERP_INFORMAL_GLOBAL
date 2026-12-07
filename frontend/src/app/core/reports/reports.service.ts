@@ -30,6 +30,11 @@ export class ReportsService {
     return this.download(`/reports/payslip/${lineId}/`);
   }
 
+  /** Todos los desprendibles del periodo, cada uno en su PDF, en un ZIP. */
+  payslipBundle(periodId: number): Observable<Blob> {
+    return this.download(`/reports/payslips/${periodId}/`);
+  }
+
   attendance(fmt: ReportFormat, p: AttendanceReportParams): Observable<Blob> {
     let params = new HttpParams().set('date_from', p.date_from).set('date_to', p.date_to);
     if (p.project) params = params.set('project', p.project);

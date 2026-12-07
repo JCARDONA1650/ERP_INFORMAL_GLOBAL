@@ -51,7 +51,38 @@ describe('PeriodDetail', () => {
   const buttonByText = (text: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(text)) as HTMLButtonElement | undefined;
 
-  afterEach(() => http.verify());
+  /**
+   * El botón de una fila de la tabla. Hace falta porque `buttonByText` busca
+   * por `includes` y «Desprendibles (.zip)», que está en la cabecera, contiene
+   * «Desprendible», que es el de la fila.
+   */
+  const rowButtonByText = (text: string) =>
+    Array.from(el.querySelectorAll('tbody button')).find(
+      (b) => b.textContent?.trim() === text,
+    ) as HTMLButtonElement | undefined;
+
+  /**
+   * Lo que el navegador habría guardado. Con `vi.spyOn` y no parcheando el
+   * prototipo a mano: si la prueba falla a mitad, `restoreAllMocks` lo deja
+   * como estaba. Un parche a mano se queda puesto y tumba las demás pruebas
+   * de la corrida, que fue justo lo que pasó.
+   */
+  const descargas = (): string[] => {
+    const saved: string[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:descarga');
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    return saved;
+  };
+
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
 
   it('muestra líneas y totales por moneda', () => {
     setup(['RRHH']);
@@ -79,23 +110,36 @@ describe('PeriodDetail', () => {
 
   it('baja el desprendible de un trabajador, no el de todos', () => {
     setup(['RRHH']);
-    const saved: string[] = [];
-    const createObjectURL = URL.createObjectURL;
-    URL.createObjectURL = () => 'blob:desprendible';
-    const click = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      saved.push(this.download);
-    };
+    const saved = descargas();
 
-    buttonByText('Desprendible')!.click();
+    rowButtonByText('Desprendible')!.click();
     const req = http.expectOne('/api/reports/payslip/11/');
     expect(req.request.responseType).toBe('blob');
     req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
     fixture.detectChanges();
 
     expect(saved).toEqual(['desprendible_Ana Gomez.pdf']);
-    HTMLAnchorElement.prototype.click = click;
-    URL.createObjectURL = createObjectURL;
+  });
+
+  it('baja la nómina entera y los desprendibles en zip, cada uno por su lado', () => {
+    setup(['RRHH']);
+    const saved = descargas();
+
+    buttonByText('Nómina (PDF)')!.click();
+    http.expectOne('/api/reports/payroll/4/pdf/').flush(new Blob(['%PDF']));
+    fixture.detectChanges();
+
+    buttonByText('Desprendibles (.zip)')!.click();
+    http.expectOne('/api/reports/payslips/4/').flush(new Blob(['PK']));
+    fixture.detectChanges();
+
+    expect(saved).toEqual(['nomina_4.pdf', 'desprendibles_2026-11-02_2026-11-08.zip']);
+  });
+
+  it('sin líneas no ofrece el zip: no hay desprendibles que repartir', () => {
+    setup(['RRHH'], { ...PERIOD, lines: [], totals: {} });
+    expect(buttonByText('Desprendibles (.zip)')).toBeUndefined();
+    expect(buttonByText('Nómina (PDF)')).toBeDefined();
   });
 
   it('el cierre pide confirmación explícita y no cierra al cancelar', () => {

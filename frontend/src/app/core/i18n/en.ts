@@ -420,6 +420,9 @@ export const EN_EXACT: Record<string, string> = {
   'Motivo del ajuste': 'Adjustment reason',
   'Sin líneas. Usa «Recalcular desde asistencia».': 'No lines. Use “Recalculate from attendance”.',
   Desprendible: 'Payslip',
+  'Nómina (PDF)': 'Payroll (PDF)',
+  'Desprendibles (.zip)': 'Payslips (.zip)',
+  'No se pudo generar la descarga.': 'The download could not be generated.',
   'No se pudo generar el desprendible.': 'The payslip could not be generated.',
   'Elige un periodo.': 'Choose a period.',
   // ── Reportes ──
