@@ -1,25 +1,31 @@
 # Guía de QA — revisión del flujo funcional
 
-**Quinta vuelta.** La cuarta encontró doce cosas en el módulo nuevo, la más
-grave que **el adjunto de la compra no existía**: la API estaba, la pantalla
-no. Está hecha, y con ella las otras once. Esta vuelta es sobre todo
-comprobarlas (sección 2A) y repasar el módulo por si algo se movió al
-arreglarlas.
+**Sexta vuelta.** Lo nuevo es la **Fase 10: el membrete de la empresa y el
+desprendible de nómina**. No ha pasado por QA ni una vez.
 
-**Dos cosas que reportaste y que ya estaban bien:** la cabecera de «Marcar por
-trabajador» y el `404` de `/notifications/`. Las dos se arreglaron en la vuelta
-anterior y las volví a comprobar: el aviso vive en `/api/notifications/`, fuera
-de la empresa, y devuelve 401 sin sesión, no 404. Lo que viste es el paquete
-viejo en caché. **Abre con Ctrl+Shift+R o en una ventana nueva** antes de
-empezar; si vuelve a pasar, dímelo con la dirección exacta que falla.
+Hasta ahora, un desprendible salía con el nombre de la empresa en texto y nada
+más. Ahora la empresa carga su logo, sus datos, su color y su firma, y eso sale
+en los documentos que se descargan. Y existe un documento que antes no existía:
+**el desprendible de una sola persona**, que es el que se le entrega a un
+trabajador o se le lleva a un banco.
 
-Esta guía sirve para tres cosas:
+**Por qué esta vuelta importa más que las anteriores.** Lo que se revisa aquí
+son papeles que **salen de la empresa**: se imprimen, se entregan en mano y se
+mandan a un banco. Un error en una pantalla se corrige y nadie se entera; un
+error en un desprendible ya repartido, no.
 
-1. **Comprobar los doce arreglos de tu vuelta anterior** (sección 2). Es lo
-   primero.
-2. **Repasar el módulo** (secciones 3 a 7) por si algo se movió al arreglarlos.
-3. **Lo de la tercera vuelta** (sección 8) y **el resto** (secciones 9 a 13),
-   por si algo se rompió por el camino.
+Y hay un precedente de esta misma fase que conviene tener presente: **el logo
+no se dibujó nunca** durante dos entregas. Había una prueba automática y estaba
+en verde, porque comprobaba que el documento «se generaba» —y se generaba, sin
+logo—. Lo encontró alguien abriendo un PDF y mirándolo. **Esta vuelta va de
+abrir los PDF y mirarlos**, no de ver que el botón descarga algo.
+
+Esta guía sirve para cuatro cosas:
+
+1. **Comprobar los arreglos de tu vuelta anterior** (sección 2). Es lo primero.
+2. **Revisar el membrete** (secciones 3 y 4): la pantalla y el documento.
+3. **Revisar el desprendible y las descargas del periodo** (secciones 5 a 7).
+4. **Repasar lo de antes** (sección 8), por si algo se rompió por el camino.
 
 **Para quien revisa:** esto se recorre **desde el navegador**, sin tocar el
 código ni la consola. No necesitas el repositorio. Tu trabajo es **usar la
@@ -28,13 +34,14 @@ aplicación como la usaría una persona** y anotar lo que no cuadre.
 **Reglas:**
 
 1. **No arregles nada.** Anota y sigue.
-2. **No inventes cifras esperadas.** Donde esta guía dice un número,
+2. **Abre los PDF y míralos.** Que el botón descargue no es que el documento
+   esté bien. Esta vuelta el documento *es* el producto.
+3. **No inventes cifras esperadas.** Donde esta guía dice un número,
    compáralo; donde no, juzga si lo que ves es coherente y explicable.
-3. **Antes de reportar un fallo, lee la sección 14** («Lo que ya sabemos que no
-   hace»). Lo que está ahí es una decisión, no un error. Creció otra vez:
-   léela **antes** de empezar.
-4. Usa el **formato de reporte de la sección 15**.
-5. **Haz también los pasos que modifican datos.** Es una máquina local: se
+4. **Antes de reportar un fallo, lee la sección 9** («Lo que ya sabemos que no
+   hace»). Lo que está ahí es una decisión, no un error.
+5. Usa el **formato de reporte de la sección 10**.
+6. **Haz también los pasos que modifican datos.** Es una máquina local: se
    puede romper y se vuelve a crear con un comando.
 
 ---
@@ -45,6 +52,7 @@ El dueño del proyecto deja esto corriendo:
 
 ```bash
 docker compose up -d
+docker compose restart web          # ← no te lo saltes, lee el aviso de abajo
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py seed_demo --reset
 cd frontend && npm start
@@ -55,16 +63,27 @@ Abre **http://localhost:4300**. Tiene que cargar el ingreso con el nombre
 
 - **El puerto 4300 es la aplicación.** El **9010** es el servidor: ahí solo
   verás una página mínima de Django. No sirve para esta revisión.
-- **Vacía la caché o usa una ventana nueva.** Hay pantallas y menú nuevos: con
-  la versión vieja en memoria no se ven.
-- El `--reset` **borra y vuelve a crear** las dos empresas de demostración. Si
-  no lo corres, pueden quedar compras duplicadas de pruebas anteriores y las
-  cifras de esta guía no cuadrarán.
+- **Vacía la caché o usa una ventana nueva** (Ctrl+Shift+R). Hay pantallas
+  nuevas y una entrada nueva en el menú.
+- El `--reset` **borra y vuelve a crear** las dos empresas de demostración. Sin
+  él, las cifras de esta guía no cuadrarán.
 
-**Una advertencia sobre las fechas.** Dos avisos cuentan días contra *hoy*: el
-vencimiento del SOAT (25/12/2026) y la dotación atrasada de Hernán Lozano
-(entregada el 30/04/2026). Los días que veas dependen del día en que revises;
-la **fecha** sí es fija. Compara fechas, no cuentas de días.
+> ### ⚠️ Si el membrete da «No se pudo generar la muestra»
+>
+> Eso **no es un fallo del membrete**: es que el servidor se quedó con una
+> versión vieja del código en memoria. Pasó durante el desarrollo y cuesta una
+> hora de confusión, porque la pantalla se ve bien y solo fallan las llamadas.
+>
+> **La señal:** en F12 → Red, las llamadas a `/letterhead/` responden **404**.
+>
+> **El arreglo:** `docker compose restart web`, espera diez segundos y recarga.
+>
+> Si después de reiniciar sigue dando 404, **eso sí es un fallo**: repórtalo.
+
+**Una advertencia sobre las fechas.** Los documentos llevan al pie la fecha en
+que se generan. Esa fecha es **la de hoy**, no la del periodo: no es un error
+que un desprendible de la quincena de diciembre diga al pie la fecha en que lo
+descargaste.
 
 ---
 
@@ -74,379 +93,274 @@ Esto primero: es lo que reportaste.
 
 | # | Qué comprobar | Qué debería pasar |
 |---|---|---|
-| 0.1 | **Compras** → mira la tabla | Hay una columna **«Adjunto»** con un botón **«Adjuntar»** en cada fila |
-| 0.2 | Pulsa «Adjuntar» en FE-2041 y elige un PDF o una foto | Mientras sube dice «Subiendo…»; al terminar la fila muestra **«Ver»** y **«Cambiar»** |
-| 0.3 | Pulsa **«Ver»** | Se abre el archivo en otra pestaña |
-| 0.4 | Entra como `co.sup1` y pide `/api/t/construandinas/purchases/1/attachment/` | **403**: el soporte es parte de la compra, y la compra es del Administrador |
-| 0.5 | **Equipos** → Retroexcavadora → «Editar» → en **Depreciación anual (%)** escribe `siete coma cinco` y guarda | **No se pierde el 10,0.** El servidor responde que ahí va un número, y lo que escribiste **sigue en el campo** |
-| 0.6 | Ahora escribe `7,5` y guarda | Entra. Con coma, que es como se escribe aquí |
-| 0.7 | Retroexcavadora → «Historia» → anota un **SOAT** que venza el 01/12/2027 | En la tabla, **«Próximo vencimiento»** pasa a decir el del **01/12/2027**, no el del 25/12/2026 |
-| 0.8 | **Proveedores** → crea uno con NIT `901555777-1`, y después otro con `901555777` | El segundo **no entra**, y el aviso **dice con quién choca**: «… ya está registrado con ese documento (901555777-1)» |
-| 0.9 | En AmbuGroup, crea proveedores con EIN `59-1234567` y `59-1234568` | **Los dos entran**: el guion de un EIN no es un dígito de verificación |
-| 0.10 | **Compras** → «Editar» en FE-2041 | La cantidad se lee **«20»**, no «20.000» |
-| 0.11 | **Dotación** → «Entregar» junto a alguien de la lista de arriba | La página **se desplaza al formulario** |
-| 0.12 | **Tablero** → «Con factura contra con recibo» | El **86,8 %** se ve en grande, no solo en el lector de pantalla |
-| 0.13 | Tablero → los porcentajes por obra | Con **coma**: «0,6 %», no «0.6 %» |
-| 0.14 | Tablero → «Proveedores que más pesan» | El número de la derecha dice **«2 compras»**, no un «2» suelto |
-| 0.15 | Tablero → «Costo por obra» | Primero la obra que **más** pesa, no la primera del abecedario. Las que no tienen compras dicen **«Sin compras»** |
-| 0.16 | Tablero de **AmbuGroup** → el eje de la gráfica | **«Nov 2026»**, no «Nov 26», que se leía como un día |
-| 0.17 | **Equipos** → el horómetro | **«4.180 h»**, con separador de miles |
-| 0.18 | Equipos → la **Torre grúa** (alquilada) | En «Costo» dice **«Se paga cada mes»**, no «COP 0» |
-| 0.19 | Historia de la Retroexcavadora → anota una lectura **menor** que el horómetro actual | Se guarda en la historia **y lo dice**: el horómetro no baja |
-| 0.20 | Historia → anota una **«Baja o venta»** | **Pregunta antes** y explica qué implica |
-| 0.21 | `co.sup1` → Equipos → «Historia» de la Retroexcavadora | **No aparece ninguna «Cuota».** Sin importe seguía diciendo que hay un crédito |
-| 0.22 | Lo mismo en F12 → Red → `events/` | Sin `cost` y **sin `expense_id`** |
-| 0.23 | **Compras** y **Dotación** → guarda un formulario vacío | Dice **qué** falta («Falta el proveedor, la obra.»), y el aviso **desaparece** en cuanto lo llenas |
-| 0.24 | **Proveedores** en Colombia y en AmbuGroup | La etiqueta dice **«NIT o cédula»** o **«EIN or SSN»** según el país |
-| 0.25 | AmbuGroup en inglés → Equipment y Workwear | **«Taxes»**, **«Notes»**, **«Jobsite»**, **«All»** y **«Yes»** traducidos |
+| 0.1 | **Compras** → FE-2041 → «Ver» el adjunto | **Se abre el archivo.** Antes daba 404: el enlace no llevaba ni la empresa ni la sesión |
+| 0.2 | **Nómina** → periodo de diciembre de Andinas → intenta cerrarlo | Si hay alguien bajo el mínimo, responde con **los nombres** y el diálogo **obliga a marcar** que lo revisaste. No se puede cerrar sin marcarlo |
+| 0.3 | **Parámetros legales** de Colombia | **SMMLV 1.750.905** y **auxilio 249.095**, con la advertencia de que hay que confirmarlo con el contador |
+| 0.4 | **Equipos** → el horómetro de la Retroexcavadora | **«4.180 h»**, con punto de miles. Y los porcentajes con **coma** |
+| 0.5 | **Proveedores** de AmbuGroup → crea `59-1234567` y luego `591234567` | El segundo **no entra**: en Estados Unidos el guion es ortografía, no un dígito de verificación |
+| 0.6 | **Equipos** → Historia → anota dos lecturas menores seguidas | El aviso cita **la lectura anterior de verdad**, no una vieja |
+| 0.7 | **Proveedores** → escribe un NIT con letras y guarda | El mensaje **dice qué se espera y pone un ejemplo**; ya no es «No se pudo completar la operación» |
+| 0.8 | AmbuGroup en inglés → recorre Compras, Equipos y Dotación | No quedan cadenas en español sueltas |
 
 ---
 
-## 3. El módulo · Compras y proveedores
+## 3. El módulo · La pantalla del membrete
 
-Entra como **`co.admin`**. En el menú lateral hay cinco entradas nuevas:
-**Compras**, **Equipos**, **Dotación** y **Proveedores** (y el **Tablero**, al
-que se llega desde Compras).
+Entra como **`co.admin`** (Construcciones Andinas). En el menú lateral hay una
+entrada nueva: **Membrete**. La dirección es `/construandinas/membrete`.
 
-> **La idea del módulo:** una compra no es un gasto más; es la puerta por la
-> que un gasto entra a Finanzas **con proveedor, soporte y clasificación**.
-> Cada compra deja **un** gasto enlazado: ni cero ni dos.
+> **La idea:** no es un editor de plantillas. No se mueven cajas ni se eligen
+> tipografías: se cargan unos datos y el membrete se arma solo. Hay **una
+> plantilla por empresa**, y a la derecha se enseña **el PDF de verdad**, no
+> una imitación en HTML.
 
-### 2.1 El listado
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 1.1 | **Compras** | Cuatro compras, todas del **02/12/2026**, todas en Torre Chapinero |
-| 1.2 | Los cuatro totales | **7.450.000**, **2.004.000**, **3.630.000** y **2.062.000** (de la más reciente a la más vieja; las cuatro son del mismo día) |
-| 1.3 | «Total de lo que se ve», al pie | **15.146.000** |
-| 1.4 | La compra de **Dotación y EPP** | No tiene número: se marca **«Sin número»** y **«Recibo»** |
-| 1.5 | Filtra por **Clase → Maquinaria y equipo** | Queda una: Maquinaria del Oriente, FE-0912 |
-| 1.6 | Filtra por **Desde = 2026-12-03** | No queda ninguna, y lo dice con una frase, no con una tabla vacía sin explicación |
-
-### 2.2 La compra y su gasto
-
-Esto es lo más importante de la entrega: **la compra y su gasto van juntos o no
-van**.
+### 3.1 Quién entra
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 1.7 | **Finanzas** → busca los gastos del 02/12 | Están los cuatro, y cada uno dice **de quién** y **con qué papel**: «Pintura y acabados · Ferretería El Tornillo · FE-2041» |
-| 1.8 | Vuelve a **Compras** → «Editar» en FE-2041 → cambia la cantidad de pintura de 20 a 25 → Guardar | El total pasa a **2.522.000** |
-| 1.9 | **Finanzas** otra vez | El gasto de esa compra dice **2.522.000**. **Sigue habiendo un solo gasto**, no dos |
-| 1.10 | Déjalo como estaba (vuelve a 20) | Vuelve a 2.062.000 en las dos pantallas |
-| 1.11 | **Compras** → «Quitar» en una compra cualquiera | Avisa de que **su gasto en Finanzas se va con ella** |
-| 1.12 | Acepta y mira Finanzas | Ni la compra ni su gasto |
-| 1.13 | Vuelve a crearla con los mismos datos | Vuelve a entrar, con su gasto |
+| 1.1 | Como `co.admin`, abre **Membrete** | Entra. El formulario a la izquierda, el documento a la derecha |
+| 1.2 | Entra como **`co.rrhh`** y mira el menú | **No aparece «Membrete».** RRHH descarga documentos; no decide cómo se ven |
+| 1.3 | Con `co.rrhh`, escribe a mano `/construandinas/membrete` | **No entra.** Si entra y deja cambiar algo, es **GRAVE** |
+| 1.4 | Lo mismo con **`co.sup1`** | Tampoco |
 
-### 2.3 Lo que se valida
+### 3.2 La vista previa
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 1.14 | **Nueva compra** y guardar sin tocar nada | Dice qué falta; **no** se manda nada al servidor |
-| 1.15 | Nueva compra con proveedor **Ferretería El Tornillo** y número **FE-2041** | No deja: ese documento **ya está registrado para ese proveedor** |
-| 1.16 | La misma compra con número vacío y soporte «Recibo» | **Sí entra.** En obra se compra con recibo todos los días |
-| 1.17 | Una compra con 2 líneas: 3 × 28.333,33 y 1 × 100.000 | El subtotal sale en **pesos redondos**, sin céntimos arrastrados |
-| 1.18 | Mira si hay un selector de moneda | **No lo hay.** Es la de la empresa |
+| 2.1 | Abre Membrete y espera | A la derecha aparece **un PDF**, no una imagen ni una maqueta. Dice «Así queda» |
+| 2.2 | Lee el documento de la muestra | Los nombres **son inventados** y lo dice en la cabecera: «DOCUMENTO DE MUESTRA» |
+| 2.3 | Busca en la muestra a alguien de la empresa de verdad | **No está nadie.** Si ves a Carlos Mejía o a Paula Guzmán ahí, es **GRAVE**: la muestra no puede llevar sueldos reales |
+| 2.4 | Pulsa **«Actualizar la muestra»** | Se vuelve a generar. No da error |
+| 2.5 | Pulsa «Actualizar la muestra» **cinco veces seguidas** | Sigue funcionando. (Si a la segunda da «No se pudo completar la operación», lee el aviso de la sección 1 **antes** de reportarlo) |
+| 2.6 | Baja la muestra **con el botón de descarga del propio visor** y ábrela aparte | Es un PDF legible, de una página, a tamaño real. (La pantalla no tiene botón propio de descarga: se usa el del visor) |
 
-### 2.4 El soporte (el papel)
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 1.19 | Mira la columna **«Adjunto»** de la tabla | El soporte se sube **desde la fila**, después de registrar la compra: primero se teclea lo que se pagó y luego se busca el papel |
-| 1.20 | Sube un PDF o una foto cualquiera | La fila pasa a ofrecer «Ver» y «Cambiar», y «Ver» abre el archivo |
-
-### 2.5 Proveedores
+### 3.3 El logo
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 1.21 | **Proveedores** | Tres: Ferretería El Tornillo, Distribuciones Andinas, Maquinaria del Oriente |
-| 1.22 | Crea uno con el NIT **900.123.456** (con puntos) | No deja: ya hay un proveedor con ese documento, aunque lo escribas con puntos |
-| 1.23 | Crea uno nuevo y desactívalo | No se borra: se **desactiva**, como las obras |
-| 1.24 | Mira la columna de compras | Dice cuántas compras tiene cada uno |
+| 3.1 | Sube un **PNG o JPG** como logo | Dice que está subiendo y, al terminar, **la vista previa se rehace con el logo dentro** |
+| 3.2 | Mira el logo en el PDF, no solo en la pantalla | **Está ahí, y se ve.** Este es el punto importante de la vuelta: durante dos entregas el logo no se dibujaba y nadie se enteró |
+| 3.3 | Súbelo **muy ancho** (por ejemplo 2000 × 200) | Cabe en la cabecera sin deformarse ni empujar la tabla a la página siguiente |
+| 3.4 | Súbelo **muy alto** (200 × 2000) | Lo mismo: se encoge, no rompe la cabecera |
+| 3.5 | Sube un archivo que **no sea imagen** (un `.txt` renombrado a `.png`) | **No entra**, y el mensaje lo dice con palabras («Eso no es una imagen que se pueda leer») |
+| 3.6 | Sube una imagen de **más de 2 MB** | **No entra**, y el mensaje dice el máximo |
+| 3.7 | Sube una imagen de **más de 3000 px** de lado | **No entra**, y el mensaje dice las medidas |
+| 3.8 | **Cambia** el logo por otro | La vista previa enseña **el nuevo**, no el de antes |
+| 3.9 | **Quita** el logo | Desaparece de la muestra y el documento sigue saliendo, solo que sin logo |
+
+### 3.4 La firma
+
+> **La firma sale solo en la nómina.** En un informe de costos o en un reporte
+> de asistencia no pinta nada. Y es una **firma escaneada**: no tiene la
+> validez de una firma digital, y la pantalla tiene que decirlo.
+
+| # | Qué hacer | Qué debería pasar |
+|---|---|---|
+| 4.1 | Lee la pantalla alrededor de la firma | Dice **dos cosas**: que sale **solo en la nómina**, y que es una firma escaneada **sin la validez de una firma digital**. Si no lo dice, es **MEDIO** |
+| 4.2 | Escribe solo **«Quién firma»** y guarda, sin subir imagen | Entra. En el PDF sale **la raya** con el nombre debajo: es el sitio donde se firma a mano |
+| 4.3 | Sube la imagen de la firma **sin haber escrito el nombre** | **Deja hacerlo.** Exigir el nombre primero convierte el formulario en una trampa |
+| 4.4 | Pon nombre, cargo e imagen | Los tres salen en el documento |
+| 4.5 | Quita la marca de **«Firmar los desprendibles de nómina»** y guarda | La firma **desaparece del documento** pero **no se borra** del formulario: al volver a marcarla, vuelve con su nombre y su cargo |
+| 4.6 | Mira **dónde** cae la firma en el PDF | En la **última** página, y **entera**: la raya, el nombre y el cargo juntos. Si el cargo se va solo a una hoja siguiente, es **MEDIO** |
+
+### 3.5 Los datos y el color
+
+| # | Qué hacer | Qué debería pasar |
+|---|---|---|
+| 5.1 | Mira las **líneas de la cabecera** sin tocar nada | Vienen propuestas con los datos de la empresa: **NIT 900.000.000-0**, Bogotá D.C., el correo |
+| 5.2 | Escribe tus propias líneas y guarda | Salen las tuyas en el documento |
+| 5.3 | Bórralas del todo y guarda | **Vuelven las de la empresa**: no se queda una cabecera sin datos |
+| 5.4 | Cambia el **color de acento** a uno bien distinto (un rojo, por ejemplo) y guarda | Cambian **la raya de la cabecera** y el **fondo de los encabezados** de la tabla. El fondo es una versión muy aguada: el texto negro se tiene que seguir leyendo |
+| 5.5 | Vuelve a abrir la pantalla | **El selector de color enseña el color que guardaste**, no negro. Si aparece negro y parece que no guardó, repórtalo |
+| 5.6 | Escribe un color inválido (`rojo`, `#12345`) | **No entra**, y el mensaje dice el formato con un ejemplo |
+| 5.7 | Escribe un **texto de pie** y guarda | Sale abajo a la izquierda en el documento |
+| 5.8 | Mira el **pie** de cualquier PDF | Lleva la fecha y **«1 de 1»** (o «2 de 3»). En un papel impreso, una hoja suelta sin eso no dice de dónde viene |
+
+### 3.6 La otra empresa
+
+| # | Qué hacer | Qué debería pasar |
+|---|---|---|
+| 6.1 | Entra como **`us.admin`** (AmbuGroup) → Membrete | Tiene **su propio membrete**, vacío o distinto. Si ves el logo de Andinas, es **GRAVE** |
+| 6.2 | Configura el de AmbuGroup con otro logo y otro color | Cambia solo el suyo |
+| 6.3 | Vuelve a Andinas y mira su muestra | **No cambió.** Una plantilla por empresa, y no se tocan entre ellas |
+| 6.4 | Mira la muestra de **AmbuGroup** | La gente de la muestra lleva **SSN enmascarado** (`***-**-4821`); la de Andinas, **cédula**. Cada país con su formato |
 
 ---
 
-## 4. El módulo · Equipos
+## 4. El membrete en los documentos de siempre
 
-Sigue como **`co.admin`** → **Equipos**.
+El membrete no es solo para la nómina: sale en todo lo que se descarga. Entra
+como **`co.admin`** con el membrete ya configurado.
 
-> **La idea:** una retroexcavadora no se acaba cuando se paga. Tiene seriales
-> que probar, un registro que mantener, pólizas que vencen, mantenimientos que
-> cuestan y un horómetro que dice cuánto ha trabajado.
-
-### 3.1 Las tres máquinas
-
-| # | Qué hacer | Qué debería pasar |
+| # | Dónde | Qué comprobar |
 |---|---|---|
-| 2.1 | **Equipos** | Tres: **Mezcladora de concreto**, **Retroexcavadora** y **Torre grúa 32 m** |
-| 2.2 | La Mezcladora | Costo **7.450.000**, el mismo de la compra FE-0912: la ficha **nació de la compra** |
-| 2.3 | La Retroexcavadora | **Crédito**, costo **320.000.000**, horómetro **4.180 h**, serial CAT420F-0099 |
-| 2.4 | La Torre grúa | Marcada como **«Alquilada»**. No tiene costo: se paga cada mes |
-| 2.5 | Arriba de la tabla | Un aviso: el **SOAT** de la Retroexcavadora vence el **25/12/2026** |
-
-### 3.2 Lo que pide cada país
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 2.6 | «Editar» en la Retroexcavadora → baja hasta **«Lo que pide Colombia»** | Grupos **Registro**, **GPS**, **SOAT**, **Importación** e **Impuestos**, con el código del RUNT, la placa SKT123, el IMEI del GPS y la aseguradora |
-| 2.7 | Busca campos de Estados Unidos (DR-405, MACRS, bill of sale) | **No están.** Una empresa colombiana no carga con las casillas de Florida |
-| 2.8 | Entra como **`us.admin`** → **Equipos** → «Editar» el **Backhoe loader** | Dice **«Lo que pide Estados Unidos»**: bill of sale, si lleva título, condado y cuenta de la DR-405, sales tax, clase MACRS |
-| 2.9 | Busca el RUNT o el SOAT ahí | **No están** |
-| 2.10 | En Colombia, pon «siete coma cinco» en **Depreciación anual (%)** | No deja: pide un número. Con **7,5** sí entra |
-
-### 3.3 La historia de la máquina
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 2.11 | CO · Retroexcavadora → **«Historia»** | Cuatro apuntes: dos **cuotas** de 8.500.000 (10/10 y 10/11), un **mantenimiento** de 1.240.000 (18/11) y el **SOAT** |
-| 2.12 | **Finanzas** → busca esas fechas | Los tres con costo están ahí, **con la fecha del evento**, no con la de la compra |
-| 2.13 | Busca los **320.000.000** de la máquina en Finanzas | **No están, y es correcto.** Se compró a crédito: entra cuota a cuota. Ver sección 13 |
-| 2.14 | Anota un evento **«Lectura del horómetro»** con 4.500 | El horómetro de la ficha pasa a 4.500 |
-| 2.15 | Anota otra lectura con **3.900** | El horómetro **sigue en 4.500**: un horómetro no camina hacia atrás |
-| 2.16 | Anota una **cuota** de 1.000.000 con fecha de hoy | Aparece en Finanzas, cargada a Torre Chapinero |
-| 2.17 | Anota un **SOAT** con fecha de hoy que venza el **01/12/2027** | El aviso de arriba **desaparece**: el que manda es el nuevo y vence dentro de un año. Renovar una póliza calla la anterior, en vez de avisar por las dos |
-| 2.17b | Anota ahora un **mantenimiento** que venza dentro de 5 días | Aparece un aviso nuevo: el silencio es **por tipo**, no por máquina. Una póliza al día no tapa un taller pendiente |
-| 2.17c | Para dejar la demostración como estaba, vuelve a correr `seed_demo --reset` | Las tres máquinas otra vez, con el SOAT del 25/12 |
-| 2.18 | Anota una **«Baja o venta»** en la Torre grúa | Pasa a **«Dada de baja»** |
-| 2.19 | Crea una ficha con el serial **CAT420F-0099** | No deja: ya hay un equipo con ese serial |
-| 2.20 | Crea una ficha **alquilada** y ponle vida útil | No deja: una máquina alquilada no se deprecia |
+| 7.1 | **Reportes** → Nómina por periodo → PDF | Cabecera con logo y datos, pie con fecha y numeración, **y la firma al final** |
+| 7.2 | Reportes → **Asistencia** → PDF | Cabecera y pie **sí**; **firma no**. Una firma en un reporte de asistencia sobra |
+| 7.3 | Reportes → **Finanzas** → PDF | Lo mismo: con membrete, sin firma |
+| 7.4 | Reportes → **Certificación laboral** de un trabajador | Con membrete. **Sin** la firma escaneada: lleva su propia raya de «Firma autorizada» |
+| 7.5 | Cualquiera de ellos en **Excel** | El Excel **no lleva membrete**: es una hoja de cálculo, no un documento |
+| 7.6 | Quita el logo y la firma del membrete y repite 7.1 | Los documentos **siguen saliendo**, solo que sin logo. Nadie se queda sin descargar por no haber subido una imagen |
 
 ---
 
-## 5. El módulo · Dotación
+## 5. El módulo · El desprendible de un trabajador
 
-Sigue como **`co.admin`** → **Dotación**.
+Entra como **`co.admin`** → **Nómina** → el periodo **1 al 15 de diciembre**
+(Colombia nómina legal, cerrado, 8 trabajadores).
 
-> **La idea:** comprar cascos deja un gasto; entregarlos deja una
-> responsabilidad. Son dos cosas, y por eso una caja de doce pares de botas es
-> **una compra** y puede ser **doce entregas**.
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 3.1 | **Dotación** | **Nueve** entregas: cuatro personas con botas y casco el 02/12, y Hernán Lozano con botas el **30/04/2026** |
-| 3.2 | La columna «Cantidad» | Se lee **1**, no «1.00»: son pares de botas, no dinero |
-| 3.3 | Arriba, **«A quién le toca»** | Ocho personas. Siete con **«Nunca ha recibido nada»** y **Hernán Lozano** con los días desde el 30/04 |
-| 3.4 | Lee el texto explicativo del aviso | Dice que en Colombia es el artículo 230 del CST, tres veces al año, y que **quién tiene derecho lo decides tú** |
-| 3.5 | Pulsa **«Entregar»** junto a Hernán Lozano | Abre el formulario **con él ya elegido** |
-| 3.6 | Complétalo con «Botas con puntera», talla 41, hoy, y guarda | Desaparece de «A quién le toca» |
-| 3.7 | Quita esa entrega | Avisa de que **se borra la prueba** de que se entregó, y Hernán vuelve a la lista |
-| 3.8 | Nueva entrega sin trabajador o sin descripción | Dice qué falta |
-| 3.9 | Nueva entrega con **fecha de mañana** | No deja: no se puede entregar algo mañana |
-| 3.10 | Crea una entrega sin elegir obra | Hereda la **obra del trabajador** |
-| 3.11 | Entra como **`us.admin`** → **Dotación** | Dos *hard hats* del 20/11 y los otros ocho en «A quién le toca», con el texto **sin** la referencia al CST colombiano |
-
----
-
-## 6. El módulo · El tablero
-
-**Compras** → botón **«Tablero»** (o `/construandinas/compras/tablero`).
-
-Cinco preguntas. La segunda es la que decide, y por eso está arriba.
-
-| # | Qué mirar | Qué debería pasar |
-|---|---|---|
-| 4.1 | **Gasto por mes y clase** | Una sola barra, **diciembre de 2026**, de **15.146.000**, apilada en **tres** tramos —material 5.692.000, dotación 2.004.000 y maquinaria 7.450.000— con su leyenda |
-| 4.2 | Pasa el ratón por un tramo | Un globo con el mes, la clase y el importe de ese tramo |
-| 4.3 | **Costo por obra contra el contrato** | Torre Chapinero: **15.146.000**, **0,6 % de 2.400.000.000** |
-| 4.4 | Las otras dos obras | En cero, con su contrato |
-| 4.5 | **Proveedores que más pesan** | Maquinaria del Oriente **7.450.000**, El Tornillo **4.066.000**, Distribuciones Andinas **3.630.000**, en ese orden y con la barra más larga arriba |
-| 4.6 | **Con factura contra con recibo** | Con factura **13.142.000** (**86,8 %**), con recibo **2.004.000** |
-| 4.7 | **Equipos y lo que vence** | **3 en uso**, 2 propias, 1 alquilada, **327.450.000** de costo; y el SOAT del 25/12 |
-| 4.8 | Pon **Desde = 2027-01-01** | Las gráficas de compras quedan vacías **con una frase**, no con barras de cero |
-| 4.9 | Pon **Desde = 2026-12-10** y **Hasta = 2026-12-01** | Dice que la fecha inicial no puede ser mayor que la final |
-| 4.10 | Entra como **`us.admin`** → Compras → Tablero | **Dos meses**: noviembre **3.118,00** y diciembre **1.026,00**. Con factura **90,9 %**. Gulf Building Supply **3.199,00** por encima de Miami Safety Depot **945,00** |
-| 4.11 | US · obras | Montego Bay **2.929,00**, Hialeah **648,00**, Doral **567,00** |
-| 4.12 | Cambia el idioma a inglés en AmbuGroup | Los títulos de las cinco secciones, las leyendas y los globos **en inglés** |
-
----
-
-## 7. El módulo · Permisos
-
-Esta es la parte donde más duele un fallo: **el Supervisor no ve dinero en
-ninguna pantalla**, y aquí hay cuatro pantallas nuevas llenas de importes.
+> **La idea:** el reporte de nómina es una tabla con todos. Sirve para la
+> oficina y para el archivo, pero **no se le puede entregar a nadie**, porque
+> lleva el sueldo de todo el mundo. El desprendible es la hoja de **una**
+> persona.
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 5.1 | Entra como **`co.sup1`** | En el menú **no hay** Compras, Proveedores ni Tablero. Sí hay **Equipos** y **Dotación** |
-| 5.2 | Escribe `/construandinas/compras` | «Sin permisos» |
-| 5.3 | Escribe `/construandinas/compras/tablero` | «Sin permisos» |
-| 5.4 | **Equipos** | Solo las de **Torre Chapinero**. **No hay columna «Costo»** |
-| 5.5 | Abre una ficha | Sin costo, sin proveedor con importe, y **sin botón de editar ni de crear** |
-| 5.6 | F12 → Red → la respuesta de `assets/` | **No trae** el campo `cost`. No es que la pantalla lo esconda: el servidor no lo manda |
-| 5.7 | Equipos → **«Historia»** → el desplegable «Qué pasó» | Solo **Mantenimiento** y **Lectura del horómetro**. Ni cuotas, ni pólizas, ni bajas |
-| 5.8 | En ese formulario, busca el campo «Costo» | **No está** |
-| 5.9 | Anota una lectura del horómetro | Entra, y el horómetro sube |
-| 5.10 | **Dotación** | Solo las entregas de **su** obra. Puede crear |
-| 5.11 | Dotación → nueva entrega → despliega «Trabajador» | Solo salen los de **Torre Chapinero**. Los de Vía Soacha **no están en la lista**: no puede entregarles ni por equivocación |
-| 5.12 | «A quién le toca» como `co.sup1` | Solo gente de Torre Chapinero |
-| 5.13 | Entra como **`co.rrhh`** | **Sí** tiene Dotación. **No** tiene Compras, Proveedores, Equipos ni Tablero |
-| 5.14 | `co.rrhh` → escribe `/construandinas/equipos` | «Sin permisos»: las máquinas no son su trabajo |
+| 8.1 | Mira la tabla de trabajadores | Cada fila tiene un botón **«Desprendible»** |
+| 8.2 | Pulsa el de **Carlos Mejía** y abre el PDF | Sale **Carlos Mejía**, su documento y su neto (**1.090.665**) |
+| 8.3 | Busca en ese PDF a cualquier otro trabajador | **No está ninguno.** Si aparece alguien más, es **GRAVE**: es justo lo que este documento viene a evitar |
+| 8.4 | Mira el nombre del archivo descargado | Se reconoce de quién es. Treinta archivos llamados `desprendible.pdf` no sirven de nada |
+| 8.5 | Baja el de **Ricardo Salas** (neto 11.484.187) | Es el suyo, con sus cifras |
+| 8.6 | Baja tres seguidos sin esperar | No se mezclan ni se queda colgado |
 
----
-
-## 8. Lo que se arregló en la tercera vuelta
-
-Si ya lo comprobaste, sáltatelo. Si no, son diez minutos.
+### 5.1 Qué dice el documento
 
 | # | Qué comprobar | Qué debería pasar |
 |---|---|---|
-| 6.1 | CO · quincena de diciembre · **Carlos Mejía (CO-001)** → «Ver cálculo» | La **hora extra dominical diurna** sale a **14.574**, no a 13.557 |
-| 6.2 | CO · **Parámetros legales**, fecha `2026-12-01` | **Ya no existen** los campos «Extra dominical diurna» ni «Extra dominical nocturna»: se componen del recargo dominical y del de la extra |
-| 6.3 | CO · quincena · **Hernán Lozano (CO-005)** | El detalle de la incapacidad dice **«al mínimo legal diario»**. El importe sigue siendo 142.350 |
-| 6.4 | CO · periodo de **prima** → «Ver cálculo» | La base se lee **«1.646.999»**, con puntos de miles |
-| 6.5 | CO · **Parámetros legales** con fecha `2026-12-01` | «Vigente desde» propone **16/07/2026**, no el 1 de enero |
-| 6.6 | `us.admin` → escribe `/construandinas/inicio` | Sale el aviso de que no tienes acceso a esa empresa |
-| 6.7 | Panel → suspende una empresa de prueba y entra | La pantalla de bloqueo dice **«Suspendida»**, no una fecha futura |
-| 6.8 | CO · **Mi plan** | «Precio contratado», con su explicación |
-| 6.9 | CO · **Novedades** → «Quitar» | Avisa de que una nómina cerrada que la incluya no cambia sola |
-| 6.10 | CO · periodo de **prima** | Distintivo «No carga el costo a Finanzas» |
-| 6.11 | **El menú lateral**: pulsa la flecha de plegar | Se queda **solo con los iconos**, y sigue así al recargar y al cambiar de pantalla |
-| 6.12 | Con el menú plegado, pasa el ratón por un icono | Dice de qué pantalla es |
-| 6.13 | La cabecera: recorre cinco pantallas cualesquiera | Mismo tamaño de título, el texto explicativo debajo y las acciones **a la derecha en la misma fila** |
-| 6.14 | Desplázate hacia abajo en una pantalla larga | La cabecera **se queda arriba** |
-| 6.15 | Botón **atrás** del navegador | Vuelve donde estabas |
+| 9.1 | La cabecera | El membrete de la empresa y el título **«Desprendible de nómina»** con el nombre de quien cobra |
+| 9.2 | La ficha de datos | Documento, cargo, periodo, proyecto, modo de liquidación y estado |
+| 9.3 | Las partidas | Agrupadas: primero **Devengado**, luego **Deducciones**, con cantidad, tarifa e importe |
+| 9.4 | Debajo de un concepto porcentual | Sale el porcentaje: **«4 % del IBC»**. Es lo que convierte una cifra en una explicación |
+| 9.5 | El **neto a pagar** | Destacado, al final de sus partidas, y **coincide con el de la pantalla** |
+| 9.6 | Las cifras en pesos | **Sin centavos**: «1.090.665», no «1.090.665,00». El peso no se parte |
+| 9.7 | La firma | En la última página, entera |
+| 9.8 | El pie | Fecha y numeración de páginas |
 
----
+### 5.2 Lo que la empresa paga por encima — **míralo con cuidado**
 
-## 9. Cómo entrar
+> Los aportes de la empresa y las provisiones **no se le descuentan al
+> trabajador**: son costo de la empresa. Si el documento da a entender lo
+> contrario, alguien va a leer su desprendible y creer que le descontaron el
+> triple de lo que le descontaron.
 
-| | Dirección |
-|---|---|
-| Aplicación | **http://localhost:4300** |
-| Panel de la plataforma | http://localhost:4300/_admin |
-| Empresa de Estados Unidos | http://localhost:4300/ambugroup/inicio |
-| Empresa de Colombia | http://localhost:4300/construandinas/inicio |
+| # | Qué comprobar | Qué debería pasar |
+|---|---|---|
+| 10.1 | Busca «Salud (empresa)» y «Provisión de prima» | Están **en un bloque aparte, debajo del neto**, no mezclados con las deducciones |
+| 10.2 | Lee el encabezado de ese bloque | Dice **«Lo que la empresa paga por encima del salario»** |
+| 10.3 | Lee la línea pequeña debajo | Dice que **no se descuenta** de lo que se le paga |
+| 10.4 | Haz la cuenta: devengado − deducciones | Tiene que dar el **neto**. Si para que cuadre hay que restar también los aportes, es **GRAVE** |
+| 10.5 | Enséñaselo a alguien que no conozca la aplicación y pregúntale **cuánto cobra esa persona** | Tiene que decir el neto sin dudar. Si duda, es **MEDIO** y quiero saber qué le confundió |
 
-| Empresa | Usuario | Contraseña | Rol |
-|---|---|---|---|
-| — | `superadmin` | `SuperAdmin.Demo-2026` | Super Admin |
-| AmbuGroup LLC (EE. UU.) | `us.admin` | `Ambu.Demo-2026` | Administrador |
-| AmbuGroup LLC | `us.hr` | `Ambu.Demo-2026` | RRHH |
-| AmbuGroup LLC | `us.sup1` | `Ambu.Demo-2026` | Supervisor (Montego Bay) |
-| AmbuGroup LLC | `us.sup2` | `Ambu.Demo-2026` | Supervisor (Doral) |
-| Construcciones Andinas (CO) | `co.admin` | `Andinas.Demo-2026` | Administrador |
-| Construcciones Andinas | `co.rrhh` | `Andinas.Demo-2026` | RRHH |
-| Construcciones Andinas | `co.sup1` | `Andinas.Demo-2026` | Supervisor (Torre Chapinero) |
-| Construcciones Andinas | `co.sup2` | `Andinas.Demo-2026` | Supervisor (Vía Soacha) |
-
-Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
-
----
-
-## 10. Repaso — Estados Unidos (`ambugroup`)
+### 5.3 El ajuste
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 7.1 | Entrar como `us.admin` | Inicio de AmbuGroup, en **inglés** |
-| 7.2 | Importes | **USD 1,250.00** |
-| 7.3 | **Nómina** → periodo del 7 al 13 de diciembre, cerrado | 8 líneas |
-| 7.4 | **Maria Lopez (US-002)** | 40 h ordinarias y 5 extra; total **1,140.00**; la extra a 1,5× = **180.00** |
-| 7.5 | **Finanzas** | Los gastos de nómina del cierre **y** los cuatro de las compras nuevas |
-| 7.6 | **Reportes** → nómina en Excel y PDF | Se descargan y cuadran con la pantalla |
-| 7.7 | **Mi plan** | «United States Pro», hasta el **15/03/2027** |
+| 11.1 | **Nómina** → periodo **informal de noviembre** (abierto, 4 líneas) → «Ajustar» en alguien: `50000` y motivo «Reconocimiento por trabajo en altura» | Se guarda |
+| 11.2 | Baja su desprendible | Sale una línea **«Ajuste 50.000»** y, **debajo del total**, el **motivo** |
+| 11.3 | Baja el desprendible de alguien **sin ajuste** | **No se menciona el ajuste** en ninguna parte |
+| 11.4 | Pon un ajuste **negativo** (`-30000`) con su motivo | Sale con el signo, y el neto baja en consecuencia |
 
----
-
-## 11. Repaso — Colombia (`construandinas`)
+### 5.4 Los otros regímenes
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 8.1 | Entrar como `co.admin` | Inicio, en **español**, importes **COP 1.250.000** |
-| 8.2 | **Nómina** | Tres periodos: noviembre informal (abierto), quincena de diciembre formal (**cerrada**, 8 líneas) y la prima del semestre (abierta) |
-| 8.3 | Quincena → **Carlos Mejía (CO-001)** | Neto **885.461**, costo **1.353.884** |
-| 8.4 | **Marta Quintero (CO-004)** | Turno de noche: recargo nocturno y extras nocturnas. Neto **1.213.488** |
-| 8.5 | **Hernán Lozano (CO-005)** | Incapacidad **142.350**, neto **876.849** |
-| 8.6 | **Ricardo Salas (CO-007)**, integral | Sin auxilio, sin prima, sin cesantías y **sin recargos**; sí vacaciones |
-| 8.7 | **Laura Bernal (CO-008)**, aprendiz | **Sin ninguna provisión**, con su aviso |
-| 8.8 | **Diana Restrepo (CO-002)** | **Sin auxilio de transporte**: gana 2,5 mínimos |
-| 8.9 | **Paula Guzmán (CO-006)** | Con **Fondo de Solidaridad Pensional** |
-| 8.10 | **Finanzas** | Los tres gastos de nómina del cierre suman **29.436.325**, y además están los **ocho** de compras y equipos |
-| 8.11 | Periodo de **prima** · CO-001 | **823.584** |
-| 8.12 | Tabla de la quincena | **Sin** columnas «Horas» ni «Tarifa/h»; la base se llama **«Neto»** |
-| 8.13 | Tabla de noviembre (informal) | **Sí** tiene «Horas» y «Tarifa/h» |
+| 12.1 | Desprendible del periodo **informal** (noviembre) | Lleva **Horas trabajadas** y **Días trabajados** en la ficha: ahí el pago sale de las horas |
+| 12.2 | Desprendible del periodo **co_formal** (diciembre) | **No** lleva horas: en una nómina mensual, «Horas: 00:00» confunde y no informa |
+| 12.3 | Desprendible del periodo de **prima** (julio a diciembre) | Sale, y se entiende qué se está liquidando |
+| 12.4 | En **AmbuGroup** (`us.admin`), desprendible del periodo semanal | En **dólares y con centavos**, y con el membrete de AmbuGroup |
 
 ---
 
-## 12. Permisos del resto de la aplicación
+## 6. Las dos descargas del periodo
+
+En la cabecera del periodo hay dos botones. Son dos necesidades distintas.
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 9.1 | `co.sup1` | Solo ve Torre Chapinero |
-| 9.2 | `co.sup1` → escribir `/construandinas/finanzas` | «Sin permisos» |
-| 9.3 | `co.rrhh` | Sin Finanzas; puede recalcular pero **no cerrar** |
-| 9.4 | `us.admin` → `/_admin/empresas` | No entra |
-| 9.5 | `co.sup1` → **Marcar por trabajador** → F12 → `employees/` | **Sin** tarifas ni salario |
-| 9.6 | `superadmin` → `/construandinas/nomina` | Sale la **franja de soporte** |
+| 13.1 | Pulsa **«Nómina (PDF)»** | Baja **la tabla con todos**: quién, cuánto y el total. Es lo que casi siempre hace falta |
+| 13.2 | Ábrelo | Lleva membrete y firma, y los totales **cuadran con la pantalla** |
+| 13.3 | Pulsa **«Desprendibles (.zip)»** | Baja un ZIP |
+| 13.4 | Ábrelo | Hay **un PDF por trabajador** (8 en el periodo de diciembre), cada uno con su nombre en el archivo |
+| 13.5 | Abre dos o tres de dentro | Cada uno lleva **solo a su dueño** |
+| 13.6 | Entra en un periodo **sin líneas** (crea uno nuevo y no lo recalcules) | El botón del ZIP **no aparece**: no hay nada que repartir |
+| 13.7 | Entra como **`co.rrhh`** y repite 13.1 y 13.3 | **Puede con las dos.** Es quien reparte los desprendibles |
+| 13.8 | Entra como **`co.sup1`** | **No ve el periodo ni las descargas.** Si consigue bajar un desprendible, es **GRAVE** |
 
 ---
 
-## 13. Lo que modifica datos — **hazlo**
+## 7. Permisos — lo que no se le puede escapar a nadie
+
+Esta sección es la más importante. Todo lo de arriba son papeles con sueldos.
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 10.1 | `co.admin` → **Usuarios** → crear uno con rol RRHH | Contraseña temporal, una sola vez |
-| 10.2 | Entrar con él | Obliga a cambiarla |
-| 10.3 | `co.rrhh` → **Novedades** → vacaciones de 3 días para Carlos Mejía | Queda registrada |
-| 10.4 | Quincena → **Reabrir** → **Recalcular** | Pierde 3 días de salario y aparecen las vacaciones. Al reabrir desaparecen los **gastos de nómina** de Finanzas — **los de compras y equipos se quedan**, que no tienen nada que ver |
-| 10.5 | **Cerrar periodo** | Vuelven los gastos de nómina, con las cifras nuevas |
-| 10.6 | Quitar la novedad, reabrir, recalcular y cerrar | Vuelve a **885.461** en CO-001 |
-| 10.7 | `co.rrhh` → **Parámetros legales**, fecha 2026-12-01 → cambiar un porcentaje y guardar | Avisa de que se guardó y desde cuándo rige. Recalcula y compruébalo. **Déjalo como estaba** |
-| 10.8 | **Proyectos** → crear una obra, y luego desactivarla | Pregunta antes de desactivar |
-| 10.9 | **QR**: marcar entrada y salida de alguien | Queda la jornada, con hora de Bogotá, sin duplicar al repetir |
-| 10.10 | **Panel** → `/_admin` → nueva empresa, plan, primer administrador, suspender y reactivar | Lo mismo que la vuelta pasada: pregunta con «¿», la pantalla de bloqueo dice «Suspendida» y al reactivar vuelve con sus datos |
-
-> Suspende la empresa **nueva**, no Construcciones Andinas.
+| 14.1 | Como `co.sup1`, escribe `/construandinas/membrete` | No entra |
+| 14.2 | Como `co.rrhh`, escribe `/construandinas/membrete` | No entra |
+| 14.3 | Como `us.admin`, escribe `/construandinas/membrete` | **No entra**: es otra empresa |
+| 14.4 | Como `co.rrhh`, baja un desprendible | **Sí puede** |
+| 14.5 | Como `co.sup1`, intenta llegar a cualquier desprendible | **No puede** |
+| 14.6 | Con sesión de `us.admin`, en F12 → Red, pide `/api/t/construandinas/letterhead/` | **403 o 404**, nunca el membrete de Andinas |
+| 14.7 | **Cierra sesión** y pide la dirección de un desprendible que hayas visto antes | **No lo da.** Si lo da sin sesión, es **GRAVE** |
 
 ---
 
-## 14. Lo que ya sabemos que no hace (no es un fallo)
+## 8. Repaso de lo de antes
+
+Corto, por si algo se rompió al añadir el membrete. Documentos y nómina sobre
+todo, que es lo que se tocó.
+
+| # | Qué hacer | Qué debería pasar |
+|---|---|---|
+| 15.1 | **Nómina** → recalcular el periodo de noviembre | Vuelve a calcular y la tabla cuadra |
+| 15.2 | Cerrar un periodo y mirar **Finanzas** | Llega **un** gasto de nómina por obra: ni cero ni dos |
+| 15.3 | Reabrir ese periodo | Desaparecen los gastos que creó el cierre |
+| 15.4 | **Compras** → crear una compra | Deja **un** gasto enlazado en Finanzas |
+| 15.5 | **Equipos**, **Dotación**, **Tablero** | Se abren y las cifras son coherentes |
+| 15.6 | **Asistencia** → marcar con QR | Queda la jornada, con hora de Bogotá |
+| 15.7 | Toda la aplicación de AmbuGroup **en inglés** | Incluido **Membrete** y el botón **«Payslip»** |
+| 15.8 | **Panel** `/_admin` → crear empresa, suspender, reactivar | Como la vuelta pasada |
+
+---
+
+## 9. Lo que ya sabemos que no hace (no es un fallo)
 
 ### Del módulo nuevo
 
-- **La ficha de un equipo no crea un segundo gasto.** La compra FE-0912 deja su
-  gasto de 7.450.000 y de ella *nace* la ficha de la Mezcladora. Es un gasto,
-  no dos.
-- **Los 320.000.000 de la Retroexcavadora no están en Finanzas.** Se compró a
-  crédito: entra **cuota a cuota**, el día que se paga cada una. Lo mismo la
-  torre grúa alquilada, que entra con su mensualidad.
-- **Dotación, herramienta y maquinaria se cargan a Finanzas como
-  «Herramientas».** Finanzas tiene su propia lista de categorías, más corta, y
-  no se toca desde Compras.
-- **No hay inventario por bodega.** Saber cuánta pintura queda exige consumos y
-  conteos: es otro módulo. Esto responde cuánto se gastó y en qué.
-- **No hay órdenes de compra con aprobación ni conciliación bancaria.** La
-  aplicación registra que se pagó; no paga.
-- **El Supervisor no puede crear una solicitud de compra.** Está decidido —una
-  solicitud **sin importe** que el Administrador convierte en compra— y
-  **todavía no construido**. No lo reportes como fallo.
-- **El aviso de dotación cuenta días, no mira sueldos.** En Colombia la
-  obligación es para quien gana hasta dos mínimos; quién tiene derecho lo
-  decide quien entrega.
-- **El adjunto de la compra se sube después**, no dentro del formulario: es el
-  orden en que ocurre —se teclea lo que se pagó y luego se busca el papel—, y
-  es el mismo patrón que la foto de una marcación.
-- **El tablero no suma la nómina.** Son solo compras; mezclarlas daría un
-  porcentaje que no se parece a ninguno de los dos.
-- **Un mes sin compras no sale como cero: no sale.** Y una obra sin contrato no
-  tiene porcentaje, porque un 0 % se leería como «no se ha gastado nada».
-- **Los dos avisos de vencimiento no miran la misma ventana.** La pantalla de **Equipos** avisa de lo que vence en **30 días**; el **tablero**, en **60**. El tablero es la vista de lejos. Por eso la DR-405 del *backhoe* (01/04/2027) no sale en ninguno de los dos
-  todavía.
-- **Las descripciones de los gastos en Finanzas se guardan en español.** «Recibo
-  o cuenta de cobro», «Nómina 07/12/2026 – 13/12/2026»: las escribe el servidor
-  el día que se crea el movimiento y quedan guardadas, como los avisos del
-  cálculo de la nómina. Traducirlas exige guardar un código por movimiento en
-  vez de una frase. Está pendiente y decidido.
-- **La app no calcula depreciación** ni decide si algo es deducible. Guarda el
-  porcentaje y la clase que diga el contador, y avisa de las fechas.
-- **Las referencias legales de la ficha** (RUNT, SOAT, artículo 137, DR-405,
-  MACRS) son las que se documentaron al diseñar el módulo. **Hay que
-  confirmarlas con el contador** antes de usarlas para declarar.
+- **No es un editor de plantillas.** No se mueven cajas, no se eligen
+  tipografías, no se cambia el orden. Se cargan unos datos y el membrete se
+  arma solo. Un editor libre produce documentos rotos y soporte infinito.
+- **Una sola plantilla por empresa.** Ni por obra, ni por tipo de documento.
+  Decidido con el dueño del proyecto.
+- **La firma es una firma escaneada**, no una firma digital con validez
+  jurídica: no hay certificado ni estampado de tiempo. La pantalla lo dice con
+  todas las letras y el documento no afirma estar firmado electrónicamente.
+- **La firma sale solo en la nómina.** En asistencia, finanzas o la
+  certificación laboral no sale, a propósito.
+- **El cargo del trabajador sale como «—» en la demo.** Los trabajadores de
+  demostración no tienen cargo cargado; el campo existe y funciona. Si lo
+  rellenas en la ficha de un trabajador, sale.
+- **Los avisos del cálculo no salen en el desprendible.** Están en la pantalla
+  y en el reporte de nómina, que es donde los mira quien liquida. El
+  desprendible dice lo que se pagó.
+- **El desprendible se baja y se reparte a mano.** No se le manda solo al
+  trabajador por correo ni por WhatsApp, y un trabajador no puede consultar el
+  suyo: en este sistema el trabajador **no tiene usuario**, marca con QR. Las
+  dos cosas son fases futuras, no remiendos.
+- **Los desprendibles van en un ZIP, no en un PDF de treinta hojas.** Un
+  documento único se imprimiría de una vez, pero volvería a ser un archivo con
+  el sueldo de todos, que es lo que esto viene a evitar.
+- **Hay un tope de 200 desprendibles por lote.** Cada PDF lleva el logo dentro;
+  quinientos no son una descarga, son una petición que se cae a la mitad.
+- **El Excel no lleva membrete.** Es una hoja de cálculo, no un documento.
+- **El documento se lee de lo que quedó guardado, no se recalcula.** Un
+  desprendible impreso en diciembre tiene que seguir explicándose igual el año
+  que viene, aunque el cálculo haya cambiado.
+- **Los textos de los documentos salen en español** también con la interfaz en
+  inglés: los escribe el servidor. Pendiente y decidido.
 
 ### De antes
 
 - **Los avisos del cálculo salen siempre en español**, también en la interfaz
-  en inglés: los escribe el motor al liquidar y quedan guardados en el
-  desprendible. Pendiente y decidido.
+  en inglés: los escribe el motor al liquidar y quedan guardados.
 - **Los archivos de reporte se llaman `nomina_13.xlsx`** aunque la interfaz
   esté en inglés: el nombre lo arma el servidor.
 - **Hay asistencia de días futuros** (14 y 15 de diciembre): la quincena de la
@@ -462,19 +376,24 @@ Usa una ventana de incógnito por usuario, o cierra sesión entre uno y otro.
 - Las **vacaciones** se calculan en dinero, no en días hábiles.
 - Los **precios de los planes están en cero** hasta que el negocio los cargue.
 - Las **cifras legales colombianas de la demo son de demostración**, aunque
-  ahora sean las de 2026 (SMMLV 1.750.905, auxilio 249.095). El salario mínimo
-  de 2026 viene del Decreto 1469 de 2025, estuvo suspendido, lo sostuvo el
-  Decreto 0159 de 2026 de forma transitoria y la nulidad sigue en trámite:
-  **hay que confirmarlo con el contador antes de liquidar de verdad.**
+  ahora sean las de 2026 (SMMLV 1.750.905, auxilio 249.095). Ese mínimo viene
+  del Decreto 1469 de 2025, estuvo suspendido, lo sostuvo el Decreto 0159 de
+  2026 de forma transitoria y la nulidad sigue en trámite: **hay que
+  confirmarlo con el contador antes de liquidar de verdad.**
 - **El Super Admin puede operar dentro de una empresa**: es soporte, queda
   registrado y la pantalla lo advierte con una franja.
 - Un periodo de **prestaciones no carga su costo a Finanzas**.
+- **La app no calcula depreciación** ni decide si algo es deducible.
+- **Las referencias legales de la ficha de equipos** (RUNT, SOAT, artículo 137,
+  DR-405, MACRS) hay que confirmarlas con el contador.
 - Los avisos de vencimiento **se imprimen en la consola** del contenedor en vez
   de enviarse por correo.
+- **El Supervisor no puede crear una solicitud de compra.** Decidido y todavía
+  no construido.
 
 ---
 
-## 15. Cómo reportar
+## 10. Cómo reportar
 
 Un hallazgo por bloque, de más grave a menos.
 
@@ -491,19 +410,29 @@ Un hallazgo por bloque, de más grave a menos.
 **¿Se repite?:** sí / no / a veces
 ```
 
+**Si el fallo está en un PDF, adjunta el PDF.** Un documento mal hecho no se
+describe bien con palabras, y es lo que se revisa esta vuelta.
+
 | Gravedad | Cuándo |
 |---|---|
-| **GRAVE** | Paga mal, **deja ver un importe a quien no debe verlo**, deja ver datos de otra empresa, deja hacer algo que el rol no debería, o impide terminar un flujo |
+| **GRAVE** | Paga mal, **deja ver el sueldo de alguien a quien no le corresponde**, deja ver datos de otra empresa, deja hacer algo que el rol no debería, o impide terminar un flujo |
 | **MEDIO** | Funciona pero confunde, da un mensaje incomprensible u obliga a un rodeo |
 | **MENOR** | Estética, redacción, alineación, un texto sin traducir |
 
-Al final, **di qué dejaste creado** (empresas, usuarios, obras, compras,
-equipos, entregas) para poder limpiarlo, y cierra con **una frase**: ¿se puede
-enseñar esto a un cliente tal como está, sí o no, y por qué?
+Al final, **di qué dejaste creado** (logos subidos, ajustes, periodos,
+empresas) para poder limpiarlo, y cierra con **una frase**: ¿se le puede
+entregar uno de estos desprendibles a un trabajador tal como está, sí o no, y
+por qué?
 
-> **Lo más importante de esta vuelta son dos cosas.** Una, que **ninguna cifra
-> de dinero se le escape a un Supervisor**: el módulo nuevo está lleno de
-> importes y él entra a dos de sus pantallas. Y dos, que **una compra deje
-> exactamente un gasto en Finanzas**: ni cero ni dos. Si encuentras un gasto
-> duplicado o uno que se quedó huérfano después de borrar la compra, eso es
-> GRAVE aunque la pantalla se vea bien.
+> **Lo más importante de esta vuelta son tres cosas.**
+>
+> **Una:** que **un desprendible no lleve a nadie más que a su dueño**. Es la
+> razón de existir del documento.
+>
+> **Dos:** que **lo que la empresa paga por encima no se lea como un
+> descuento**. Si alguien puede entender que le quitaron los aportes del
+> sueldo, el documento está mal aunque las cifras estén bien.
+>
+> **Tres:** que **el logo y la firma salgan de verdad en el PDF**. Estuvieron
+> dos entregas sin dibujarse, con la prueba automática en verde. Abre los
+> documentos y míralos: ahí es donde esta vuelta gana o pierde.
