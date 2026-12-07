@@ -19,6 +19,7 @@ from .manual_scan import ManualScanContextView, ManualScanView
 from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
 from .assets import AssetViewSet
+from .letterhead import LetterheadPreviewView, LetterheadView
 from .ppe import PpeDeliveryViewSet
 from .purchases import (
     PurchaseCategoryViewSet,
@@ -33,6 +34,8 @@ from .reports import (
     FinanceLedgerReportView,
     FinanceReportView,
     PayrollReportView,
+    PayslipBundleView,
+    PayslipView,
 )
 from .scan import ScanContextView, ScanView
 from .users import (
@@ -71,6 +74,12 @@ urlpatterns = [
     ),
     path("projects/<int:pk>/finance/", ProjectFinanceSummaryView.as_view(), name="api-project-finance"),
     path("reports/payroll/<int:pk>/<str:fmt>/", PayrollReportView.as_view(), name="report-payroll"),
+    path("reports/payslip/<int:pk>/", PayslipView.as_view(), name="report-payslip"),
+    path(
+        "reports/payslips/<int:pk>/",
+        PayslipBundleView.as_view(),
+        name="report-payslips",
+    ),
     path("reports/attendance/<str:fmt>/", AttendanceReportView.as_view(), name="report-attendance"),
     path("reports/benefits/<str:fmt>/", BenefitsReportView.as_view(), name="report-benefits"),
     path(
@@ -88,6 +97,12 @@ urlpatterns = [
         "legal/parameters/",
         CompanyLegalParametersView.as_view(),
         name="api-legal-parameters",
+    ),
+    path("letterhead/", LetterheadView.as_view(), name="api-letterhead"),
+    path(
+        "letterhead/preview/",
+        LetterheadPreviewView.as_view(),
+        name="api-letterhead-preview",
     ),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),

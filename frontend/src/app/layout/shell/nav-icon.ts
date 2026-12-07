@@ -99,6 +99,11 @@ import { Component, input } from '@angular/core';
           <path d="M3.5 10h17M8 3v4M16 3v4" />
           <path d="m9.5 15 1.8 1.8 3.4-3.6" />
         }
+        @case ('membrete') {
+          <rect x="4.5" y="3" width="15" height="18" rx="2" />
+          <path d="M7.5 7h5" />
+          <path d="M7.5 11.5h9M7.5 14.5h9M7.5 17.5h5" />
+        }
         @case ('parametros') {
           <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
           <circle cx="16" cy="7" r="2.2" />

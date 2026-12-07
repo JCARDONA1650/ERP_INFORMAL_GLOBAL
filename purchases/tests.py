@@ -47,9 +47,13 @@ from .services import (
     save_purchase,
 )
 
-# El reloj, no una fecha escrita a mano: hay avisos que cuentan días
-# desde hoy y con un «hoy» fijo la prueba se cae al día siguiente.
-HOY = timezone.localdate()
+def hoy() -> dt.date:
+    """El día de la empresa, preguntado cuando hace falta.
+
+    Como constante de módulo se calcularía al importar, cuando todavía no hay
+    zona horaria activada: a la una de la mañana en UTC, en Bogotá es ayer.
+    """
+    return timezone.localdate()
 
 
 class Base(TenantTestCase):
@@ -66,7 +70,7 @@ class Base(TenantTestCase):
 
     def comprar(self, lineas=None, **extra) -> Purchase:
         datos = {
-            "date": HOY, "supplier": self.proveedor, "category": self.categoria,
+            "date": hoy(), "supplier": self.proveedor, "category": self.categoria,
             "project": self.obra, "doc_number": "FE-100",
         }
         datos.update(extra)
@@ -197,7 +201,7 @@ class EquipoBase(Base):
         cls.maquina = Asset.objects.create(
             name="Retroexcavadora", brand="Caterpillar", model="420F",
             serial="cat420f-0099", project=cls.obra, cost=Decimal("320000000"),
-            bought_on=HOY, created_by=cls.user,
+            bought_on=hoy(), created_by=cls.user,
         )
 
 
@@ -206,7 +210,7 @@ class FichaDelEquipoTests(EquipoBase):
         self.assertEqual(self.maquina.serial, "CAT420F-0099")
 
     def test_no_entra_en_servicio_antes_de_comprarse(self):
-        self.maquina.in_service_on = HOY - dt.timedelta(days=1)
+        self.maquina.in_service_on = hoy() - dt.timedelta(days=1)
         with self.assertRaises(DjangoValidationError):
             self.maquina.save()
 
@@ -240,14 +244,14 @@ class FichaDelEquipoTests(EquipoBase):
 
 class EventosDelEquipoTests(EquipoBase):
     def _evento(self, **datos):
-        datos.setdefault("date", HOY)
+        datos.setdefault("date", hoy())
         return register_event(AssetEvent(asset=self.maquina, **datos), self.user)
 
     def test_lo_que_cuesta_deja_su_gasto_el_dia_que_se_paga(self):
         """Una máquina a crédito no entra de golpe: entra cuota a cuota."""
         self.maquina.acquisition = ACQ_CREDIT
         self.maquina.save()
-        pago = HOY + dt.timedelta(days=40)
+        pago = hoy() + dt.timedelta(days=40)
         evento = self._evento(type=EVENT_INSTALMENT, date=pago, cost=Decimal("8500000"))
 
         gasto = ProjectExpense.objects.get()
@@ -271,7 +275,7 @@ class EventosDelEquipoTests(EquipoBase):
     def test_el_horometro_no_camina_hacia_atras(self):
         """Un horómetro no baja: si llega una lectura menor, es un error de tecleo."""
         self._evento(type=EVENT_HOURMETER, hourmeter=1200)
-        self._evento(type=EVENT_HOURMETER, hourmeter=900, date=HOY + dt.timedelta(days=1))
+        self._evento(type=EVENT_HOURMETER, hourmeter=900, date=hoy() + dt.timedelta(days=1))
         self.maquina.refresh_from_db()
         self.assertEqual(self.maquina.hourmeter, 1200)
 
@@ -289,7 +293,7 @@ class EventosDelEquipoTests(EquipoBase):
 
     def test_no_vence_antes_de_empezar(self):
         with self.assertRaises(DjangoValidationError):
-            self._evento(type=EVENT_SOAT, due_on=HOY - dt.timedelta(days=1))
+            self._evento(type=EVENT_SOAT, due_on=hoy() - dt.timedelta(days=1))
 
     def test_corregir_el_evento_corrige_su_gasto_sin_duplicarlo(self):
         evento = self._evento(type=EVENT_MAINTENANCE, cost=Decimal("450000"))
@@ -303,8 +307,8 @@ class VencimientosTests(EquipoBase):
     def _vence(self, maquina, tipo, dias, desde=None):
         return register_event(
             AssetEvent(
-                asset=maquina, type=tipo, date=desde or HOY,
-                due_on=(desde or HOY) + dt.timedelta(days=dias),
+                asset=maquina, type=tipo, date=desde or hoy(),
+                due_on=(desde or hoy()) + dt.timedelta(days=dias),
             ),
             self.user,
         )
@@ -320,7 +324,7 @@ class VencimientosTests(EquipoBase):
 
     def test_renovar_una_poliza_calla_la_anterior(self):
         """Avisar del SOAT viejo después de renovarlo sería ruido."""
-        viejo = HOY - dt.timedelta(days=360)
+        viejo = hoy() - dt.timedelta(days=360)
         self._vence(self.maquina, EVENT_SOAT, 365, desde=viejo)   # venció hace 5 días
         nuevo = self._vence(self.maquina, EVENT_SOAT, 10)
         proximos = proximos_vencimientos(dias=30)
@@ -368,7 +372,7 @@ class DotacionTests(Base):
 
     def entregar(self, **extra) -> PpeDelivery:
         datos = {"employee": self.juan, "item": "Botas con puntera", "size": "42",
-                 "delivered_on": HOY}
+                 "delivered_on": hoy()}
         datos.update(extra)
         return PpeDelivery.objects.create(created_by=self.user, **datos)
 
@@ -381,7 +385,7 @@ class DotacionTests(Base):
 
     def test_no_se_entrega_algo_manana(self):
         with self.assertRaises(DjangoValidationError):
-            self.entregar(delivered_on=HOY + dt.timedelta(days=1))
+            self.entregar(delivered_on=hoy() + dt.timedelta(days=1))
 
     def test_una_caja_se_reparte_entre_varios(self):
         """Seis pares de botas son una compra y seis entregas."""
@@ -399,7 +403,7 @@ class DotacionTests(Base):
         for trabajador in [self.juan, *otros]:
             PpeDelivery.objects.create(
                 employee=trabajador, item="Botas con puntera", size="42",
-                delivered_on=HOY, purchase_line=linea, created_by=self.user,
+                delivered_on=hoy(), purchase_line=linea, created_by=self.user,
             )
         self.assertEqual(linea.ppe_deliveries.count(), 4)
         self.assertEqual(Purchase.objects.count(), 1)
@@ -419,7 +423,7 @@ class DotacionTests(Base):
 
     def test_a_los_cuatro_meses_vuelve_a_aparecer(self):
         """El artículo 230 la manda tres veces al año: a los 120 días toca mirar."""
-        self.entregar(delivered_on=HOY - dt.timedelta(days=130))
+        self.entregar(delivered_on=hoy() - dt.timedelta(days=130))
         fila = next(f for f in pendientes(dias=120) if f["employee"] == self.juan.pk)
         self.assertEqual(fila["days_since"], 130)
 

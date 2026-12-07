@@ -19,9 +19,17 @@ from purchases.assets import (
 from .testing import TenantAPITestCase
 
 EQUIPOS = "assets/"
-# El reloj: el aviso cuenta los días que faltan contra hoy.
-HOY = timezone.localdate()
-VENCE_EN_15 = (HOY + dt.timedelta(days=15)).isoformat()
+def hoy() -> dt.date:
+    """El día de la empresa, preguntado cuando hace falta.
+
+    Como constante de módulo se calcularía al importar, cuando todavía no hay
+    zona horaria activada: a la una de la mañana en UTC, en Bogotá es ayer.
+    """
+    return timezone.localdate()
+
+
+def vence_en(dias: int) -> str:
+    return (hoy() + dt.timedelta(days=dias)).isoformat()
 
 
 class EquiposBase(TenantAPITestCase):
@@ -46,7 +54,7 @@ class EquiposBase(TenantAPITestCase):
         cls.maquina = Asset.objects.create(
             name="Retroexcavadora", brand="Caterpillar", model="420F",
             serial="CAT420F-0099", project=cls.obra, cost=Decimal("320000000"),
-            bought_on=HOY, created_by=cls.adm,
+            bought_on=hoy(), created_by=cls.adm,
         )
         cls.ajena = Asset.objects.create(
             name="Vibrocompactador", project=cls.otra_obra, created_by=cls.adm
@@ -216,7 +224,7 @@ class EquiposApiTests(EquiposBase):
     def test_avisa_de_lo_que_vence_pronto(self):
         self.client.post(
             self.eventos(),
-            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
+            {"type": EVENT_SOAT, "date": hoy().isoformat(), "due_on": vence_en(15)},
             format="json",
         )
         r = self.client.get(self.url(f"{EQUIPOS}alerts/"))
@@ -228,7 +236,7 @@ class EquiposApiTests(EquiposBase):
     def test_el_supervisor_solo_recibe_los_avisos_de_su_obra(self):
         self.client.post(
             self.url(f"{EQUIPOS}{self.ajena.pk}/events/"),
-            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
+            {"type": EVENT_SOAT, "date": hoy().isoformat(), "due_on": vence_en(15)},
             format="json",
         )
         self.client.force_authenticate(self.sup)
@@ -237,7 +245,7 @@ class EquiposApiTests(EquiposBase):
     def test_de_una_maquina_dada_de_baja_no_se_avisa(self):
         self.client.post(
             self.eventos(),
-            {"type": EVENT_SOAT, "date": HOY.isoformat(), "due_on": VENCE_EN_15},
+            {"type": EVENT_SOAT, "date": hoy().isoformat(), "due_on": vence_en(15)},
             format="json",
         )
         self.client.patch(
@@ -252,7 +260,7 @@ class ProximoVencimientoTests(EquiposBase):
     def anotar(self, tipo, vence):
         return self.client.post(
             self.eventos(),
-            {"type": tipo, "date": HOY.isoformat(), "due_on": vence.isoformat()},
+            {"type": tipo, "date": hoy().isoformat(), "due_on": vence.isoformat()},
             format="json",
         )
 
@@ -262,13 +270,13 @@ class ProximoVencimientoTests(EquiposBase):
     def test_renovar_el_soat_cambia_el_proximo_vencimiento(self):
         """Antes se tomaba el `due_on` menor: el SOAT ya renovado seguía
         saliendo como el próximo vencimiento hasta que pasara su fecha."""
-        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=15))
-        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=380))
+        self.anotar(EVENT_SOAT, hoy() + dt.timedelta(days=15))
+        self.anotar(EVENT_SOAT, hoy() + dt.timedelta(days=380))
         self.assertEqual(self.ficha()["next_due"]["days_left"], 380)
 
     def test_entre_dos_tipos_manda_el_mas_cercano(self):
-        self.anotar(EVENT_SOAT, HOY + dt.timedelta(days=380))
-        self.anotar(EVENT_MAINTENANCE, HOY + dt.timedelta(days=5))
+        self.anotar(EVENT_SOAT, hoy() + dt.timedelta(days=380))
+        self.anotar(EVENT_MAINTENANCE, hoy() + dt.timedelta(days=5))
         proximo = self.ficha()["next_due"]
         self.assertEqual(proximo["type"], EVENT_MAINTENANCE)
         self.assertEqual(proximo["days_left"], 5)
@@ -288,7 +296,7 @@ class HistoriaDelSupervisorTests(EquiposBase):
             (EVENT_MAINTENANCE, {"cost": "450000", "notes": "Cambio de aceite"}),
         ):
             self.client.post(
-                self.eventos(), {"type": tipo, "date": HOY.isoformat(), **datos}, format="json"
+                self.eventos(), {"type": tipo, "date": hoy().isoformat(), **datos}, format="json"
             )
 
     def test_el_administrador_ve_las_cuotas(self):
