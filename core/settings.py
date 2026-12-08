@@ -178,7 +178,32 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "api.pagination.StandardPagination",
     "PAGE_SIZE": 25,
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "scan": "120/min", "geocode": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "30/min",
+        "scan": "120/min",
+        "geocode": "30/min",
+        # Ingreso: ver api/throttling.py. Por IP queda holgado para una oficina
+        # entera; por usuario, apretado, que es donde se prueba contraseñas.
+        "login_ip": os.getenv("DJANGO_LOGIN_RATE_IP", "20/min"),
+        "login_usuario": os.getenv("DJANGO_LOGIN_RATE_USER", "5/min"),
+    },
+}
+
+# ───────────────── Caché ─────────────────
+# El tope de intentos de ingreso se cuenta aquí. En desarrollo basta la memoria
+# del proceso; con varios procesos (gunicorn) cada uno llevaría su propia cuenta
+# y el tope real sería el doble o el triple, así que en producción se apunta a
+# Redis con DJANGO_REDIS_URL.
+_REDIS_URL = os.getenv("DJANGO_REDIS_URL", "")
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": _REDIS_URL}
+        if _REDIS_URL
+        else {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "erp-global",
+        }
+    )
 }
 
 SIMPLE_JWT = {
