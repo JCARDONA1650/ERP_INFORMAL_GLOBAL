@@ -12,6 +12,8 @@ import {
   PayType,
   RateEntry,
 } from '../../core/employees/employees.service';
+import { LegalService } from '../../core/legal/legal.service';
+import { readPath } from '../../core/legal/legal.models';
 import { CompanyService } from '../../core/tenant/company.service';
 import { Page } from '../../core/models/page';
 import { apiErrorMessage } from '../../core/util/http-error';
@@ -35,6 +37,7 @@ export class EmployeesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(EmployeesService);
   private readonly companies = inject(CompanyService);
+  private readonly legal = inject(LegalService);
 
   protected readonly money = formatMoney;
   protected readonly data = signal<Page<Employee> | null>(null);
@@ -85,6 +88,33 @@ export class EmployeesPage implements OnInit {
   /** La nómina formal solo existe en Colombia: en EE. UU. estos campos estorban. */
   protected readonly esColombia = computed(() => this.companies.current()?.country === 'CO');
 
+  /**
+   * El salario mínimo vigente, para avisar cuando el contrato queda por debajo.
+   *
+   * No se bloquea: hay contratos de tiempo parcial y aprendices que cobran
+   * menos y son legales. Pero tampoco se guarda en silencio, como pasaba antes:
+   * el error aparecía quince días después, al intentar cerrar la nómina.
+   */
+  protected readonly smmlv = signal<number | null>(null);
+  /** Lo tecleado en el formulario. Un `computed` no ve los cambios de un
+   * control reactivo: sin esta copia, el aviso se quedaba colgado al cambiar
+   * el tipo de contrato sin tocar el salario. */
+  private readonly loTecleado = signal<Partial<ReturnType<EmployeesPage['snapshot']>>>({});
+  protected readonly salarioBajo = computed(() => {
+    const minimo = this.smmlv();
+    const v = this.loTecleado();
+    const salario = Number(v.monthly_salary);
+    if (!minimo || !salario || Number.isNaN(salario)) return false;
+    // El aprendiz tiene su propia tabla y el integral va muy por encima: ni uno
+    // ni otro se comparan contra el mínimo.
+    if (v.contract_type === 'aprendiz' || v.integral_salary) return false;
+    return salario < minimo;
+  });
+
+  private snapshot() {
+    return this.form.getRawValue();
+  }
+
   protected readonly rateForm = this.fb.nonNullable.group({
     rate: this.fb.nonNullable.control<string | number>(''),
     effective_from: '',
@@ -92,6 +122,18 @@ export class EmployeesPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.form.valueChanges.subscribe(() => this.loTecleado.set(this.snapshot()));
+    if (this.esColombia()) {
+      const hoy = new Date().toISOString().slice(0, 10);
+      this.legal.load(hoy).subscribe({
+        next: (p) => {
+          const valor = Number(readPath(p.values, 'smmlv'));
+          this.smmlv.set(valor > 0 ? valor : null);
+        },
+        // Sin el valor legal simplemente no se avisa: la ficha sigue funcionando.
+        error: () => this.smmlv.set(null),
+      });
+    }
   }
 
   protected search(): void {

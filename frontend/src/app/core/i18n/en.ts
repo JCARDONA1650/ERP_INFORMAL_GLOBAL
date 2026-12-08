@@ -896,6 +896,14 @@ export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][]
   [/^Estás fuera de la zona de obra \(a (\d+) m; el máximo es (\d+) m\)\.$/, 'You are outside the site zone ({0} m away; the maximum is {1} m).'],
   [/^Ingreso registrado: (.+) a las (\d{2}:\d{2})\.$/, 'Clock-in recorded: {0} at {1}.'],
   [
+    /^(.+) ya tenía ingreso registrado a las (\d{2}:\d{2})\.$/,
+    '{0} already had a clock-in recorded at {1}.',
+  ],
+  [
+    /^(.+) ya tenía salida registrada a las (\d{2}:\d{2})\. Tiempo neto trabajado: (\d{2}:\d{2})\.$/,
+    '{0} already had a clock-out recorded at {1}. Net time worked: {2}.',
+  ],
+  [
     /^Salida registrada: (.+) a las (\d{2}:\d{2})\. Tiempo neto trabajado: (\d{2}:\d{2})\.$/,
     'Clock-out recorded: {0} at {1}. Net time worked: {2}.',
   ],

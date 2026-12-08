@@ -64,6 +64,13 @@
           Salario mensual
           <input type="number" step="1" min="0" formControlName="monthly_salary" />
         </label>
+        @if (salarioBajo()) {
+          <p class="alert alert--warn" role="status">
+            Por debajo del salario mínimo ({{ money(smmlv()!, 'COP') }}). Solo es válido si el
+            contrato es de tiempo parcial, y entonces se paga en proporción a la jornada
+            pactada. Se puede guardar, pero la nómina no se podrá cerrar sin confirmarlo.
+          </p>
+        }
         <label>
           Tipo de contrato
           <select formControlName="contract_type">

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Employee } from '../../core/employees/employees.service';
+import { signInAs } from '../../core/testing/tenant-spec';
 import { EmployeesPage } from './employees-page';
 
 /** Los campos de nómina formal van vacíos: esta empresa de prueba es de EE. UU. */
@@ -152,5 +153,74 @@ describe('EmployeesPage', () => {
     fixture.detectChanges();
     http.expectNone((r) => r.method === 'POST');
     expect(el.querySelector('[aria-label="Tarifas"] [role="alert"]')?.textContent).toContain('tarifa');
+  });
+});
+
+describe('EmployeesPage · salario por debajo del mínimo (Colombia)', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<EmployeesPage>;
+  let el: HTMLElement;
+
+  const CARLOS: Employee = {
+    id: 7, document_id: 'CC-1', full_name: 'Carlos Mejía', position: 'Oficial', pay_type: 'monthly',
+    hourly_rate: '0.00', daily_rate: '0.00', currency: 'COP', active: true,
+    contract_type: 'indefinido', monthly_salary: '1750905.00', integral_salary: false,
+    arl_risk_class: 'v', eps: '', afp: '', ccf: '', hire_date: null, termination_date: null,
+  };
+
+  const setup = () => {
+    TestBed.configureTestingModule({
+      imports: [EmployeesPage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    signInAs('Administrador', 'demo', 'CO');
+    fixture = TestBed.createComponent(EmployeesPage);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/employees/' && r.method === 'GET')
+      .flush({ count: 1, next: null, previous: null, results: [CARLOS] });
+    http.expectOne((r) => r.url.startsWith('/api/legal/parameters/'))
+      .flush({ values: { smmlv: '1750905' } });
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+  };
+
+  const escribirSalario = (valor: string) => {
+    const input = el.querySelector('input[formControlName="monthly_salary"]') as HTMLInputElement;
+    input.value = valor;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  afterEach(() => http.verify());
+
+  it('avisa al bajar el salario del mínimo, y deja guardar igual', () => {
+    setup();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Editar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Por debajo del salario mínimo');
+
+    escribirSalario('1500000');
+    expect(el.querySelector('.alert--warn')?.textContent).toContain('Por debajo del salario mínimo');
+    // Avisa, no bloquea: el tiempo parcial es legal.
+    const guardar = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Guardar') as HTMLButtonElement;
+    expect(guardar.disabled).toBe(false);
+
+    escribirSalario('1750905');
+    expect(el.querySelector('.alert--warn')).toBeNull();
+  });
+
+  it('no compara contra el mínimo al aprendiz', () => {
+    setup();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Editar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    escribirSalario('1000000');
+    expect(el.querySelector('.alert--warn')).not.toBeNull();
+
+    const tipo = el.querySelector('select[formControlName="contract_type"]') as HTMLSelectElement;
+    tipo.value = 'aprendiz';
+    tipo.dispatchEvent(new Event('change'));
+    escribirSalario('1000000');
+    expect(el.querySelector('.alert--warn')).toBeNull();
   });
 });

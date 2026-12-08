@@ -40,6 +40,13 @@
   color: #fca5a5;
 }
 
+/* Aviso que no bloquea: algo que revisar, no un error. */
+.alert--warn {
+  border-color: var(--accent);
+  background: rgba(201, 168, 76, 0.1);
+  color: var(--accent-hover);
+}
+
 .panel {
   margin-bottom: 1.25rem;
   padding: 1.1rem 1.2rem;

@@ -190,23 +190,40 @@ def register_scan(
         att.needs_review = True
 
     local = timezone.localtime(now).strftime("%H:%M")
+
+    def _hora(momento) -> str:
+        return timezone.localtime(momento).strftime("%H:%M")
+
     if action == "in":
         if att.check_in is None:
             att.check_in, att.check_in_source = now, source
             msg = f"Ingreso registrado: {employee.full_name} a las {local}."
         else:
-            msg = f"{employee.full_name} ya tenía ingreso registrado."
+            # La hora importa: es lo que deja ver si la marcación buena es la
+            # que ya estaba o si alguien marcó por otro.
+            msg = f"{employee.full_name} ya tenía ingreso registrado a las {_hora(att.check_in)}."
     else:
         if att.check_in is None:
             raise ScanError("No hay ingreso previo. Primero registra la entrada.")
         if att.check_out is None:
             att.check_out, att.check_out_source = now, source
-        att.save()
-        m = att.worked_minutes()
-        msg = (
-            f"Salida registrada: {employee.full_name} a las {local}. "
-            f"Tiempo neto trabajado: {m // 60:02d}:{m % 60:02d}."
-        )
+            att.save()
+            m = att.worked_minutes()
+            msg = (
+                f"Salida registrada: {employee.full_name} a las {local}. "
+                f"Tiempo neto trabajado: {m // 60:02d}:{m % 60:02d}."
+            )
+        else:
+            # La jornada ya estaba cerrada: no se toca. Antes se respondía
+            # «Salida registrada … a las HH:MM» con la hora de ahora, y el
+            # registro seguía con la de antes: el mensaje decía que había
+            # pasado algo que no pasó.
+            att.save()
+            m = att.worked_minutes()
+            msg = (
+                f"{employee.full_name} ya tenía salida registrada a las {_hora(att.check_out)}. "
+                f"Tiempo neto trabajado: {m // 60:02d}:{m % 60:02d}."
+            )
     if off_schedule:
         msg += " Quedó fuera de la jornada del proyecto y el supervisor la revisará."
     att.save()
