@@ -147,11 +147,16 @@ Entra como **`superadmin`** y ve a **`/_admin/empresas`**.
 
 ### 3.4 Lo que no debería dejar hacer
 
+**Todo esto, sobre «Constructora QA Global»**, que es la empresa de prueba que
+acabas de crear. **No lo hagas sobre Construandinas**: es la empresa con datos,
+y el resto de la guía liquida nómina sobre ella.
+
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 4.1 | Crear un administrador con un usuario que ya existe (`co.admin`) | Lo rechaza y **dice por qué**, sin dejar la empresa a medias |
-| 4.2 | En Construandinas, crea un **tercer** administrador | El plan Colombia Empresarial admite **2**. Al pasarte, avisa del tope y **no crea el usuario** |
-| 4.3 | Entra como `co.admin` y escribe a mano `/_admin/empresas` | **No entra**: el panel es solo de la plataforma |
+| 4.1 | En Constructora QA Global, crea un administrador con el usuario `co.admin`, que ya existe en la plataforma | Lo rechaza y **dice por qué**. La empresa no queda a medias y `co.admin` **sigue siendo solo de Construandinas** |
+| 4.2 | En Constructora QA Global, crea un **segundo** administrador | El plan Colombia Básico admite **uno**, y `qa.admin` ya lo ocupa. Avisa del tope, **no crea el usuario** y no enseña ninguna contraseña |
+| 4.3 | Cámbiale el plan a Colombia Empresarial y vuelve a intentarlo | Ahora **sí** lo crea: ese plan admite 2. El tope es del plan, no del panel |
+| 4.4 | Entra como `co.admin` y escribe a mano `/_admin/empresas` | **No entra**: el panel es solo de la plataforma |
 
 ---
 
