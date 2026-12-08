@@ -44,6 +44,12 @@ class ProjectSerializer(serializers.ModelSerializer):
     lunch_start = serializers.TimeField(write_only=True, required=False, allow_null=True)
     lunch_end = serializers.TimeField(write_only=True, required=False, allow_null=True)
 
+    # Lo que un Supervisor no tiene por qué ver. No tiene la pantalla de
+    # Proyectos, pero la respuesta traía el valor del contrato y se leía
+    # abriendo las herramientas del navegador: ocultarlo solo en la pantalla
+    # no es ocultarlo. Misma regla que en `employees/` y en `assets/`.
+    DINERO = ("contract_value", "contract_currency")
+
     class Meta:
         model = Project
         # qr_secret se omite a propósito: firma el QR y nunca sale por la API.
@@ -53,6 +59,16 @@ class ProjectSerializer(serializers.ModelSerializer):
             "lunch_start", "lunch_end", "site", "supervisors", "employees",
         ]
         read_only_fields = ["id", "slug"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        peticion = self.context.get("request")
+        if peticion is None:
+            return
+        empresa = getattr(peticion, "company", None)
+        if not user_has_role(peticion.user, ADMINISTRADOR, RRHH, company=empresa):
+            for campo in self.DINERO:
+                self.fields.pop(campo, None)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
