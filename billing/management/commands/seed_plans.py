@@ -41,7 +41,7 @@ PRESTACIONES_CO = [
 
 PLANES = [
     {
-        "code": "co-basico", "price": ("COP", "189000"), "name": "Colombia Básico", "country": "CO", "sort_order": 10,
+        "code": "co-basico", "price": ("COP", "139000"), "name": "Colombia Básico", "country": "CO", "sort_order": 10,
         "description": "Para una constructora pequeña que empieza.",
         "max_projects": 3, "max_supervisors": 3, "max_admins": 1, "max_hr_users": 1,
         "max_employees_total": 75, "max_employees_per_project": 25, "max_payrolls_per_month": 1,
@@ -49,7 +49,7 @@ PLANES = [
         "features": {"finance": True, "reports_pdf": True},
     },
     {
-        "code": "co-empresarial", "price": ("COP", "449000"), "name": "Colombia Empresarial", "country": "CO", "sort_order": 20,
+        "code": "co-empresarial", "price": ("COP", "399000"), "name": "Colombia Empresarial", "country": "CO", "sort_order": 20,
         "description": "Varias obras a la vez y nómina legal colombiana.",
         "max_projects": 10, "max_supervisors": 8, "max_admins": 2, "max_hr_users": 2,
         "max_employees_total": 300, "max_employees_per_project": 60, "max_payrolls_per_month": 2,
@@ -57,7 +57,7 @@ PLANES = [
         "features": {"finance": True, "reports_pdf": True},
     },
     {
-        "code": "co-corporativo", "price": ("COP", "890000"), "name": "Colombia Corporativo", "country": "CO", "sort_order": 30,
+        "code": "co-corporativo", "price": ("COP", "840000"), "name": "Colombia Corporativo", "country": "CO", "sort_order": 30,
         "description": "Sin tope de obras ni de personal.",
         "max_projects": None, "max_supervisors": None, "max_admins": 5, "max_hr_users": 5,
         "max_employees_total": None, "max_employees_per_project": None, "max_payrolls_per_month": 4,

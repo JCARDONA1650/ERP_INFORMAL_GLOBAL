@@ -21,9 +21,9 @@ const RESPUESTA = {
           currency: 'COP',
           price: {
             currency: 'COP',
-            monthly: '189000.00',
-            yearly: '1890000.00',
-            yearly_saving: '378000.00',
+            monthly: '139000.00',
+            yearly: '1390000.00',
+            yearly_saving: '278000.00',
             yearly_months_free: 2,
           },
           limits: [
@@ -106,10 +106,10 @@ describe('PublicPlans', () => {
 
   it('enseña la tarifa de lista y cambia a la anual sin recargar', () => {
     setup();
-    expect(texto()).toContain('COP 189.000');
+    expect(texto()).toContain('COP 139.000');
     expect(texto()).toContain('al mes');
     // El anual ya se insinúa desde el mensual: es la cifra que compara la gente.
-    expect(texto()).toContain('COP 1.890.000');
+    expect(texto()).toContain('COP 1.390.000');
 
     const anual = Array.from(el.querySelectorAll('.planes__periodo button')).find((b) =>
       b.textContent?.includes('Pago anual'),
@@ -117,8 +117,8 @@ describe('PublicPlans', () => {
     anual.click();
     fixture.detectChanges();
     expect(texto()).toContain('al año');
-    expect(texto()).toContain('COP 157.500'); // 1.890.000 / 12
-    expect(texto()).toContain('COP 378.000'); // lo que se ahorra
+    expect(texto()).toContain('COP 115.833'); // 1.390.000 / 12
+    expect(texto()).toContain('COP 278.000'); // lo que se ahorra
     http.expectNone('/api/plans/'); // el cambio es de pantalla, no otra consulta
   });
 

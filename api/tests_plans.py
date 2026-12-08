@@ -42,10 +42,10 @@ class PlanesPublicosTests(TestCase):
         )
         # El básico tiene tarifa de lista; el corporativo, a propósito, no.
         PlanPrice.objects.create(
-            plan=cls.co, currency="COP", interval="monthly", amount="189000.00"
+            plan=cls.co, currency="COP", interval="monthly", amount="139000.00"
         )
         PlanPrice.objects.create(
-            plan=cls.co, currency="COP", interval="yearly", amount="1890000.00"
+            plan=cls.co, currency="COP", interval="yearly", amount="1390000.00"
         )
         # Un precio en otra moneda no es el de este país: no se publica.
         PlanPrice.objects.create(
@@ -84,9 +84,9 @@ class PlanesPublicosTests(TestCase):
             plan["price"],
             {
                 "currency": "COP",
-                "monthly": "189000.00",
-                "yearly": "1890000.00",
-                "yearly_saving": "378000.00",
+                "monthly": "139000.00",
+                "yearly": "1390000.00",
+                "yearly_saving": "278000.00",
                 "yearly_months_free": 2,
             },
         )
