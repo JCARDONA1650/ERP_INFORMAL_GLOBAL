@@ -6,7 +6,7 @@ import { map } from 'rxjs/operators';
 
 import { API_URL } from '../config/api';
 import { Page } from '../models/page';
-import { AdminCompany, AdminSubscription, Overview, Plan, PlanPrice } from './billing.models';
+import { AdminCompany, AdminSubscription, AdminUser, Overview, Plan, PlanPrice } from './billing.models';
 
 const ADMIN = `${API_URL}/admin`;
 
@@ -61,6 +61,25 @@ export class AdminService {
 
   company(slug: string): Observable<AdminCompany> {
     return this.http.get<AdminCompany>(`${ADMIN}/companies/${slug}/`);
+  }
+
+  // ── administradores de la empresa ──
+
+  /**
+   * Una empresa recién creada no tiene a nadie dentro: su primer Administrador
+   * lo da de alta la plataforma. De ahí en adelante, ese Administrador crea al
+   * resto desde «Usuarios», dentro de la empresa.
+   */
+  companyAdmins(slug: string): Observable<AdminUser[]> {
+    return this.http.get<AdminUser[]>(`${ADMIN}/companies/${slug}/admins/`);
+  }
+
+  createCompanyAdmin(slug: string, data: Record<string, string>): Observable<AdminUser> {
+    return this.http.post<AdminUser>(`${ADMIN}/companies/${slug}/admins/`, data);
+  }
+
+  resetCompanyAdminPassword(slug: string, userId: number): Observable<AdminUser> {
+    return this.http.post<AdminUser>(`${ADMIN}/companies/${slug}/admins/${userId}/reset-password/`, {});
   }
 
   // ── suscripción ──

@@ -4,12 +4,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { AdminService } from '../../core/billing/admin.service';
-import { AdminCompany, Plan } from '../../core/billing/billing.models';
+import { AdminCompany, AdminUser, Plan } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
 
-type Dialogo = 'crear' | 'plan' | 'renovar' | null;
+type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
 
 @Component({
   selector: 'app-admin-companies',
@@ -48,6 +48,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
                 <small class="muted">
                   /{{ c.slug }} · {{ c.members }} {{ c.members === 1 ? 'usuario' : 'usuarios' }}
                 </small>
+                @if (!c.admins) {
+                  <small class="sin-admin">Sin administrador: nadie puede entrar</small>
+                }
               </td>
               <td>{{ c.country }} · {{ c.currency }}</td>
               <td>
@@ -73,6 +76,15 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
                 {{ c.usage['max_employees_total'] === 1 ? 'trabajador' : 'trabajadores' }}
               </td>
               <td class="row-actions">
+                <button
+                  class="btn btn--sm"
+                  [class.btn--primary]="!c.admins"
+                  [class.btn--ghost]="c.admins"
+                  type="button"
+                  (click)="abrir('admins', c)"
+                >
+                  {{ c.admins ? 'Administradores' : 'Crear administrador' }}
+                </button>
                 <button class="btn btn--ghost btn--sm" type="button" (click)="abrir('plan', c)">
                   {{ c.subscription ? 'Cambiar plan' : 'Asignar plan' }}
                 </button>
@@ -160,6 +172,89 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
       </form>
     }
 
+    <!-- Contraseña temporal recién generada: se muestra una sola vez -->
+    @if (credencial(); as cred) {
+      <section class="panel credencial" data-dialogo role="status">
+        <h2>Contraseña temporal de {{ cred.username }}</h2>
+        <p class="muted">
+          Entrégala por un canal seguro. No se volverá a mostrar, y quien la reciba deberá
+          cambiarla al ingresar.
+        </p>
+        <p><code class="credencial__clave">{{ cred.password }}</code></p>
+        <div class="actions">
+          <button class="btn btn--ghost btn--sm" type="button" (click)="copiarClave()">
+            {{ copiada() ? 'Copiada' : 'Copiar' }}
+          </button>
+          <button class="btn btn--primary btn--sm" type="button" (click)="olvidarClave()">
+            Listo, ya la anoté
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- Administradores de la empresa -->
+    @if (dialogo() === 'admins' && seleccionada(); as c) {
+      <section class="panel" data-dialogo>
+        <h2>Administradores de {{ c.name }}</h2>
+        @if (admins().length) {
+          <ul class="admins">
+            @for (a of admins(); track a.id) {
+              <li>
+                <span>
+                  <strong>{{ a.username }}</strong>
+                  @if (a.first_name || a.last_name) {
+                    <small class="muted">{{ a.first_name }} {{ a.last_name }}</small>
+                  }
+                  @if (!a.is_active) {
+                    <small class="muted">Desactivado</small>
+                  } @else if (a.must_change_password) {
+                    <small class="muted">Aún no ha cambiado su contraseña temporal</small>
+                  }
+                </span>
+                <button class="btn btn--ghost btn--sm" type="button" (click)="restablecer(c, a)">
+                  Restablecer contraseña
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="alert">
+            Esta empresa no tiene ningún Administrador: está creada y con plan, pero no puede
+            entrar nadie. Crea el primero aquí; de ahí en adelante, él gestiona a los demás
+            desde «Usuarios».
+          </p>
+        }
+
+        <form [formGroup]="adminForm" (ngSubmit)="crearAdmin()">
+          <h3>Nuevo administrador</h3>
+          <div class="field">
+            <label for="adm-username">Usuario</label>
+            <input id="adm-username" formControlName="username" autocomplete="off" maxlength="150" />
+            <small class="muted">Con el que inicia sesión. Es único en toda la plataforma.</small>
+          </div>
+          <div class="field">
+            <label for="adm-nombre">Nombre</label>
+            <input id="adm-nombre" formControlName="first_name" maxlength="150" />
+          </div>
+          <div class="field">
+            <label for="adm-apellido">Apellido</label>
+            <input id="adm-apellido" formControlName="last_name" maxlength="150" />
+          </div>
+          <div class="field">
+            <label for="adm-correo">Correo (opcional)</label>
+            <input id="adm-correo" type="email" formControlName="email" />
+          </div>
+          <p class="muted">Se generará una contraseña temporal que se mostrará una sola vez.</p>
+          <div class="actions">
+            <button class="btn btn--primary" type="submit" [disabled]="adminForm.invalid">
+              Crear administrador
+            </button>
+            <button class="btn btn--ghost" type="button" (click)="cerrar()">Cerrar</button>
+          </div>
+        </form>
+      </section>
+    }
+
     <!-- Renovar -->
     @if (dialogo() === 'renovar' && seleccionada(); as c) {
       <form class="panel" data-dialogo [formGroup]="renewForm" (ngSubmit)="renovar()">
@@ -192,6 +287,39 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | null;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+    }
+    .sin-admin {
+      display: block;
+      font-size: 12px;
+      color: var(--danger);
+    }
+    .admins {
+      list-style: none;
+      margin: 0 0 20px;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+    .admins li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .admins small {
+      display: block;
+      font-size: 12px;
+    }
+    .credencial__clave {
+      font-size: 18px;
+      letter-spacing: 1px;
+      user-select: all;
+    }
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
     }
     .badge--danger {
       border-color: var(--danger);
@@ -249,6 +377,17 @@ export class AdminCompanies implements OnInit {
     until: ['', Validators.required],
   });
 
+  protected readonly admins = signal<AdminUser[]>([]);
+  protected readonly credencial = signal<{ username: string; password: string } | null>(null);
+  protected readonly copiada = signal(false);
+
+  protected readonly adminForm = this.fb.nonNullable.group({
+    username: ['', Validators.required],
+    first_name: [''],
+    last_name: [''],
+    email: [''],
+  });
+
   ngOnInit(): void {
     this.cargar();
     this.api.plans().subscribe({ next: (p) => this.plans.set(p) });
@@ -264,20 +403,29 @@ export class AdminCompanies implements OnInit {
   /**
    * Propone el identificador a partir del nombre, mientras nadie lo haya
    * tecleado a mano: «Construcciones Andinas S.A.S.» → «construcciones-andinas».
+   *
+   * Se conserva el nombre entero mientras quepa en 40 caracteres, y se corta
+   * por palabras si no cabe. Antes se quedaba siempre con las dos primeras, y
+   * «Constructora QA Global» acababa en `/constructora-qa`, que no es la empresa:
+   * ese identificador va en la URL de todos sus usuarios y después no se cambia.
    */
   protected sugerirSlug(): void {
     const slug = this.companyForm.controls.slug;
     if (slug.dirty) return;
-    const propuesta = (this.companyForm.controls.name.value ?? '')
+    const palabras = (this.companyForm.controls.name.value ?? '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .split('-')
-      .slice(0, 2)
-      .join('-');
-    slug.setValue(propuesta, { emitEvent: false });
+      .filter(Boolean);
+    const propuesta: string[] = [];
+    for (const palabra of palabras) {
+      if (propuesta.length && [...propuesta, palabra].join('-').length > 40) break;
+      propuesta.push(palabra);
+    }
+    slug.setValue(propuesta.join('-'), { emitEvent: false });
   }
 
   protected abrir(dialogo: Exclude<Dialogo, null>, company?: AdminCompany): void {
@@ -303,6 +451,14 @@ export class AdminCompanies implements OnInit {
         start_date: hoy,
         end_date: dentroDeUnMes.toISOString().slice(0, 10),
         grace_days: company.subscription?.grace_days ?? 0,
+      });
+    }
+    if (dialogo === 'admins' && company) {
+      this.admins.set([]);
+      this.adminForm.reset({ username: '', first_name: '', last_name: '', email: '' });
+      this.api.companyAdmins(company.slug).subscribe({
+        next: (lista) => this.admins.set(lista),
+        error: (err: unknown) => this.error.set(apiErrorMessage(err)),
       });
     }
     if (dialogo === 'renovar' && company?.subscription) {
@@ -384,6 +540,62 @@ export class AdminCompanies implements OnInit {
       next: () => this.hecho(`${company.name} reactivada.`),
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),
     });
+  }
+
+  protected crearAdmin(): void {
+    const company = this.seleccionada();
+    if (!company) return;
+    const datos = this.adminForm.getRawValue();
+    this.api
+      .createCompanyAdmin(company.slug, { ...datos, username: datos.username.trim() })
+      .subscribe({
+        next: (usuario) => {
+          this.mostrarClave(usuario);
+          this.hecho(`${usuario.username} ya es Administrador de ${company.name}.`);
+        },
+        error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+      });
+  }
+
+  protected restablecer(company: AdminCompany, usuario: AdminUser): void {
+    if (
+      !confirm(
+        `¿Restablecer la contraseña de ${usuario.username}?\n\n` +
+          'Se generará una temporal que tendrá que cambiar al ingresar, y la actual dejará de servir.',
+      )
+    ) {
+      return;
+    }
+    this.api.resetCompanyAdminPassword(company.slug, usuario.id).subscribe({
+      next: (res) => {
+        this.mostrarClave(res);
+        this.hecho(`Contraseña temporal nueva para ${res.username}.`);
+      },
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
+  /** La contraseña temporal se ve una sola vez: no se guarda en ninguna parte. */
+  private mostrarClave(usuario: AdminUser): void {
+    if (!usuario.temp_password) return;
+    this.credencial.set({ username: usuario.username, password: usuario.temp_password });
+    this.copiada.set(false);
+  }
+
+  protected async copiarClave(): Promise<void> {
+    const cred = this.credencial();
+    if (!cred) return;
+    try {
+      await navigator.clipboard.writeText(cred.password);
+      this.copiada.set(true);
+    } catch {
+      this.copiada.set(false); // sin permiso de portapapeles: se copia a mano
+    }
+  }
+
+  protected olvidarClave(): void {
+    this.credencial.set(null);
+    this.copiada.set(false);
   }
 
   private hecho(mensaje: string): void {

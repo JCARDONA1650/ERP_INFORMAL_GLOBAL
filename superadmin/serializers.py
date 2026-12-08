@@ -3,7 +3,7 @@ from rest_framework import serializers
 from billing.models import Plan, PlanPrice, Subscription, SubscriptionEvent
 from core.constants import CURRENCY_CHOICES
 from billing.services import current_subscription, usage_for
-from tenants.models import Company
+from tenants.models import ROLE_ADMINISTRADOR, Company
 
 
 class PlanPriceSerializer(serializers.ModelSerializer):
@@ -36,6 +36,9 @@ class CompanySerializer(serializers.ModelSerializer):
     subscription = serializers.SerializerMethodField()
     usage = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
+    # Una empresa creada y con plan pero sin ningún Administrador no la puede
+    # usar nadie. El panel necesita saberlo para ofrecer el alta.
+    admins = serializers.SerializerMethodField()
     # La moneda sale del país si no se manda, igual que la zona horaria y el
     # idioma, que el modelo ya deja opcionales. Pedirla obligatoria hacía teclear
     # lo que ya se sabe y abría la puerta a una empresa de Florida que cobra en
@@ -49,9 +52,9 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "slug", "country", "currency", "timezone", "language",
             "tax_id", "address", "contact_email", "contact_phone", "active",
-            "created_at", "subscription", "usage", "members",
+            "created_at", "subscription", "usage", "members", "admins",
         ]
-        read_only_fields = ["id", "created_at", "subscription", "usage", "members"]
+        read_only_fields = ["id", "created_at", "subscription", "usage", "members", "admins"]
 
     def get_subscription(self, company) -> dict | None:
         suscripcion = current_subscription(company)
@@ -62,6 +65,9 @@ class CompanySerializer(serializers.ModelSerializer):
 
     def get_members(self, company) -> int:
         return company.memberships.filter(active=True).count()
+
+    def get_admins(self, company) -> int:
+        return company.memberships.filter(active=True, role=ROLE_ADMINISTRADOR).count()
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
@@ -119,3 +125,24 @@ class RenewSerializer(serializers.Serializer):
 
 class SuspendSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, max_length=200)
+
+
+class CompanyAdminUserSerializer(serializers.Serializer):
+    """Alta del Administrador de una empresa, desde el panel de la plataforma.
+
+    Es la única forma de que un cliente recién creado pueda entrar: su primer
+    Administrador no se lo puede crear él mismo, porque todavía no hay nadie
+    dentro. De ahí en adelante, los usuarios los gestiona ese Administrador
+    desde «Usuarios».
+    """
+
+    username = serializers.CharField(max_length=150)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+
+    def validate_username(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Ingresa el nombre de usuario.")
+        return value
