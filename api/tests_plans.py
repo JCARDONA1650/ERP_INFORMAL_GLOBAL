@@ -40,9 +40,24 @@ class PlanesPublicosTests(TestCase):
             max_payrolls_per_month=1, allowed_regimes=["informal", "us_hourly"],
             features={"finance": True, "reports_pdf": True}, sort_order=40,
         )
+        # El básico tiene tarifa de lista; el corporativo, a propósito, no.
         PlanPrice.objects.create(
-            plan=cls.co, currency="COP", interval="monthly", amount="450000.00"
+            plan=cls.co, currency="COP", interval="monthly", amount="189000.00"
         )
+        PlanPrice.objects.create(
+            plan=cls.co, currency="COP", interval="yearly", amount="1890000.00"
+        )
+        # Un precio en otra moneda no es el de este país: no se publica.
+        PlanPrice.objects.create(
+            plan=cls.co, currency="USD", interval="monthly", amount="45.00"
+        )
+
+    def plan(self, code: str) -> dict:
+        for grupo in self.get()["countries"]:
+            for plan in grupo["plans"]:
+                if plan["code"] == code:
+                    return plan
+        raise AssertionError(f"No salió el plan {code}")
 
     def get(self):
         respuesta = self.client.get(self.url)
@@ -61,13 +76,28 @@ class PlanesPublicosTests(TestCase):
 
     # ── qué no puede salir ──
 
-    def test_no_publica_precios(self):
-        """La tarifa se acuerda al contratar, y lo cargado son cifras de prueba:
-        publicarlas sería anunciar un precio que nadie ha decidido."""
+    def test_publica_la_tarifa_de_lista_en_la_moneda_del_país(self):
+        """Quien mira decide si le sirve antes de escribirnos, y para eso
+        necesita el precio. El anual son diez meses: dos de regalo."""
+        plan = self.plan("co-basico")
+        self.assertEqual(
+            plan["price"],
+            {
+                "currency": "COP",
+                "monthly": "189000.00",
+                "yearly": "1890000.00",
+                "yearly_saving": "378000.00",
+                "yearly_months_free": 2,
+            },
+        )
+
+    def test_un_plan_sin_tarifa_cargada_no_inventa_una(self):
+        self.assertIsNone(self.plan("co-corporativo")["price"])
+
+    def test_no_sale_el_precio_de_otra_moneda(self):
+        """El plan colombiano se cotiza en pesos aunque tenga una línea en dólares."""
         crudo = json.dumps(self.get())
-        self.assertNotIn("450000", crudo)
-        self.assertNotIn("price", crudo)
-        self.assertNotIn("amount", crudo)
+        self.assertNotIn("45.00", crudo)
 
     def test_no_dice_quién_está_suscrito(self):
         crudo = json.dumps(self.get())

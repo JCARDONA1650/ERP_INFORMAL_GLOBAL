@@ -5,17 +5,19 @@ plataforma —donde los planes se crean y se les ponen precios— es nuestro y n
 se enseña: quien contrata nos escribe, y somos nosotros quienes damos de alta
 la empresa, sus usuarios y la vigencia del plan.
 
-**No se publican precios.** La tarifa se acuerda al contratar, y lo que hay
-cargado en el sistema son cifras de demostración: publicarlas sería anunciar un
-precio que nadie ha decidido. Lo que sí se publica es **qué hace cada plan**,
-que es lo que deja a alguien saber si le sirve.
+**Se publica la tarifa de lista**, mensual y anual, en la moneda del país. El
+anual son diez meses: se pagan diez y se usan doce. No hay pasarela de pago —el
+alta la hacemos nosotros— así que el precio está aquí para que alguien decida
+si le sirve antes de escribirnos, no para cobrarlo.
+
+Un plan sin precio cargado no miente: sale como «Consultar».
 """
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from billing.models import Plan
+from billing.models import INTERVAL_MONTHLY, INTERVAL_YEARLY, Plan
 from payroll.models import REGIME_CHOICES
 from tenants.models import COUNTRY_CHOICES, COUNTRY_DEFAULTS
 
@@ -42,6 +44,7 @@ class PublicPlanSerializer(serializers.ModelSerializer):
 
     country_name = serializers.SerializerMethodField()
     currency = serializers.SerializerMethodField()
+    price = serializers.SerializerMethodField()
     limits = serializers.SerializerMethodField()
     regimes = serializers.SerializerMethodField()
     functions = serializers.SerializerMethodField()
@@ -50,7 +53,7 @@ class PublicPlanSerializer(serializers.ModelSerializer):
         model = Plan
         fields = [
             "code", "name", "description", "country", "country_name",
-            "currency", "limits", "regimes", "functions",
+            "currency", "price", "limits", "regimes", "functions",
         ]
 
     def get_country_name(self, plan) -> str:
@@ -59,6 +62,32 @@ class PublicPlanSerializer(serializers.ModelSerializer):
     def get_currency(self, plan) -> str:
         """En qué moneda factura y liquida ese país: la misma de la empresa."""
         return COUNTRY_DEFAULTS.get(plan.country, {}).get("currency", "")
+
+    def get_price(self, plan) -> dict | None:
+        """La tarifa de lista en la moneda del país, mensual y anual.
+
+        Si falta alguna de las dos no se publica ninguna: media tarifa confunde
+        más que ninguna, y la pantalla ya sabe decir «Consultar».
+        """
+        moneda = self.get_currency(plan)
+        importes = {
+            precio.interval: precio.amount
+            for precio in plan.prices.all()
+            if precio.currency == moneda
+        }
+        mensual, anual = importes.get(INTERVAL_MONTHLY), importes.get(INTERVAL_YEARLY)
+        if mensual is None or anual is None:
+            return None
+        doce_meses = mensual * 12
+        return {
+            "currency": moneda,
+            "monthly": str(mensual),
+            "yearly": str(anual),
+            # Lo que se ahorra quien paga el año de una vez, ya calculado: es la
+            # cifra por la que pregunta todo el mundo.
+            "yearly_saving": str(doce_meses - anual),
+            "yearly_months_free": int((doce_meses - anual) / mensual) if mensual else 0,
+        }
 
     def get_limits(self, plan) -> list[dict]:
         return [
@@ -91,7 +120,11 @@ class PublicPlanListView(APIView):
     authentication_classes = []
 
     def get(self, request):
-        planes = Plan.objects.filter(active=True).order_by("sort_order", "code")
+        planes = (
+            Plan.objects.filter(active=True)
+            .prefetch_related("prices")
+            .order_by("sort_order", "code")
+        )
         datos = PublicPlanSerializer(planes, many=True).data
 
         paises: list[dict] = []

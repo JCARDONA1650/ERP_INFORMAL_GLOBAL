@@ -5,6 +5,31 @@
  * Si una frase no está aquí, se muestra en español (nunca se rompe la pantalla).
  */
 export const EN_EXACT: Record<string, string> = {
+  // ── Planes públicos: la pantalla que mira quien todavía no es cliente ──
+  'Asistencia y nómina para empresas de construcción':
+    'Attendance and payroll for construction companies',
+  'No se pudieron cargar los planes. Vuelve a intentarlo en un momento.':
+    'Plans could not be loaded. Please try again in a moment.',
+  'Cada país tiene sus planes, porque cambian la moneda y la forma de liquidar la nómina. Elige el tuyo y mira qué incluye.':
+    'Each country has its own plans, because the currency and the way payroll is calculated change. Pick yours and see what it includes.',
+  'Periodicidad del pago': 'Billing period',
+  'Pago mensual': 'Pay monthly',
+  'Pago anual': 'Pay yearly',
+  '2 meses gratis': '2 months free',
+  'al mes': 'per month',
+  'al año': 'per year',
+  Consultar: 'Ask us',
+  Liquida: 'Calculates',
+  Incluye: 'Includes',
+  'Cómo se contrata': 'How to sign up',
+  'No hay pasarela de pago: escríbenos y nosotros damos de alta tu empresa, creamos los usuarios de cada rol y dejamos la vigencia del plan configurada. Tú entras y empiezas a trabajar.':
+    'There is no payment gateway: write to us and we set up your company, create the users for each role and leave the plan dates configured. You log in and start working.',
+  'Los precios son la tarifa de lista por empresa, sin impuestos, y no dependen de cuántas personas marquen: lo que cambia entre planes es el tope de obras, de personal y de nóminas al mes. Las cifras que ves en la demostración son de prueba y no son una oferta comercial.':
+    'Prices are the list rate per company, before tax, and do not depend on how many people clock in: what changes between plans is the cap on jobsites, headcount and payrolls per month. The figures you see in the demo are test data and are not a commercial offer.',
+  'Escribir por WhatsApp': 'Message us on WhatsApp',
+  'Escribir un correo': 'Send us an email',
+  '← Volver al ingreso': '← Back to sign in',
+  'Política de tratamiento de datos': 'Data protection policy',
   // ── Nómina formal de Colombia ──
   'Nómina formal': 'Statutory payroll',
   'Novedades de nómina': 'Payroll events',
@@ -894,6 +919,12 @@ export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][]
     'You are outside the site zone ({0} m away; the maximum is {1} m). The clock-in was not recorded.',
   ],
   [/^Estás fuera de la zona de obra \(a (\d+) m; el máximo es (\d+) m\)\.$/, 'You are outside the site zone ({0} m away; the maximum is {1} m).'],
+  [
+    /^Equivale a (.+) al mes: te ahorras (.+)\.$/,
+    'That is {0} per month: you save {1}.',
+  ],
+  [/^(.+) al año: dos meses de regalo\.$/, '{0} per year: two months free.'],
+  [/^Factura en (.+)$/, 'Billed in {0}'],
   [/^Ingreso registrado: (.+) a las (\d{2}:\d{2})\.$/, 'Clock-in recorded: {0} at {1}.'],
   [
     /^(.+) ya tenía ingreso registrado a las (\d{2}:\d{2})\.$/,

@@ -9,6 +9,17 @@ export interface PlanLimit {
   value: string;
 }
 
+/** Tarifa de lista del plan, en la moneda del país. */
+export interface PlanPublicPrice {
+  currency: string;
+  monthly: string;
+  yearly: string;
+  /** Lo que se ahorra quien paga el año de una vez. */
+  yearly_saving: string;
+  /** Ese ahorro contado en meses: «dos meses gratis». */
+  yearly_months_free: number;
+}
+
 export interface PublicPlan {
   code: string;
   name: string;
@@ -16,6 +27,8 @@ export interface PublicPlan {
   country: string;
   country_name: string;
   currency: string;
+  /** Nulo cuando todavía no tiene tarifa cargada: la pantalla dice «Consultar». */
+  price: PlanPublicPrice | null;
   limits: PlanLimit[];
   regimes: string[];
   functions: string[];

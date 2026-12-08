@@ -19,6 +19,13 @@ const RESPUESTA = {
           country: 'CO',
           country_name: 'Colombia',
           currency: 'COP',
+          price: {
+            currency: 'COP',
+            monthly: '189000.00',
+            yearly: '1890000.00',
+            yearly_saving: '378000.00',
+            yearly_months_free: 2,
+          },
           limits: [
             { label: 'Obras a la vez', value: '3' },
             { label: 'Trabajadores', value: '75' },
@@ -40,6 +47,7 @@ const RESPUESTA = {
           country: 'US',
           country_name: 'Estados Unidos',
           currency: 'USD',
+          price: null,
           limits: [{ label: 'Obras a la vez', value: '3' }],
           regimes: ['Estados Unidos por hora'],
           functions: [],
@@ -68,6 +76,10 @@ describe('PublicPlans', () => {
     el = fixture.nativeElement as HTMLElement;
   };
 
+  // `Intl` separa la moneda del número con un espacio duro: sin normalizarlo,
+  // buscar 'COP 189.000' no encuentra nada aunque la pantalla lo diga.
+  const texto = (nodo: HTMLElement = el) => (nodo.textContent ?? '').replace(/ /g, ' ');
+
   afterEach(() => http.verify());
 
   it('pide los planes a la ruta sin empresa: quien mira no tiene una', () => {
@@ -92,11 +104,31 @@ describe('PublicPlans', () => {
     expect(el.textContent).toContain('Informal (horas × tarifa)');
   });
 
-  it('no enseña precios: la tarifa se acuerda al contratar', () => {
+  it('enseña la tarifa de lista y cambia a la anual sin recargar', () => {
     setup();
-    const texto = el.textContent ?? '';
-    expect(texto).not.toMatch(/\$|COP\s*\d|USD\s*\d/);
-    expect(texto).toContain('La tarifa se acuerda al contratar');
+    expect(texto()).toContain('COP 189.000');
+    expect(texto()).toContain('al mes');
+    // El anual ya se insinúa desde el mensual: es la cifra que compara la gente.
+    expect(texto()).toContain('COP 1.890.000');
+
+    const anual = Array.from(el.querySelectorAll('.planes__periodo button')).find((b) =>
+      b.textContent?.includes('Pago anual'),
+    ) as HTMLButtonElement;
+    anual.click();
+    fixture.detectChanges();
+    expect(texto()).toContain('al año');
+    expect(texto()).toContain('COP 157.500'); // 1.890.000 / 12
+    expect(texto()).toContain('COP 378.000'); // lo que se ahorra
+    http.expectNone('/api/plans/'); // el cambio es de pantalla, no otra consulta
+  });
+
+  it('un plan sin tarifa cargada dice «Consultar» y no inventa un número', () => {
+    setup();
+    const tarjetaUs = Array.from(el.querySelectorAll('.plan')).find((a) =>
+      a.textContent?.includes('United States Basic'),
+    ) as HTMLElement;
+    expect(texto(tarjetaUs)).toContain('Consultar');
+    expect(texto(tarjetaUs)).not.toMatch(/USD\s*\d/);
   });
 
   it('dice que la empresa y los usuarios los damos de alta nosotros', () => {

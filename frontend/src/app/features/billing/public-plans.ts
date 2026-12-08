@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { PlanCountry, PublicPlansService } from '../../core/billing/public-plans.service';
+import { PlanCountry, PublicPlan, PublicPlansService } from '../../core/billing/public-plans.service';
+import { formatMoney } from '../../core/util/money';
+import { CONTACTO, correoUrl, whatsappUrl } from '../../core/config/contacto';
 import { AppFooter } from '../../shared/footer/app-footer';
 import { LangSwitch } from '../../shared/lang-switch/lang-switch';
 import { Logo } from '../../shared/logo/logo';
@@ -9,10 +11,11 @@ import { Logo } from '../../shared/logo/logo';
 /**
  * Los planes, públicos: la única pantalla que mira alguien de fuera.
  *
- * No lleva precios. La tarifa se acuerda al contratar y aquí se enseña **qué
- * hace cada plan**, que es lo que deja a alguien saber si le sirve. Quien se
- * decide nos escribe: la empresa, sus usuarios y la vigencia los damos de alta
- * nosotros.
+ * Lleva la **tarifa de lista** y qué hace cada plan, que es lo que deja a
+ * alguien saber si le sirve sin tener que preguntar. El anual son diez meses:
+ * se pagan diez y se usan doce. Quien se decide nos escribe —por WhatsApp o
+ * por correo—: no hay pasarela de pago, y la empresa, sus usuarios y la
+ * vigencia los damos de alta nosotros.
  */
 @Component({
   selector: 'app-public-plans',
@@ -43,6 +46,24 @@ import { Logo } from '../../shared/logo/logo';
           liquidar la nómina. Elige el tuyo y mira qué incluye.
         </p>
 
+        <div class="planes__periodo" role="group" aria-label="Periodicidad del pago">
+          <button
+            type="button"
+            [class.es-activo]="!anual()"
+            (click)="verMensual()"
+          >
+            Pago mensual
+          </button>
+          <button
+            type="button"
+            [class.es-activo]="anual()"
+            (click)="verAnual()"
+          >
+            Pago anual
+            <span class="planes__regalo">2 meses gratis</span>
+          </button>
+        </div>
+
         @for (pais of paises(); track pais.country) {
           <section class="planes__pais" [attr.aria-label]="pais.country_name">
             <h2>
@@ -55,6 +76,25 @@ import { Logo } from '../../shared/logo/logo';
                 <article class="panel plan">
                   <h3>{{ plan.name }}</h3>
                   <p class="muted">{{ plan.description }}</p>
+
+                  @if (plan.price; as precio) {
+                    <p class="plan__precio">
+                      <strong>{{ importe(plan) }}</strong>
+                      <span class="muted">{{ anual() ? 'al año' : 'al mes' }}</span>
+                    </p>
+                    @if (anual()) {
+                      <p class="muted plan__ahorro">
+                        Equivale a {{ mensualDelAnual(plan) }} al mes: te ahorras
+                        {{ ahorro(plan) }}.
+                      </p>
+                    } @else {
+                      <p class="muted plan__ahorro">
+                        {{ importeAnual(plan) }} al año: dos meses de regalo.
+                      </p>
+                    }
+                  } @else {
+                    <p class="plan__precio"><strong>Consultar</strong></p>
+                  }
 
                   <dl class="plan__topes">
                     @for (limite of plan.limits; track limite.label) {
@@ -89,13 +129,26 @@ import { Logo } from '../../shared/logo/logo';
         <section class="panel planes__contacto">
           <h2>Cómo se contrata</h2>
           <p>
-            La tarifa se acuerda al contratar. Escríbenos y nosotros damos de
-            alta tu empresa, creamos los usuarios de cada rol y dejamos la
-            vigencia del plan configurada: tú entras y empiezas a trabajar.
+            No hay pasarela de pago: escríbenos y nosotros damos de alta tu
+            empresa, creamos los usuarios de cada rol y dejamos la vigencia del
+            plan configurada. Tú entras y empiezas a trabajar.
           </p>
           <p class="muted">
-            Las cifras que ves en la demostración son de prueba y no son una
+            Los precios son la tarifa de lista por empresa, sin impuestos, y no
+            dependen de cuántas personas marquen: lo que cambia entre planes es
+            el tope de obras, de personal y de nóminas al mes. Las cifras que ves
+            en la demostración son de prueba y no son una
             oferta comercial.
+          </p>
+
+          <div class="planes__botones">
+            <a class="btn btn--primary" [href]="whatsapp" target="_blank" rel="noopener">
+              Escribir por WhatsApp
+            </a>
+            <a class="btn btn--ghost" [href]="correo">Escribir un correo</a>
+          </div>
+          <p class="muted planes__datos">
+            WhatsApp {{ telefono }} · {{ direccionCorreo }}
           </p>
         </section>
       }
@@ -109,6 +162,69 @@ import { Logo } from '../../shared/logo/logo';
     </main>
   `,
   styles: `
+    .planes__periodo {
+      display: inline-flex;
+      gap: 0.25rem;
+      margin: 0 0 1.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 0.45rem 1rem;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button.es-activo {
+        background: var(--accent);
+        color: #1b1b1b;
+        font-weight: 600;
+      }
+    }
+
+    .planes__regalo {
+      display: block;
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+
+    .plan__precio {
+      margin: 0.6rem 0 0.2rem;
+
+      strong {
+        font-size: 1.5rem;
+        letter-spacing: -0.01em;
+      }
+
+      span {
+        margin-left: 0.35rem;
+        font-size: 0.85rem;
+      }
+    }
+
+    .plan__ahorro {
+      margin: 0 0 0.8rem;
+      font-size: 0.8rem;
+    }
+
+    .planes__botones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 1rem;
+    }
+
+    .planes__datos {
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+    }
+
     .planes {
       max-width: 1040px;
       margin: 0 auto;
@@ -231,6 +347,61 @@ import { Logo } from '../../shared/logo/logo';
   `,
 })
 export class PublicPlans implements OnInit {
+  // El mensaje va escrito: quien escribe no tiene que explicar de dónde sale.
+  protected readonly whatsapp = whatsappUrl(
+    'Hola, vi los planes de ERP INFORMAL GLOBAL y quiero información para mi empresa.',
+  );
+  protected readonly correo = correoUrl(
+    'Información de planes · ERP INFORMAL GLOBAL',
+    [
+      'Hola:',
+      '',
+      'Vi los planes y quiero información para mi empresa.',
+      '',
+      'Empresa:',
+      'País:',
+      'Número de obras:',
+      'Número de trabajadores:',
+    ].join('\n'),
+  );
+  /**
+   * Mensual o anual. Arranca en mensual: es la cifra pequeña, la que deja
+   * seguir leyendo. El anual se enseña al lado, con lo que se ahorra.
+   */
+  protected readonly anual = signal(false);
+
+  protected verMensual(): void {
+    this.anual.set(false);
+  }
+
+  protected verAnual(): void {
+    this.anual.set(true);
+  }
+
+  protected importe(plan: PublicPlan): string {
+    const precio = plan.price;
+    if (!precio) return '';
+    return formatMoney(this.anual() ? precio.yearly : precio.monthly, precio.currency);
+  }
+
+  protected importeAnual(plan: PublicPlan): string {
+    return plan.price ? formatMoney(plan.price.yearly, plan.price.currency) : '';
+  }
+
+  /** Lo que sale el mes cuando se paga el año: la comparación que todo el mundo hace. */
+  protected mensualDelAnual(plan: PublicPlan): string {
+    const precio = plan.price;
+    if (!precio) return '';
+    return formatMoney(Number(precio.yearly) / 12, precio.currency);
+  }
+
+  protected ahorro(plan: PublicPlan): string {
+    return plan.price ? formatMoney(plan.price.yearly_saving, plan.price.currency) : '';
+  }
+
+  protected readonly telefono = CONTACTO.whatsappNacional;
+  protected readonly direccionCorreo = CONTACTO.correo;
+
   private readonly api = inject(PublicPlansService);
 
   protected readonly paises = signal<PlanCountry[]>([]);
