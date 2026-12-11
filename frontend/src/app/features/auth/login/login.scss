@@ -45,6 +45,19 @@
     width: 100%;
     margin-top: 0.5rem;
   }
+
+  &__planes {
+    margin: 1.1rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--muted);
+
+    a {
+      color: var(--accent);
+    }
+  }
 }
 
 .field {

@@ -15,19 +15,24 @@ import {
   suggestedRange,
 } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
+import { fechaCorta } from '../../core/util/fecha';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-period-list',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, PageHeader],
   templateUrl: './period-list.html',
 })
 export class PeriodList implements OnInit {
   protected readonly companies = inject(CompanyService);
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(PayrollService);
   private readonly projectsApi = inject(ProjectsService);
   private readonly billing = inject(BillingService);
@@ -87,9 +92,52 @@ export class PeriodList implements OnInit {
     const regime = this.form.controls.regime.value;
     this.esPrestacion.set(BENEFIT_REGIMES.includes(regime));
     const rango = suggestedRange(regime);
-    if (rango) {
-      this.form.patchValue({ start_date: rango[0], end_date: rango[1] });
+    if (!rango) return;
+    // Solo se propone mientras nadie haya tecleado las fechas a mano. Antes se
+    // pisaban sin avisar: quien escribía el semestre y después elegía
+    // «cesantías» veía crearse un periodo de todo el año sin saber por qué.
+    const inicio = this.form.controls.start_date;
+    const fin = this.form.controls.end_date;
+    if (inicio.dirty || fin.dirty) {
+      this.rangoPropuesto.set(rango);
+      return;
     }
+    this.rangoPropuesto.set(null);
+    this.form.patchValue({ start_date: rango[0], end_date: rango[1] });
+  }
+
+  /** El rango habitual de esa liquidación, cuando no se aplicó por respetar lo tecleado. */
+  protected readonly rangoPropuesto = signal<[string, string] | null>(null);
+
+  protected usarRangoPropuesto(): void {
+    const rango = this.rangoPropuesto();
+    if (!rango) return;
+    this.form.patchValue({ start_date: rango[0], end_date: rango[1] });
+    this.rangoPropuesto.set(null);
+  }
+
+  /** Borrar un periodo es del Administrador, como cerrar y reabrir. */
+  protected readonly puedeBorrar = computed(() => this.companies.hasAnyRole(['Administrador']));
+
+  protected borrar(p: PayrollPeriod): void {
+    // Con las fechas como se leen aquí, no como las guarda la base: el resto
+    // de la aplicación dice 01/07/2026, no 2026-07-01.
+    const rango = `${fechaCorta(p.start_date)} → ${fechaCorta(p.end_date)}`;
+    if (
+      !this.preguntar(
+        `¿Borrar la liquidación de ${REGIME_NAMES[p.regime] ?? p.regime} (${rango})?
+
+` +
+          'Está abierta y no se ha pagado nada con ella: se borra con su cálculo. ' +
+          'Esto no se puede deshacer.',
+      )
+    ) {
+      return;
+    }
+    this.api.remove(p.id).subscribe({
+      next: () => this.load(),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
   }
 
   protected applyFilter(): void {

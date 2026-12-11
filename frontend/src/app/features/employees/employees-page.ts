@@ -12,12 +12,23 @@ import {
   PayType,
   RateEntry,
 } from '../../core/employees/employees.service';
+import { LegalService } from '../../core/legal/legal.service';
+import { readPath } from '../../core/legal/legal.models';
 import { CompanyService } from '../../core/tenant/company.service';
 import { Page } from '../../core/models/page';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
+
+/**
+ * Piso legal del salario integral, en salarios mínimos: 10 más el 30 % de
+ * factor prestacional (CST art. 132). Es el respaldo si el parámetro legal no
+ * está cargado; el valor que manda es el de «Parámetros legales».
+ */
+const INTEGRAL_EN_SMMLV = 13;
 
 interface SimilarEmployee {
   id: number;
@@ -27,13 +38,16 @@ interface SimilarEmployee {
 
 @Component({
   selector: 'app-employees-page',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   templateUrl: './employees-page.html',
 })
 export class EmployeesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(EmployeesService);
   private readonly companies = inject(CompanyService);
+  private readonly legal = inject(LegalService);
 
   protected readonly money = formatMoney;
   protected readonly data = signal<Page<Employee> | null>(null);
@@ -84,6 +98,91 @@ export class EmployeesPage implements OnInit {
   /** La nómina formal solo existe en Colombia: en EE. UU. estos campos estorban. */
   protected readonly esColombia = computed(() => this.companies.current()?.country === 'CO');
 
+  /**
+   * El salario mínimo vigente, para avisar cuando el contrato queda por debajo.
+   *
+   * No se bloquea: hay contratos de tiempo parcial y aprendices que cobran
+   * menos y son legales. Pero tampoco se guarda en silencio, como pasaba antes:
+   * el error aparecía quince días después, al intentar cerrar la nómina.
+   */
+  protected readonly smmlv = signal<number | null>(null);
+  /**
+   * Cuántos salarios mínimos vale el piso del salario integral: 13 por ley
+   * (10 más el 30 % de factor prestacional, CST art. 132). Se lee de los
+   * parámetros legales, como todo lo demás, con la cifra de la norma de
+   * respaldo si no está cargada.
+   */
+  protected readonly integralEnSmmlv = signal(INTEGRAL_EN_SMMLV);
+  /**
+   * ¿El tope sigue siendo el de la ley? Si alguien lo cambió en «Parámetros
+   * legales», citar «10 más el 30 % del artículo 132» al lado de otra cifra es
+   * citar una norma que ya no es la que se está aplicando.
+   */
+  protected readonly topeEsElDeLaLey = computed(
+    () => this.integralEnSmmlv() === INTEGRAL_EN_SMMLV,
+  );
+  /** Lo tecleado en el formulario. Un `computed` no ve los cambios de un
+   * control reactivo: sin esta copia, el aviso se quedaba colgado al cambiar
+   * el tipo de contrato sin tocar el salario. */
+  private readonly loTecleado = signal<Partial<ReturnType<EmployeesPage['snapshot']>>>({});
+  /**
+   * Contra qué mínimo se mide este contrato.
+   *
+   * El integral tiene el suyo, y es otro: 13 SMMLV. Darlo por bueno porque «el
+   * integral va muy por encima del mínimo» confunde la regla con la garantía.
+   * Un integral de 1.500.000 no es un salario alto: es un contrato inválido, y
+   * como tal se liquida sin prima ni cesantías. Paga de menos y, hasta ahora,
+   * la ficha lo guardaba sin decir nada.
+   *
+   * El aprendiz sigue fuera: tiene su propia tabla.
+   */
+  protected readonly minimoAplicable = computed(() => {
+    const minimo = this.smmlv();
+    const v = this.loTecleado();
+    if (!minimo || v.contract_type === 'aprendiz') return null;
+    return v.integral_salary ? minimo * this.integralEnSmmlv() : minimo;
+  });
+
+  protected readonly esIntegral = computed(() => !!this.loTecleado().integral_salary);
+
+  protected readonly salarioBajo = computed(() => {
+    const minimo = this.minimoAplicable();
+    const salario = Number(this.loTecleado().monthly_salary);
+    if (!minimo || !salario || Number.isNaN(salario)) return false;
+    return salario < minimo;
+  });
+
+  /**
+   * Cómo se le paga, en la lista.
+   *
+   * Hay tres formas de pago y la tabla solo conocía dos: quien cobra salario
+   * mensual salía como «Por día · COP 0 / día», que es una cifra falsa sobre
+   * la nómina de alguien. No afectaba al cálculo, pero quien abre esta
+   * pantalla no está leyendo el cálculo: está leyendo esto.
+   */
+  protected comoSePaga(e: Employee): string {
+    if (e.pay_type === 'hourly') return 'Por hora';
+    if (e.pay_type === 'monthly') return 'Mensual';
+    return 'Por día';
+  }
+
+  /** Lo que gana, con su unidad. Al Supervisor no le llega ninguna: dice «—». */
+  protected cuantoGana(e: Employee): string {
+    if (e.pay_type === 'hourly') {
+      return e.hourly_rate == null ? '—' : this.money(e.hourly_rate, e.currency);
+    }
+    if (e.pay_type === 'monthly') {
+      return e.monthly_salary == null
+        ? '—'
+        : `${this.money(e.monthly_salary, e.currency)} / mes`;
+    }
+    return e.daily_rate == null ? '—' : `${this.money(e.daily_rate, e.currency)} / día`;
+  }
+
+  private snapshot() {
+    return this.form.getRawValue();
+  }
+
   protected readonly rateForm = this.fb.nonNullable.group({
     rate: this.fb.nonNullable.control<string | number>(''),
     effective_from: '',
@@ -91,6 +190,20 @@ export class EmployeesPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.form.valueChanges.subscribe(() => this.loTecleado.set(this.snapshot()));
+    if (this.esColombia()) {
+      const hoy = new Date().toISOString().slice(0, 10);
+      this.legal.load(hoy).subscribe({
+        next: (p) => {
+          const valor = Number(readPath(p.values, 'smmlv'));
+          this.smmlv.set(valor > 0 ? valor : null);
+          const integral = Number(readPath(p.values, 'topes.salario_integral_smmlv'));
+          if (integral > 0) this.integralEnSmmlv.set(integral);
+        },
+        // Sin el valor legal simplemente no se avisa: la ficha sigue funcionando.
+        error: () => this.smmlv.set(null),
+      });
+    }
   }
 
   protected search(): void {
@@ -209,6 +322,21 @@ export class EmployeesPage implements OnInit {
 
   // ───────── activar / desactivar ─────────
   protected toggleActive(e: Employee): void {
+    // Desactivar a un trabajador lo saca de la marcación y de los periodos
+    // nuevos, y libera su cupo del plan: se pregunta, como en obras y
+    // proveedores. Reactivarlo no quita nada y no se pregunta.
+    if (
+      e.active &&
+      !this.preguntar(
+        `¿Desactivar a ${e.full_name}?
+
+` +
+          'Deja de aparecer para marcar y en los periodos nuevos. ' +
+          'Su historial se conserva y se puede volver a activar.',
+      )
+    ) {
+      return;
+    }
     this.api.setActive(e.id, !e.active).subscribe({
       next: (updated) =>
         this.data.update((d) =>

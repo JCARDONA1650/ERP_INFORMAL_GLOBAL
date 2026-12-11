@@ -108,6 +108,8 @@ export interface PayrollLine {
   employer_cost: string;
   /** Avisos del cálculo: no bloquean el pago, lo señalan. */
   warnings: string[];
+  /** El contrato paga menos del mínimo legal del país. */
+  below_minimum?: boolean;
   concepts: LineConcept[];
 }
 
@@ -163,12 +165,31 @@ export class PayrollService {
     return this.http.post<PayrollPeriodDetail>(`${this.base}/periods/${id}/recalculate/`, {});
   }
 
-  close(id: number): Observable<PayrollPeriodDetail> {
-    return this.http.post<PayrollPeriodDetail>(`${this.base}/periods/${id}/close/`, {});
+  /**
+   * Cierra el periodo.
+   *
+   * Con `confirmBelowMinimum` se cierra aunque haya contratos por debajo del
+   * salario mínimo: el servidor devuelve 409 la primera vez, con los nombres,
+   * y quien cierra tiene que responder por ello.
+   */
+  close(id: number, confirmBelowMinimum = false): Observable<PayrollPeriodDetail> {
+    return this.http.post<PayrollPeriodDetail>(`${this.base}/periods/${id}/close/`, {
+      confirm_below_minimum: confirmBelowMinimum,
+    });
   }
 
   reopen(id: number): Observable<PayrollPeriodDetail> {
     return this.http.post<PayrollPeriodDetail>(`${this.base}/periods/${id}/reopen/`, {});
+  }
+
+  /**
+   * Borra un periodo **abierto**. Uno cerrado no: el servidor responde 409.
+   *
+   * Crear un periodo con el régimen o las fechas equivocadas es fácil, y hasta
+   * ahora se quedaba en la lista para siempre.
+   */
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/periods/${id}/`);
   }
 
   adjust(lineId: number, amount: string, reason: string): Observable<PayrollLine> {

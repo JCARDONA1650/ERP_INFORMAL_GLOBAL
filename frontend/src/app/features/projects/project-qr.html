@@ -1,7 +1,9 @@
-<header class="page-head no-print">
-  <h1>QR de marcación</h1>
-  <p class="muted">El código cambia cada día. Muéstralo o imprímelo en la obra para que el personal marque.</p>
-</header>
+<div class="no-print">
+  <app-page-header
+    title="QR de obra"
+    subtitle="El código cambia cada día. Muéstralo o imprímelo en la obra para que el personal marque."
+  />
+</div>
 
 @if (error(); as message) {
   <p class="alert no-print" role="alert">{{ message }}</p>

@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Nómina</h1>
-  <p class="muted">Periodos de pago. Un periodo cerrado ya no se puede modificar.</p>
-</header>
+<app-page-header
+  title="Nómina"
+  subtitle="Periodos de pago. Un periodo cerrado ya no se puede modificar."
+/>
 
 <form class="panel form-row" [formGroup]="form" (ngSubmit)="create()">
   <label>
@@ -40,6 +40,15 @@
         <input type="checkbox" formControlName="posts_expense" />
         Cargarlo igualmente (si nunca se provisionó)
       </label>
+    </p>
+  }
+  @if (rangoPropuesto(); as rango) {
+    <p class="muted form-row__grow">
+      Esta liquidación se suele hacer del {{ rango[0] | date: 'dd/MM/yyyy' }} al
+      {{ rango[1] | date: 'dd/MM/yyyy' }}, pero se respetan las fechas que escribiste.
+      <button class="btn btn--ghost btn--sm" type="button" (click)="usarRangoPropuesto()">
+        Usar el rango habitual
+      </button>
     </p>
   }
   @if (createError(); as message) {
@@ -90,7 +99,12 @@
             }
           </td>
           <td>{{ p.closed_by ?? '—' }}</td>
-          <td><a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina', p.id)">Abrir</a></td>
+          <td class="row-actions">
+            <a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina', p.id)">Abrir</a>
+            @if (p.status === 'OPEN' && puedeBorrar()) {
+              <button class="btn btn--ghost btn--sm" type="button" (click)="borrar(p)">Borrar</button>
+            }
+          </td>
         </tr>
       } @empty {
         <tr><td colspan="6" class="empty">{{ loading() ? 'Cargando…' : 'No hay periodos.' }}</td></tr>

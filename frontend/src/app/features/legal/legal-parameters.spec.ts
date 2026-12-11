@@ -106,7 +106,7 @@ describe('LegalParametersPage', () => {
     req.flush({ saved: ['auxilio_transporte'], set: { id: 2, name: 'Demo 2026', effective_from: '2026-01-01', notes: '' } });
     http.expectOne((r) => r.method === 'GET').flush(RESPUESTA());
     fixture.detectChanges();
-    expect(el.querySelector('.alert--ok')?.textContent).toContain('Guardado');
+    expect(el.querySelector('.acciones__hecho')?.textContent).toContain('Guardado');
   });
 
   it('un valor mal escrito se marca en su campo y no se pierde el resto', () => {

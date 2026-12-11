@@ -1,43 +1,65 @@
-<a class="btn btn--ghost btn--sm" [routerLink]="companies.link('nomina')">← Periodos</a>
-
 @if (error(); as message) {
-  <p class="alert" style="margin-top: 1rem" role="alert">{{ message }}</p>
+  <p class="alert" role="alert">{{ message }}</p>
 }
 
 @if (period(); as p) {
-  <header class="page-head" style="margin-top: 1rem">
-    <h1>{{ p.start_date | date: 'dd/MM/yyyy' }} → {{ p.end_date | date: 'dd/MM/yyyy' }}</h1>
-    <p class="muted">
-      {{ p.project_name ?? 'Todos los proyectos' }} ·
+  <app-page-header
+    [title]="rango(p.start_date, p.end_date)"
+    [subtitle]="p.project_name ?? 'Todos los proyectos'"
+    [back]="{ label: 'Nómina', link: companies.link('nomina') }"
+  >
+    <ng-container meta>
+      <span class="badge">{{ regimeName(p.regime) }}</span>
       @if (p.status === 'OPEN') {
         <span class="badge badge--warn">Abierto</span>
       } @else {
         <span class="badge badge--ok">Cerrado</span>
-        por {{ p.closed_by }} el {{ p.closed_at | date: 'dd/MM/yyyy HH:mm' }}
+        <small class="muted">
+          por {{ p.closed_by }} el {{ p.closed_at | date: 'dd/MM/yyyy HH:mm' }}
+        </small>
       }
-    </p>
-  </header>
+      @if (p.is_benefit_settlement && !p.charges_finance) {
+        <span class="badge">No carga el costo a Finanzas</span>
+      }
+    </ng-container>
 
-  @if (isOpen()) {
-    <div class="form-row" style="margin-bottom: 1rem">
-      <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
-        {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}
+    <ng-container actions>
+      <!-- Lo que casi siempre hace falta es la tabla entera; los desprendibles
+           uno a uno solo cuando hay que repartirlos. -->
+      <button
+        class="btn btn--ghost"
+        type="button"
+        [disabled]="downloading() !== null"
+        (click)="downloadPayroll('pdf')"
+      >
+        {{ downloading() === 'nomina' ? 'Generando…' : 'Nómina (PDF)' }}
       </button>
-      @if (canClose() && !confirmingClose()) {
-        <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askClose()">
-          Cerrar periodo
+      @if (p.lines.length) {
+        <button
+          class="btn btn--ghost"
+          type="button"
+          [disabled]="downloading() !== null"
+          (click)="downloadBundle()"
+        >
+          {{ downloading() === 'zip' ? 'Generando…' : 'Desprendibles (.zip)' }}
         </button>
       }
-    </div>
-  }
-
-  @if (!isOpen() && canClose() && !confirmingReopen()) {
-    <div class="form-row" style="margin-bottom: 1rem">
-      <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askReopen()">
-        Reabrir periodo
-      </button>
-    </div>
-  }
+      @if (isOpen()) {
+        <button class="btn btn--primary" type="button" [disabled]="busy()" (click)="recalculate()">
+          {{ p.is_benefit_settlement ? 'Recalcular la liquidación' : 'Recalcular desde asistencia' }}
+        </button>
+        @if (canClose() && !confirmingClose()) {
+          <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askClose()">
+            Cerrar periodo
+          </button>
+        }
+      } @else if (canClose() && !confirmingReopen()) {
+        <button class="btn btn--ghost" type="button" [disabled]="busy()" (click)="askReopen()">
+          Reabrir periodo
+        </button>
+      }
+    </ng-container>
+  </app-page-header>
 
   @if (confirmingClose()) {
     <section class="panel" role="alertdialog" aria-labelledby="close-title">
@@ -52,8 +74,35 @@
         }
         Solo un Administrador puede reabrirlo.
       </p>
+
+      @if (bajoMinimo().length) {
+        <p class="alert" role="alert">
+          <strong>Hay salarios por debajo del mínimo legal.</strong>
+          Un periodo cerrado es el papel que dice lo que se pagó: esto solo es válido si
+          son contratos de tiempo parcial, y entonces se paga en proporción a la jornada
+          pactada. Un salario integral por debajo de su propio mínimo no entra en esa
+          excepción: no es válido, y se liquida como salario ordinario.
+        </p>
+        <ul class="bajo-minimo">
+          @for (nombre of bajoMinimo(); track nombre) {
+            <li>{{ nombre }}</li>
+          }
+        </ul>
+        <label class="check">
+          <input type="checkbox" [checked]="aceptaMinimo()" (change)="alternarMinimo()" />
+          Lo he revisado y es correcto: cierro el periodo así.
+        </label>
+      }
+
       <div class="form-row" style="margin-top: 0.75rem">
-        <button class="btn btn--danger" type="button" [disabled]="busy()" (click)="confirmClose()">Sí, cerrar periodo</button>
+        <button
+          class="btn btn--danger"
+          type="button"
+          [disabled]="busy() || (bajoMinimo().length > 0 && !aceptaMinimo())"
+          (click)="confirmClose()"
+        >
+          Sí, cerrar periodo
+        </button>
         <button class="btn btn--ghost" type="button" (click)="cancelClose()">Cancelar</button>
       </div>
     </section>
@@ -94,8 +143,13 @@
     <table>
       <thead>
         <tr>
-          <th>Trabajador</th><th class="num">Horas</th><th class="num">Días</th>
-          <th class="num">Tarifa/h</th><th class="num">Base</th><th class="num">Ajuste</th>
+          <th>Trabajador</th>
+          @if (porHoras()) {
+            <th class="num">Horas</th>
+            <th class="num">Tarifa/h</th>
+          }
+          <th class="num">Días</th>
+          <th class="num">Neto</th><th class="num">Ajuste</th>
           <th class="num">Total</th><th>Motivo del ajuste</th><th></th>
         </tr>
       </thead>
@@ -103,9 +157,11 @@
         @for (l of p.lines; track l.id) {
           <tr>
             <td>{{ l.employee.full_name }}</td>
-            <td class="num">{{ l.hours }}</td>
+            @if (porHoras()) {
+              <td class="num">{{ l.hours }}</td>
+              <td class="num">{{ money(l.hourly_rate, l.currency) }}</td>
+            }
             <td class="num">{{ l.days }}</td>
-            <td class="num">{{ money(l.hourly_rate, l.currency) }}</td>
             <td class="num">{{ money(l.base_amount, l.currency) }}</td>
             <td class="num">{{ money(l.adjustment, l.currency) }}</td>
             <td class="num"><strong>{{ money(l.total, l.currency) }}</strong></td>
@@ -124,13 +180,23 @@
                   {{ isExpanded(l.id) ? 'Ocultar cálculo' : 'Ver cálculo' }}
                 </button>
               }
+              <!-- También con el periodo abierto: el documento dice si lo está,
+                   y antes de cerrar es cuando se revisa que las cifras cuadren. -->
+              <button
+                class="btn btn--ghost btn--sm"
+                type="button"
+                [disabled]="printing() !== null"
+                (click)="downloadPayslip(l)"
+              >
+                {{ printing() === l.id ? 'Generando…' : 'Desprendible' }}
+              </button>
             </td>
           </tr>
 
           <!-- De dónde sale el pago: cantidad, tarifa e importe de cada partida. -->
           @if (isExpanded(l.id)) {
             <tr class="line-detail">
-              <td colspan="9">
+              <td [attr.colspan]="porHoras() ? 9 : 7">
                 <table class="concepts">
                   <thead>
                     <tr>

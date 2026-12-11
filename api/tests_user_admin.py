@@ -156,19 +156,55 @@ class UserAdminApiTests(TenantAPITestCase):
         r = self.client.post(url, {"current_password": "Clave-Hr-123", "new_password": "Clave-Hr-123"}, format="json")
         self.assertEqual(r.status_code, 400)
 
-    def test_usuario_suspendido_entra_pero_pierde_la_empresa(self):
-        """Tras suspenderlo, el inicio de sesión sigue funcionando (la cuenta es
-        global) pero la empresa desaparece de sus empresas y su API le responde 403."""
+    def test_usuario_suspendido_no_entra(self):
+        """Suspendido en su única empresa, ya no inicia sesión.
+
+        Antes entraba: la cuenta es global y seguía existiendo. No había fuga
+        —se quedaba sin ninguna empresa que abrir— pero su contraseña le seguía
+        sirviendo y nada le decía por qué no veía nada."""
         self.as_(self.adm)
         self.client.patch(f"{URL}{self.sup.pk}/", {"is_active": False}, format="json")
 
         r = self.login("sup", "Clave-Sup-123")
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data["user"]["companies"], [])
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("desactivado", str(r.data))
 
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
-        self.assertEqual(self.client.get("/api/t/demo/attendance/").status_code, 403)
-        self.client.credentials()
+        # Y al reactivarlo vuelve a entrar, con su empresa.
+        self.as_(self.adm)
+        self.client.patch(f"{URL}{self.sup.pk}/", {"is_active": True}, format="json")
+        r = self.login("sup", "Clave-Sup-123")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([c["slug"] for c in r.data["user"]["companies"]], ["demo"])
+
+    def test_el_super_admin_entra_aunque_no_tenga_membresias(self):
+        """No pertenece a ninguna empresa y entra igual: es el acceso de soporte."""
+        self.assertEqual(self.login("root", "Clave-Root-123").status_code, 200)
+
+    def test_el_ingreso_tiene_tope_de_intentos(self):
+        """Sin tope, probar contraseñas sale gratis. Se cuenta por usuario."""
+        for _ in range(5):
+            self.assertEqual(self.login("sup", "mala").status_code, 401)
+        self.assertEqual(self.login("sup", "mala").status_code, 429)
+        # Y el tope no se esquiva acertando la contraseña.
+        self.assertEqual(self.login("sup", "Clave-Sup-123").status_code, 429)
+        # Otro usuario sigue pudiendo entrar: el tope es suyo, no de todos.
+        cache.clear()
+        self.assertEqual(self.login("hr", "Clave-Hr-123").status_code, 200)
+
+    def test_el_tope_dice_cuanto_esperar_y_lo_dice_en_castellano(self):
+        """El texto de DRF («Solicitud fue regulada (throttled)…») no lo entiende nadie.
+
+        Y la espera que decía no era la misma que mostraba la pantalla. Ahora la
+        dicta el servidor, una sola vez, y el frontend la repite.
+        """
+        for _ in range(5):
+            self.login("sup", "mala")
+        r = self.login("sup", "mala")
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("Demasiados intentos", r.data["detail"])
+        self.assertNotIn("throttled", str(r.data).lower())
+        self.assertGreater(r.data["retry_after_seconds"], 0)
+        self.assertIn(str(r.data["retry_after_seconds"]), r.data["detail"])
 
     def test_cuenta_global_desactivada_no_puede_ingresar(self):
         """Desactivar la cuenta en sí (Super Admin / panel de Django) sí cierra el acceso."""

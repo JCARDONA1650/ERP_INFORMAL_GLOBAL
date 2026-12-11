@@ -9,7 +9,7 @@ import { LangSwitch } from '../lang-switch/lang-switch';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <footer class="app-footer">
-      <span>© 2026 ERP INFORMAL · Jorge Cardona · Ing. Sistemas</span>
+      <span>© 2026 ERP INFORMAL GLOBAL · Jorge Cardona · Ing. Sistemas</span>
       <a routerLink="/privacidad">Política de datos</a>
       <app-lang-switch />
     </footer>

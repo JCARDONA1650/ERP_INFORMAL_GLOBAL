@@ -1,9 +1,11 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-project-qr',
+  imports: [PageHeader],
   templateUrl: './project-qr.html',
   styleUrl: './project-qr.scss',
 })

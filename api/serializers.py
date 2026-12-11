@@ -65,6 +65,18 @@ class LoginSerializer(TokenObtainPairSerializer):
         except Exception:
             logger.warning("API: acceso fallido usuario=%s", attrs.get(self.username_field, ""))
             raise
+        # Quien ya no pertenece a ninguna empresa activa no entra. Antes la
+        # sesión se abría igual y la persona quedaba dentro, sin empresas que
+        # elegir y sin que nada le dijera por qué: no era una fuga, pero sí un
+        # usuario desactivado al que seguía sirviéndole su contraseña.
+        if not self.user.is_superuser and not companies_for(self.user).exists():
+            logger.warning(
+                "API: acceso de usuario sin empresa activa usuario=%s", self.user.get_username()
+            )
+            raise serializers.ValidationError(
+                "Tu usuario está desactivado o no pertenece a ninguna empresa activa. "
+                "Habla con el administrador de tu empresa."
+            )
         data["user"] = UserSerializer(self.user).data
         logger.info("API: acceso correcto usuario=%s", self.user.get_username())
         return data

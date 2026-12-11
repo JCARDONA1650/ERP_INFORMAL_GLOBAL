@@ -107,3 +107,83 @@
     }
   }
 }
+
+/* Aviso de soporte: el Super Admin tiene que notar que no está en su panel. */
+.shell__soporte {
+  margin: 0;
+  padding: 8px 16px;
+  background: #4a3a10;
+  color: #ffe9b0;
+  font-size: 13px;
+  border-bottom: 1px solid #6b5316;
+}
+
+/* ── Menú plegable ──
+   Plegado quedan 64 px: los iconos siguen orientando y la pantalla gana
+   sitio, que es lo que pedía quien trabaja en un portátil. */
+.shell__side nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.shell__plegar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 1rem;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.shell--plegado {
+  grid-template-columns: 64px minmax(0, 1fr);
+
+  .shell__side {
+    padding: 1.25rem 0.5rem;
+  }
+
+  .shell__brand-texto,
+  .shell__company,
+  .shell__etiqueta,
+  .shell__plegar-texto {
+    display: none;
+  }
+
+  .shell__brand,
+  .shell__plegar {
+    justify-content: center;
+  }
+
+  nav a {
+    justify-content: center;
+    padding: 0.6rem 0;
+  }
+}
+
+/* En móvil el menú ya es una barra horizontal: plegarlo no aporta. */
+@media (max-width: 720px) {
+  .shell__plegar {
+    display: none;
+  }
+
+  .shell--plegado {
+    grid-template-columns: 1fr;
+
+    .shell__etiqueta {
+      display: inline;
+    }
+  }
+}

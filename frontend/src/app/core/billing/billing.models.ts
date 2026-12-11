@@ -115,6 +115,21 @@ export interface AdminCompany {
   subscription: AdminSubscription | null;
   usage: Record<string, number>;
   members: number;
+  /** Cuántos Administradores activos tiene. En 0, nadie puede entrar. */
+  admins: number;
+}
+
+/** Administrador de una empresa, visto desde el panel de la plataforma. */
+export interface AdminUser {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  is_active: boolean;
+  must_change_password: boolean;
+  /** Solo viene al crearlo o al restablecer la clave; se muestra una vez. */
+  temp_password?: string;
 }
 
 export interface Overview {

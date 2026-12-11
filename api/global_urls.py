@@ -9,10 +9,13 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from . import views
 from .notifications import NotificationListView, NotificationReadView
+from .plans import PublicPlanListView
 from .users import ChangePasswordView
 
 urlpatterns = [
     path("health/", views.HealthView.as_view(), name="api-health"),
+    # Sin sesión: es lo que mira quien todavía no es cliente.
+    path("plans/", PublicPlanListView.as_view(), name="api-public-plans"),
     path("auth/login/", views.LoginView.as_view(), name="api-login"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="api-refresh"),
     path("auth/me/", views.MeView.as_view(), name="api-me"),

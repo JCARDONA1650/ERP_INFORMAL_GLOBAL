@@ -215,3 +215,44 @@ class ParametrosDeEstadosUnidosTests(TenantAPITestCase):
         valores = parameters_for("US", periodo.end_date, self.company)
         self.assertEqual(get_decimal(valores, "overtime.weekly_threshold_hours"), 35)
         self.assertEqual(UsHourlyRegime().code, REGIME_US_HOURLY)
+
+
+class VigenciaAMitadDeAnioTests(TenantAPITestCase):
+    """No todo cambia el 1 de enero: en Colombia la jornada y los recargos
+    cambian en julio, y eso tiene que poder registrarse."""
+
+    company_slug = "andinas"
+    company_country = "CO"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.rrhh = cls.make_user("rrhh-vig", RRHH)
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.rrhh)
+
+    def guardar(self, desde, valores):
+        return self.client.put(
+            self.url(RUTA), {"effective_from": desde, "values": valores}, format="json"
+        )
+
+    def test_un_juego_nuevo_continua_el_anterior_en_vez_de_empezar_vacio(self):
+        self.assertEqual(
+            self.guardar("2026-01-01", {"smmlv": "1000000", "jornada_semanal_horas": "48"})
+            .status_code,
+            201,
+        )
+        # En julio solo cambia la jornada: el salario mínimo tiene que seguir ahí.
+        self.assertEqual(
+            self.guardar("2026-07-16", {"jornada_semanal_horas": "42"}).status_code, 201
+        )
+
+        julio = self.client.get(f"{self.url(RUTA)}?date=2026-08-01").data["values"]
+        self.assertEqual(julio["jornada_semanal_horas"], "42")
+        self.assertEqual(julio["smmlv"], "1000000")
+
+        # Y lo de enero se queda como estaba: recalcular una quincena vieja da igual.
+        enero = self.client.get(f"{self.url(RUTA)}?date=2026-03-01").data["values"]
+        self.assertEqual(enero["jornada_semanal_horas"], "48")

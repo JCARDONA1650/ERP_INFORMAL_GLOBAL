@@ -214,14 +214,23 @@ describe('ProjectsPage', () => {
     listReq().flush(page([MONTEGO]));
   });
 
-  it('desactiva un proyecto sin borrarlo', () => {
+  it('desactiva un proyecto sin borrarlo, y antes pregunta', () => {
     setup();
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     btn('Desactivar').click();
+    expect(confirmar).toHaveBeenCalled();
     const req = http.expectOne('/api/projects/1/');
     expect(req.request.body).toEqual({ active: false });
     req.flush({ ...MONTEGO, active: false });
     fixture.detectChanges();
     expect(el.textContent).toContain('Inactivo');
+  });
+
+  it('si se cancela la pregunta, la obra sigue activa', () => {
+    setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    btn('Desactivar').click();
+    http.expectNone('/api/projects/1/');
   });
 
   it('muestra el mapa con la zona y permite elegir la política fuera de zona', () => {

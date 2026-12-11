@@ -117,6 +117,51 @@ class PrestacionesEnLaApiTests(TenantAPITestCase):
         self.assertEqual(partida["amount"], "675000.00")
         self.assertIn("180 días", partida["detail"])
 
+    def test_las_dos_que_se_cruzan_avisan_sin_importar_el_orden(self):
+        """El aviso de cruce se consulta al mostrar, no se guarda al calcular.
+
+        Guardado en la línea solo lo decía el periodo que se recalculara
+        después, y quien cerrara el primero sin volver a recalcularlo no lo
+        veía nunca.
+        """
+        otra = Project.objects.create(name="Remodelación Kennedy")
+        otra.employees.add(self.empleado)
+        primero = self.crear(regime=REGIME_CO_PRIMA, project=self.obra.pk).data["id"]
+        segundo = self.crear(regime=REGIME_CO_PRIMA, project=otra.pk).data["id"]
+        self.client.post(self.url(f"{PERIODOS}{primero}/recalculate/"))
+        self.client.post(self.url(f"{PERIODOS}{segundo}/recalculate/"))
+
+        for pid, obra in ((primero, "Remodelación Kennedy"), (segundo, "Torre Chapinero")):
+            datos = self.client.get(self.url(f"{PERIODOS}{pid}/")).data
+            avisos = " ".join(w for l in datos["lines"] for w in l["warnings"])
+            self.assertIn("También está en la liquidación", avisos)
+            self.assertIn(obra, avisos)
+
+    def test_avisa_aunque_la_otra_no_se_haya_recalculado(self):
+        """Una liquidación recién creada no ha pagado nada, pero va a cubrir a
+        la misma gente en cuanto alguien pulse «Recalcular»."""
+        otra = Project.objects.create(name="Remodelación Kennedy")
+        otra.employees.add(self.empleado)
+        primero = self.crear(regime=REGIME_CO_PRIMA, project=self.obra.pk).data["id"]
+        self.crear(regime=REGIME_CO_PRIMA, project=otra.pk)  # sin recalcular: vacía
+        self.client.post(self.url(f"{PERIODOS}{primero}/recalculate/"))
+
+        datos = self.client.get(self.url(f"{PERIODOS}{primero}/")).data
+        avisos = " ".join(w for l in datos["lines"] for w in l["warnings"])
+        self.assertIn("También está en la liquidación", avisos)
+        self.assertIn("Remodelación Kennedy", avisos)
+
+    def test_al_cruzarse_con_una_cerrada_no_manda_a_borrarla(self):
+        """Una cerrada no se puede borrar: mandar a hacerlo es mandar a algo
+        que el servidor va a negar."""
+        pid = self.crear(regime=REGIME_CO_PRIMA).data["id"]
+        self.client.post(self.url(f"{PERIODOS}{pid}/recalculate/"))
+        self.client.post(self.url(f"{PERIODOS}{pid}/close/"))
+        r = self.crear(regime=REGIME_CO_PRIMA, project=self.obra.pk)
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Está cerrada: si hay que rehacerla, reábrela", str(r.data))
+        self.assertNotIn("bórrala", str(r.data))
+
     def test_se_pueden_listar_solo_las_primas(self):
         self.crear(regime=REGIME_CO_PRIMA)
         self.client.post(

@@ -1,18 +1,20 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AdminService } from '../../core/billing/admin.service';
 import { AdminSubscription, Overview } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-admin-overview',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Resumen de la plataforma</h1>
-      <p class="muted">Empresas, planes y lo que está por vencer.</p>
-    </header>
+    <app-page-header
+      title="Resumen de la plataforma"
+      subtitle="Empresas, planes y lo que está por vencer."
+    />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>
@@ -58,7 +60,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
                 <tr>
                   <td>{{ s.company_slug }}</td>
                   <td>{{ s.plan_name }}</td>
-                  <td>{{ s.end_date }}</td>
+                  <td>{{ s.end_date | date: 'dd/MM/yyyy' }}</td>
                   <td>{{ dias(s) }}</td>
                   <td>
                     <a class="btn btn--ghost btn--sm" routerLink="/_admin/empresas">Gestionar</a>
@@ -90,7 +92,7 @@ import { apiErrorMessage } from '../../core/util/http-error';
                 <tr>
                   <td>{{ s.company_slug }}</td>
                   <td>{{ s.plan_name }}</td>
-                  <td>{{ s.end_date }}</td>
+                  <td>{{ s.end_date | date: 'dd/MM/yyyy' }}</td>
                   <td><span class="badge badge--danger">{{ estado(s) }}</span></td>
                   <td>
                     <a class="btn btn--ghost btn--sm" routerLink="/_admin/empresas">Reactivar</a>

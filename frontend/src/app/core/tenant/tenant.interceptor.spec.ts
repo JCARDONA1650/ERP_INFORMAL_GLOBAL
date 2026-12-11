@@ -72,4 +72,11 @@ describe('tenantInterceptor', () => {
     client.get('/api/projects/').subscribe();
     http.expectOne('/api/t/dos/projects/').flush([]);
   });
+
+  it('los avisos no cuelgan de la empresa: son de la persona', () => {
+    // Antes se reescribían a /api/t/<empresa>/notifications/ y respondían 404
+    // en cada carga de pantalla.
+    client.get('/api/notifications/').subscribe();
+    http.expectOne('/api/notifications/').flush({ results: [], unread: 0 });
+  });
 });

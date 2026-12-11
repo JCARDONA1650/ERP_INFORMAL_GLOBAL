@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Proyectos</h1>
-  <p class="muted">Los proyectos no se borran: se desactivan. La zona de obra define si una marcación queda dentro o fuera.</p>
-</header>
+<app-page-header
+  title="Proyectos"
+  subtitle="Los proyectos no se borran: se desactivan. La zona de obra define si una marcación queda dentro o fuera."
+/>
 
 <div class="form-row" style="margin-bottom: 1rem">
   <button class="btn btn--primary" type="button" (click)="openNew()">Nuevo proyecto</button>
@@ -26,10 +26,8 @@
       </label>
       <label>
         Moneda
-        <select formControlName="contract_currency">
-          <option value="USD">USD</option>
-          <option value="COP">COP</option>
-        </select>
+        <input type="text" formControlName="contract_currency" readonly />
+        <small class="muted">La de la empresa.</small>
       </label>
     </div>
 
@@ -156,7 +154,7 @@
           {{ s.full_name }}
         </label>
       } @empty {
-        <p class="muted">No hay usuarios con rol Supervisor. Créalos en el administrador y asígnales el grupo «Supervisor».</p>
+        <p class="muted">No hay usuarios con rol Supervisor. Créalos en «Usuarios» y dales ese rol.</p>
       }
     </fieldset>
 

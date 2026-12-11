@@ -11,6 +11,7 @@ from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR
 from billing.models import REGIME_INFORMAL, Plan, PlanPrice
 from billing.services import activate
 from projects.models import Project
+from tenants.models import ROLE_ADMINISTRADOR, Membership
 from workers.models import Employee
 
 from .testing import TenantAPITestCase
@@ -371,6 +372,119 @@ class PanelSuperAdminTests(TenantAPITestCase):
         self.assertEqual(ficha["subscription"]["plan_code"], "mini")
         self.assertEqual(ficha["usage"]["max_projects"], 1)
         self.assertEqual(ficha["members"], 1)
+
+    def test_una_empresa_nueva_nace_sin_administrador_y_se_le_puede_crear_el_primero(self):
+        """Era el agujero del panel: se creaba la empresa, se le asignaba plan y
+        no había forma de que entrara nadie sin ir a la consola."""
+        self.client.force_authenticate(self.root)
+        self.client.post(
+            f"{ADMIN}/companies/",
+            {"name": "Constructora Nueva", "slug": "nueva", "country": "CO"},
+            format="json",
+        )
+        ficha = self.client.get(f"{ADMIN}/companies/nueva/").data
+        self.assertEqual(ficha["admins"], 0)
+        self.assertEqual(self.client.get(f"{ADMIN}/companies/nueva/admins/").data, [])
+
+        alta = self.client.post(
+            f"{ADMIN}/companies/nueva/admins/",
+            {"username": "nueva.admin", "first_name": "Luz", "email": "luz@nueva.co"},
+            format="json",
+        )
+        self.assertEqual(alta.status_code, 201, alta.data)
+        temporal = alta.data["temp_password"]
+        self.assertTrue(temporal)
+        self.assertTrue(alta.data["must_change_password"])
+
+        # Queda como Administradora de esa empresa y de ninguna otra.
+        usuario = get_user_model().objects.get(username="nueva.admin")
+        membresias = Membership.objects.filter(user=usuario)
+        self.assertEqual([(m.company.slug, m.role, m.active) for m in membresias],
+                         [("nueva", ROLE_ADMINISTRADOR, True)])
+        self.assertEqual(self.client.get(f"{ADMIN}/companies/nueva/").data["admins"], 1)
+
+        # Y la contraseña temporal sirve para entrar de verdad.
+        self.client.force_authenticate(None)
+        entrada = self.client.post(
+            "/api/auth/login/", {"username": "nueva.admin", "password": temporal}, format="json"
+        )
+        self.assertEqual(entrada.status_code, 200, entrada.data)
+
+    def test_el_nombre_de_usuario_repetido_se_rechaza_con_400(self):
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/",
+            {"username": "adm"}, format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Ya existe", r.data["detail"])
+
+    def test_el_alta_del_administrador_respeta_el_cupo_del_plan(self):
+        self.client.force_authenticate(self.root)
+        activate(self.company, plan_pequeno(), start_date=HOY, end_date=HOY + dt.timedelta(days=30))
+        # El plan pequeño admite un solo Administrador, y `adm` ya lo ocupa.
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/",
+            {"username": "otro.admin"}, format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertFalse(get_user_model().objects.filter(username="otro.admin").exists())
+
+    def test_el_tope_se_lo_dice_al_super_admin_en_singular_y_con_la_salida(self):
+        """Lo lee quien **es** la plataforma: mandarle a contactarse consigo
+        mismo no le dice qué hacer, y «1 administradores» se lee como un error
+        de la aplicación justo cuando hay que creerle."""
+        self.client.force_authenticate(self.root)
+        activate(self.company, plan_pequeno(), start_date=HOY, end_date=HOY + dt.timedelta(days=30))
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/",
+            {"username": "otro.admin"}, format="json",
+        )
+        self.assertIn("1 administrador.", r.data["detail"])
+        self.assertNotIn("administradores", r.data["detail"])
+        self.assertNotIn("contacta al administrador de la plataforma", r.data["detail"].lower())
+        self.assertIn("Cámbiale el plan", r.data["detail"])
+        self.assertEqual(r.data["limit"], "max_admins")
+
+    def test_dos_empresas_no_pueden_llamarse_igual(self):
+        """En la lista del panel no se distinguen, y cada diálogo dice solo el
+        nombre: con dos iguales no se sabe a cuál se le está cambiando el plan."""
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/",
+            {"name": self.company.name.upper(), "slug": "otra-igual", "country": "CO"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn(f"/{self.company.slug}", str(r.data["name"]))
+
+    def test_solo_el_super_admin_da_de_alta_administradores(self):
+        self.client.force_authenticate(self.adm)
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/",
+            {"username": "colado"}, format="json",
+        )
+        self.assertEqual(r.status_code, 403)
+
+    def test_se_le_puede_poner_clave_nueva_al_administrador_que_perdio_la_suya(self):
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/{self.adm.pk}/reset-password/",
+            {}, format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.adm.refresh_from_db()
+        self.assertTrue(self.adm.check_password(r.data["temp_password"]))
+        self.assertTrue(r.data["must_change_password"])
+
+    def test_no_se_le_cambia_la_clave_a_quien_no_es_administrador_de_esa_empresa(self):
+        ajeno = self.make_user("ajeno", RRHH)
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/{ajeno.pk}/reset-password/",
+            {}, format="json",
+        )
+        self.assertEqual(r.status_code, 404, r.data)
 
     def test_el_resumen_avisa_de_lo_que_vence_y_de_lo_vencido(self):
         from django.utils import timezone

@@ -23,8 +23,12 @@ interface Pair {
 export class I18n implements OnDestroy {
   readonly lang = signal<Lang>(this.initial());
 
-  /** True si la persona eligió idioma alguna vez: su decisión manda sobre la empresa. */
-  private chosen = this.hasStoredLang();
+  /**
+   * Empresa activa. El idioma se recuerda **por empresa**: quien trabaja en una
+   * de Estados Unidos en inglés y en una colombiana en español no tiene por qué
+   * elegir de nuevo cada vez que cambia.
+   */
+  private scope: string | null = null;
 
   private observer?: MutationObserver;
   private textPairs = new WeakMap<Node, Pair>();
@@ -53,14 +57,15 @@ export class I18n implements OnDestroy {
   }
 
   set(lang: Lang): void {
-    this.chosen = true;
-    if (lang === this.lang()) return;
-    this.lang.set(lang);
+    // Se recuerda siempre, aunque ya se estuviera en ese idioma: elegir el que
+    // ya se ve también es una decisión, y evita que la empresa la pise después.
     try {
-      localStorage.setItem(STORAGE_KEY, lang);
+      localStorage.setItem(this.key(), lang);
     } catch {
       /* almacenamiento no disponible: el idioma solo dura la sesión */
     }
+    if (lang === this.lang()) return;
+    this.lang.set(lang);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
       this.applyAll();
@@ -70,14 +75,20 @@ export class I18n implements OnDestroy {
   /**
    * Idioma propio de la empresa (español en Colombia, inglés en Estados Unidos).
    *
-   * Es una propuesta, no una imposición: si la persona ya eligió idioma, se
-   * respeta su elección aunque entre a una empresa del otro país.
+   * Es una propuesta, no una imposición: si la persona ya eligió idioma **en
+   * esta empresa**, manda su elección. Lo que no se hereda es lo que eligió en
+   * otra: una empresa colombiana no tiene por qué abrir en inglés porque antes
+   * se estuviera mirando la de Estados Unidos.
    */
-  useDefault(lang: Lang): void {
-    if (this.chosen || lang === this.lang()) return;
-    this.lang.set(lang);
+  useDefault(lang: Lang, slug?: string): void {
+    this.scope = slug ?? null;
+    // Primero lo que eligió en esta empresa; luego lo que eligió antes de entrar
+    // a ninguna; y si no hay nada, el idioma del país de la empresa.
+    const destino = this.storedLang(this.key()) ?? this.storedLang(STORAGE_KEY) ?? lang;
+    if (destino === this.lang()) return;
+    this.lang.set(destino);
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = lang;
+      document.documentElement.lang = destino;
       this.applyAll();
     }
   }
@@ -199,12 +210,17 @@ export class I18n implements OnDestroy {
   }
 
   private initial(): Lang {
-    return this.storedLang() ?? 'es';
+    return this.storedLang(STORAGE_KEY) ?? 'es';
   }
 
-  private storedLang(): Lang | null {
+  /** Dónde se recuerda el idioma: por empresa, o suelto antes de entrar a una. */
+  private key(): string {
+    return this.scope ? `${STORAGE_KEY}.${this.scope}` : STORAGE_KEY;
+  }
+
+  private storedLang(key: string): Lang | null {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(key);
       if (saved === 'en' || saved === 'es') return saved;
     } catch {
       /* sin almacenamiento */
@@ -212,7 +228,4 @@ export class I18n implements OnDestroy {
     return null;
   }
 
-  private hasStoredLang(): boolean {
-    return this.storedLang() !== null;
-  }
 }

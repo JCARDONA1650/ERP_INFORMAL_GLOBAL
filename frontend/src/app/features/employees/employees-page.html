@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Trabajadores</h1>
-  <p class="muted">Los trabajadores no se borran: se desactivan. La tarifa cambia por fecha de vigencia.</p>
-</header>
+<app-page-header
+  title="Trabajadores"
+  subtitle="Los trabajadores no se borran: se desactivan. La tarifa cambia por fecha de vigencia."
+/>
 
 <form class="panel form-row" [formGroup]="filters" (ngSubmit)="search()">
   <label class="form-row__grow">
@@ -64,6 +64,24 @@
           Salario mensual
           <input type="number" step="1" min="0" formControlName="monthly_salary" />
         </label>
+        @if (salarioBajo()) {
+          @if (esIntegral()) {
+            <p class="alert alert--warn" role="status">
+              Por debajo del mínimo del salario integral ({{ money(minimoAplicable()!, 'COP') }} =
+              {{ integralEnSmmlv() }} SMMLV@if (topeEsElDeLaLey()) {<span>: 10 más el 30 % de
+              factor prestacional, artículo 132 del CST</span>} @else {<span>, según los
+              parámetros legales cargados</span>}). Un integral por debajo de ese tope no es
+              válido: se liquida como salario ordinario, con prima, cesantías y auxilio de
+              transporte. Se puede guardar, pero la nómina no se podrá cerrar sin confirmarlo.
+            </p>
+          } @else {
+            <p class="alert alert--warn" role="status">
+              Por debajo del salario mínimo ({{ money(smmlv()!, 'COP') }}). Solo es válido si el
+              contrato es de tiempo parcial, y entonces se paga en proporción a la jornada
+              pactada. Se puede guardar, pero la nómina no se podrá cerrar sin confirmarlo.
+            </p>
+          }
+        }
         <label>
           Tipo de contrato
           <select formControlName="contract_type">
@@ -189,8 +207,8 @@
           <td>{{ e.full_name }}</td>
           <td>{{ e.document_id ?? '—' }}</td>
           <td>{{ e.position || '—' }}</td>
-          <td>{{ e.pay_type === 'hourly' ? 'Por hora' : 'Por día' }}</td>
-          <td class="num">{{ e.pay_type === 'hourly' ? money(e.hourly_rate, e.currency) : money(e.daily_rate, e.currency) + ' / día' }}</td>
+          <td>{{ comoSePaga(e) }}</td>
+          <td class="num">{{ cuantoGana(e) }}</td>
           <td>
             @if (e.active) { <span class="badge badge--ok">Activo</span> } @else { <span class="badge">Inactivo</span> }
           </td>

@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Reportes</h1>
-  <p class="muted">Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora.</p>
-</header>
+<app-page-header
+  title="Reportes"
+  subtitle="Descarga en Excel o PDF. Cada descarga queda registrada en la bitácora."
+/>
 
 <div class="grid">
   <section class="panel" aria-labelledby="rep-att">
@@ -37,10 +37,7 @@
           <select formControlName="period">
             <option [ngValue]="null" disabled>Selecciona…</option>
             @for (p of periods(); track p.id) {
-              <option [ngValue]="p.id">
-                {{ p.start_date | date: 'dd/MM/yyyy' }} – {{ p.end_date | date: 'dd/MM/yyyy' }}
-                ({{ p.project_name ?? 'Todos' }}, {{ p.status === 'OPEN' ? 'abierto' : 'cerrado' }})
-              </option>
+              <option [ngValue]="p.id">{{ etiquetaPeriodo(p) }}</option>
             }
           </select>
         </label>
@@ -56,6 +53,10 @@
   }
 
   @if (canPayroll()) {
+    <!-- Las prestaciones sociales son colombianas: prima, cesantías e
+         intereses no existen en Estados Unidos. La certificación laboral sí,
+         y por eso queda fuera de esta condición. -->
+    @if (esColombia()) {
     <section class="panel" aria-labelledby="rep-ben">
       <h2 id="rep-ben">Prestaciones: provisionado y liquidado</h2>
       <form class="form-row" [formGroup]="benefits">
@@ -83,6 +84,7 @@
         <p class="alert" role="alert">{{ message }}</p>
       }
     </section>
+    }
 
     <section class="panel" aria-labelledby="rep-cer">
       <h2 id="rep-cer">Certificación laboral</h2>

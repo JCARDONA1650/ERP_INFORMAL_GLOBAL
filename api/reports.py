@@ -1,4 +1,6 @@
+import zipfile
 from datetime import date, timedelta
+from io import BytesIO
 
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -8,7 +10,7 @@ from rest_framework.views import APIView
 from accounts.roles import ADMINISTRADOR, RRHH, user_has_role
 from accounts.services import audit
 from finance.services import expenses_by_category, project_summary
-from payroll.models import PayrollPeriod
+from payroll.models import PayrollLine, PayrollPeriod
 from workers.models import Employee
 from projects.models import Project
 from projects.services import projects_for
@@ -25,12 +27,17 @@ from reports.exports import (
     to_pdf,
     to_xlsx,
 )
+from reports.payslip import payslip_for, to_payslip_pdf
 from reports.services import attendance_rows, benefits_balance_rows
 
 from .attendance import IsStaffRole
 from .permissions import IsAdministrador, IsBackoffice
 
 MAX_RANGE_DAYS = 366
+# Cada desprendible es un PDF propio y cada uno vuelve a llevar el logo dentro:
+# un lote de quinientos no es una descarga, es una petición que se cae a la
+# mitad y deja al usuario sin saber qué pasó.
+MAX_DESPRENDIBLES = 200
 CONTENT_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "pdf": "application/pdf",
@@ -66,6 +73,92 @@ class PayrollReportView(APIView):
         period = get_object_or_404(PayrollPeriod.objects.select_related("project"), pk=pk)
         response = _file_response(payroll_table(period), fmt)
         audit(request.user, "exportar", "PayrollPeriod", period.pk, f"nómina {fmt}")
+        return response
+
+
+class PayslipView(APIView):
+    """El desprendible de **un** trabajador, en PDF.
+
+    El reporte de nómina lleva a todo el mundo y por eso no se le puede
+    entregar a nadie. Esto es la hoja que sí se entrega: lo que se le pagó a
+    una persona, de dónde sale y con la firma de la empresa.
+
+    Va por línea y no por periodo + trabajador porque la línea ya es la pareja
+    de los dos, y el filtro de empresa la alcanza igual.
+    """
+
+    permission_classes = [IsBackoffice]
+
+    def get(self, request, pk):
+        line = get_object_or_404(
+            PayrollLine.objects.select_related("employee", "period", "period__project"), pk=pk
+        )
+        slip = payslip_for(line)
+        response = HttpResponse(to_payslip_pdf(slip), content_type=CONTENT_TYPES["pdf"])
+        response["Content-Disposition"] = f'attachment; filename="{slip.filename}.pdf"'
+        response["Cache-Control"] = "no-store"  # es el sueldo de una persona
+        audit(
+            request.user, "exportar", "PayrollLine", line.pk,
+            f"desprendible · {line.employee.full_name}",
+        )
+        return response
+
+
+class PayslipBundleView(APIView):
+    """Todos los desprendibles del periodo, cada uno en su PDF, dentro de un ZIP.
+
+    Un solo PDF con las treinta hojas se imprimiría de una vez, pero sería otra
+    vez el archivo que esto viene a evitar: uno que lleva el sueldo de todos y
+    que no se le puede reenviar a nadie. Separados, a cada quien se le manda el
+    suyo.
+    """
+
+    permission_classes = [IsBackoffice]
+
+    def get(self, request, pk):
+        period = get_object_or_404(PayrollPeriod.objects.select_related("project"), pk=pk)
+        lines = list(
+            period.lines.select_related("employee", "period", "period__project").order_by(
+                "employee__full_name"
+            )
+        )
+        if not lines:
+            raise serializers.ValidationError(
+                {"detail": "El periodo no tiene líneas todavía. Recalcula desde asistencia."}
+            )
+        if len(lines) > MAX_DESPRENDIBLES:
+            raise serializers.ValidationError(
+                {
+                    "detail": (
+                        f"El periodo tiene {len(lines)} trabajadores y el máximo por lote "
+                        f"son {MAX_DESPRENDIBLES}. Bájalos uno a uno desde la tabla."
+                    )
+                }
+            )
+
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+            usados: set[str] = set()
+            for line in lines:
+                slip = payslip_for(line)
+                nombre = f"{slip.filename}.pdf"
+                # Dos trabajadores que se llaman igual dan el mismo nombre de
+                # archivo, y uno se comería al otro sin avisar.
+                repetido = 2
+                while nombre in usados:
+                    nombre = f"{slip.filename}_{repetido}.pdf"
+                    repetido += 1
+                usados.add(nombre)
+                zip_file.writestr(nombre, to_payslip_pdf(slip))
+
+        archivo = f"desprendibles_{period.start_date:%Y%m%d}_{period.end_date:%Y%m%d}.zip"
+        response = HttpResponse(buffer.getvalue(), content_type="application/zip")
+        response["Content-Disposition"] = f'attachment; filename="{archivo}"'
+        response["Cache-Control"] = "no-store"  # son los sueldos de la obra entera
+        audit(
+            request.user, "exportar", "PayrollPeriod", period.pk,
+            f"desprendibles en lote · {len(lines)} trabajadores",
+        )
         return response
 
 

@@ -107,6 +107,14 @@ class CertificacionLaboralTests(TenantTestCase):
         self.assertIn("15/01/2026", texto)
         self.assertIn("Oficial de obra", texto)
 
+    def test_la_empresa_se_identifica_con_el_numero_de_su_pais(self):
+        """«NIT» es colombiano. En Estados Unidos el número es el EIN, y una
+        certificación que diga NIT allí no la acepta nadie."""
+        self.company.tax_id = "900.123.456-7"
+        self.company.save(update_fields=["tax_id"])
+        texto = " ".join(employment_certificate(self.ana, include_salary=False).paragraphs)
+        self.assertIn("NIT 900.123.456-7", texto)
+
     def test_el_salario_solo_sale_si_se_pide(self):
         sin = employment_certificate(self.ana, include_salary=False)
         self.assertNotIn("Salario mensual", dict(sin.facts))
@@ -129,3 +137,21 @@ class CertificacionLaboralTests(TenantTestCase):
 
     def test_se_genera_el_pdf(self):
         self.assertTrue(to_letter_pdf(employment_certificate(self.ana, include_salary=True)))
+
+
+class CertificacionEnEstadosUnidosTests(TenantTestCase):
+    """El número de la empresa no se llama igual en todas partes."""
+
+    company_slug = "ambugroup"
+    company_country = "US"
+
+    def test_dice_ein_y_no_nit(self):
+        self.company.tax_id = "59-1234567"
+        self.company.save(update_fields=["tax_id"])
+        empleado = Employee.objects.create(
+            full_name="Maria Lopez", document_id="US-002", pay_type=PAY_MONTHLY,
+            monthly_salary="4000", hire_date=dt.date(2026, 1, 15),
+        )
+        texto = " ".join(employment_certificate(empleado, include_salary=False).paragraphs)
+        self.assertIn("EIN 59-1234567", texto)
+        self.assertNotIn("NIT", texto)

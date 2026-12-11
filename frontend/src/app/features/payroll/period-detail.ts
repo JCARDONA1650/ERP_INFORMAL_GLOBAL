@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -9,20 +9,29 @@ import {
   LineConcept,
   PayrollLine,
   PayrollPeriodDetail,
+  PayrollRegime,
   PayrollService,
+  REGIME_NAMES,
 } from '../../core/payroll/payroll.service';
+import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
+import { I18n } from '../../core/i18n/i18n.service';
+import { nombreArchivo } from '../../core/util/nombre-archivo';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { saveBlob } from '../../core/util/download';
 import { formatMoney } from '../../core/util/money';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-period-detail',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   templateUrl: './period-detail.html',
 })
 export class PeriodDetail implements OnInit {
   protected readonly companies = inject(CompanyService);
   private readonly api = inject(PayrollService);
+  private readonly i18n = inject(I18n);
+  private readonly reports = inject(ReportsService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
 
@@ -37,8 +46,43 @@ export class PeriodDetail implements OnInit {
   protected readonly confirmingClose = signal(false);
   protected readonly confirmingReopen = signal(false);
   protected readonly adjusting = signal<PayrollLine | null>(null);
+  /** La línea cuyo desprendible se está generando, para no pedirlo dos veces. */
+  protected readonly printing = signal<number | null>(null);
+  /** Qué descarga del periodo está en curso: 'nomina' o 'zip'. */
+  protected readonly downloading = signal<string | null>(null);
   /** Líneas con el detalle del cálculo desplegado. */
   private readonly expanded = signal<ReadonlySet<number>>(new Set());
+
+  /**
+   * ¿El pago sale de horas? En la nómina mensual y en las prestaciones no, y
+   * entonces «Horas» y «Tarifa/h» solo enseñan ceros.
+   */
+  /**
+   * «1 dic. — 15 dic. 2026», con los meses del idioma de la pantalla.
+   *
+   * Antes tomaba el idioma del navegador, no el de la aplicación: en un Chrome
+   * en español, la cabecera de una empresa de Estados Unidos decía «7 dic —
+   * 13 dic 2026» con la pantalla entera en inglés. El mes abreviado es de las
+   * pocas fechas donde el idioma se ve.
+   */
+  protected rango(desde: string, hasta: string): string {
+    const locale = this.i18n.lang() === 'en' ? 'en-US' : 'es-CO';
+    const dia = (iso: string, conAnio = false) =>
+      new Date(`${iso}T00:00:00`).toLocaleDateString(locale, {
+        day: 'numeric',
+        month: 'short',
+        ...(conAnio ? { year: 'numeric' } : {}),
+      });
+    return `${dia(desde)} — ${dia(hasta, true)}`;
+  }
+
+  protected readonly regimeName = (code: string) =>
+    REGIME_NAMES[code as PayrollRegime] ?? code;
+
+  protected readonly porHoras = computed(() => {
+    const regime = this.period()?.regime;
+    return regime === 'informal' || regime === 'us_hourly';
+  });
 
   protected readonly isOpen = computed(() => this.period()?.status === 'OPEN');
   /** Solo el Administrador (o SuperAdmin) cierra: es irreversible. */
@@ -105,7 +149,20 @@ export class PeriodDetail implements OnInit {
     this.run(this.api.recalculate(Number(this.id())));
   }
 
+  /** Quién tiene el contrato por debajo del mínimo legal del país. */
+  protected readonly bajoMinimo = computed(() =>
+    (this.period()?.lines ?? [])
+      .filter((l: PayrollLine) => l.below_minimum)
+      .map((l: PayrollLine) => l.employee.full_name),
+  );
+  protected readonly aceptaMinimo = signal(false);
+
+  protected alternarMinimo(): void {
+    this.aceptaMinimo.update((v) => !v);
+  }
+
   protected askClose(): void {
+    this.aceptaMinimo.set(false);
     this.confirmingClose.set(true);
   }
 
@@ -115,7 +172,7 @@ export class PeriodDetail implements OnInit {
 
   protected confirmClose(): void {
     this.confirmingClose.set(false);
-    this.run(this.api.close(Number(this.id())));
+    this.run(this.api.close(Number(this.id()), this.aceptaMinimo()));
   }
 
   protected askReopen(): void {
@@ -129,6 +186,70 @@ export class PeriodDetail implements OnInit {
   protected confirmReopen(): void {
     this.confirmingReopen.set(false);
     this.run(this.api.reopen(Number(this.id())));
+  }
+
+  /**
+   * El desprendible de un trabajador, en PDF.
+   *
+   * No se bloquea la pantalla entera mientras se genera: en una quincena se
+   * bajan treinta seguidos y `busy()` haría esperar a cada uno por el anterior.
+   */
+  protected downloadPayslip(line: PayrollLine): void {
+    if (this.printing()) return;
+    this.printing.set(line.id);
+    this.error.set(null);
+    this.reports.payslip(line.id).subscribe({
+      next: (blob) => {
+        this.printing.set(null);
+        saveBlob(blob, `${this.archivo(`desprendible_${line.employee.full_name}`)}.pdf`);
+      },
+      error: (err: unknown) => {
+        this.printing.set(null);
+        this.error.set(apiErrorMessage(err, 'No se pudo generar el desprendible.'));
+      },
+    });
+  }
+
+  /**
+   * La nómina del periodo: el listado y lo que se paga, que es lo que casi
+   * siempre hace falta. Los desprendibles uno a uno son la otra cosa.
+   */
+  protected downloadPayroll(fmt: ReportFormat): void {
+    const id = Number(this.id());
+    this.descargar('nomina', this.reports.payroll(id, fmt), `nomina_${id}.${fmt}`);
+  }
+
+  /** Los desprendibles de todos, cada uno en su PDF, dentro de un ZIP. */
+  protected downloadBundle(): void {
+    const p = this.period();
+    if (!p) return;
+    this.descargar(
+      'zip',
+      this.reports.payslipBundle(Number(this.id())),
+      `desprendibles_${p.start_date}_${p.end_date}.zip`,
+    );
+  }
+
+  /** El nombre de la descarga, en el idioma de la pantalla. */
+  private archivo(base: string): string {
+    return nombreArchivo(base, this.i18n.lang() === 'en');
+  }
+
+  private descargar(que: string, request: Observable<Blob>, archivo: string): void {
+    if (this.downloading()) return;
+    this.downloading.set(que);
+    this.error.set(null);
+    request.subscribe({
+      next: (blob) => {
+        this.downloading.set(null);
+        const punto = archivo.lastIndexOf('.');
+        saveBlob(blob, this.archivo(archivo.slice(0, punto)) + archivo.slice(punto));
+      },
+      error: (err: unknown) => {
+        this.downloading.set(null);
+        this.error.set(apiErrorMessage(err, 'No se pudo generar la descarga.'));
+      },
+    });
   }
 
   protected openAdjust(line: PayrollLine): void {

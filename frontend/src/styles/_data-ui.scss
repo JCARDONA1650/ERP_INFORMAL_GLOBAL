@@ -1,16 +1,34 @@
 /* Estilos compartidos de pantallas de datos (nómina, finanzas): tablas, filtros, avisos. */
 .page-head {
-  margin-bottom: 1rem;
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border);
 
   h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.5rem;
+    margin: 0 0 0.3rem;
+    font-size: 1.45rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  /* Una línea larga de texto corrido cansa: se corta donde se lee bien. */
+  .muted {
+    max-width: 74ch;
+    font-size: 0.92rem;
   }
 }
 
 .muted {
   margin: 0;
   color: var(--muted);
+}
+
+/* Nota al pie de un bloque: explica sin competir con el contenido. */
+.note {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  max-width: 74ch;
 }
 
 .alert {
@@ -22,30 +40,86 @@
   color: #fca5a5;
 }
 
+/* Aviso que no bloquea: algo que revisar, no un error. */
+.alert--warn {
+  border-color: var(--accent);
+  background: rgba(201, 168, 76, 0.1);
+  color: var(--accent-hover);
+}
+
 .panel {
   margin-bottom: 1.25rem;
-  padding: 1rem;
+  padding: 1.1rem 1.2rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 
-  h2,
+  h2 {
+    margin: 0 0 0.9rem;
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+  }
+
   h3 {
     margin: 0 0 0.75rem;
-    font-size: 1rem;
+    font-size: 0.95rem;
+    font-weight: 650;
   }
+
+  /* El texto explicativo de un panel va pegado a su título, no suelto. */
+  h2 + .muted,
+  h3 + .muted {
+    margin: -0.6rem 0 0.9rem;
+    font-size: 0.87rem;
+    max-width: 74ch;
+  }
+}
+
+/* Campo en columna: etiqueta encima, control debajo, ancho de lectura.
+   Lo usan los formularios del panel, que antes se veían como texto suelto. */
+.field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  max-width: 30rem;
+
+  label {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+  }
+
+  small {
+    font-size: 0.8rem;
+  }
+}
+
+/* Botones al pie de un formulario. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
 }
 
 .form-row {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.75rem;
+  gap: 0.8rem 0.9rem;
 
   label {
     display: grid;
-    gap: 0.3rem;
-    font-size: 0.8rem;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    font-weight: 500;
     color: var(--muted);
   }
 
@@ -59,14 +133,27 @@ input[type='date'],
 input[type='month'],
 input[type='time'],
 input[type='text'],
-input[type='number'] {
-  min-height: 2.4rem;
-  padding: 0.4rem 0.6rem;
+input[type='number'],
+input[type='password'],
+input[type='search'],
+textarea {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
   font: inherit;
+  transition: border-color 0.15s ease;
+
+  &:hover:not(:disabled):not([readonly]) {
+    border-color: #35455c;
+  }
+
+  &[readonly] {
+    color: var(--muted);
+    background: var(--surface);
+  }
 }
 
 .btn--sm {
@@ -96,18 +183,19 @@ input[type='number'] {
 
   th,
   td {
-    padding: 0.65rem 0.8rem;
+    padding: 0.7rem 0.9rem;
     text-align: left;
     white-space: nowrap;
+    vertical-align: middle;
   }
 
   th {
     color: var(--muted);
     font-weight: 600;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    background: var(--surface);
+    letter-spacing: 0.05em;
+    background: var(--surface-2);
   }
 
   tbody tr,
@@ -115,9 +203,31 @@ input[type='number'] {
     border-top: 1px solid var(--border);
   }
 
+  /* Franjas suaves y realce al pasar: en una tabla ancha, la fila se sigue
+     con la vista sin tener que ir contando columnas. */
+  tbody tr:nth-child(odd of :not([hidden])) {
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  tbody tr:hover {
+    background: var(--surface-2);
+  }
+
+  /* Una celda de texto largo puede partirse; las demás, no. */
+  .wrap {
+    white-space: normal;
+    min-width: 18ch;
+  }
+
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* El total de una tabla se lee aparte de sus filas. */
+  tfoot tr {
+    background: var(--surface);
+    border-top: 2px solid var(--border);
   }
 
   .empty {

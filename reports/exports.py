@@ -7,11 +7,13 @@ del formato de archivo.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
 
 from django.utils import timezone
+
+from tenants.models import document_label
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -20,6 +22,14 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PdfTable, TableStyle
+
+from .letterhead import (
+    canvas_numerado,
+    header_flowables,
+    header_tint,
+    page_footer,
+    signature_flowables,
+)
 
 from core.money import excel_number_format
 from finance.models import ProjectExpense, ProjectIncome
@@ -48,6 +58,9 @@ class Table:
     # Moneda del reporte: decide si las celdas llevan decimales. Por defecto la de
     # la empresa que lo pidió, porque en pesos no se muestran centavos.
     currency: str = ""
+    # Si el documento lleva la firma escaneada de la empresa. **Solo la nómina**:
+    # en un informe de costos una firma sobra.
+    signed: bool = False
 
     def __post_init__(self):
         if not self.currency:
@@ -99,6 +112,7 @@ def payroll_table(period: PayrollPeriod) -> Table:
         money_cols={4, 5, 6, 7},
         totals=totals,
         filename=f"nomina_{period.start_date:%Y%m%d}_{period.end_date:%Y%m%d}",
+        signed=True,
     )
 
 
@@ -122,14 +136,37 @@ def attendance_table(rows: list[dict], date_from, date_to) -> Table:
     )
 
 
+def _importe(valor) -> str:
+    """Un importe como se lee en un papel: 310.000 y no 310000.00."""
+    numero = Decimal(valor or 0)
+    entero = numero.quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    texto = f"{entero:,}".replace(",", ".")
+    return texto
+
+
+def _porcentaje(valor) -> str:
+    """«12,5 %» o «0 %»: sin ceros de relleno y con el espacio delante del signo."""
+    numero = Decimal(str(valor or 0)).normalize()
+    if numero == numero.to_integral_value():
+        numero = numero.quantize(Decimal(1))
+    return f"{numero:f}".replace(".", ",") + " %"
+
+
 def finance_table(project, summary: dict, by_category: dict, date_from=None, date_to=None) -> Table:
     ctx = [f"Proyecto: {project.name}"]
     if date_from or date_to:
         ctx.append(f"Rango: {date_from or '…'} a {date_to or '…'}")
-    contract = f"{summary['contract_value']} {summary['contract_currency']}"
+    # Con separadores de miles y sin decimales de relleno: «310.000 USD» y no
+    # «310000.00 USD», que es como lo guarda la base, no como se lee un
+    # contrato. Lo mismo con el porcentaje: «0 %» y no «0.0%».
+    contract = f"{_importe(summary['contract_value'])} {summary['contract_currency']}"
     ctx.append(
         f"Contrato: {contract}"
-        + (f" · Facturado: {summary['billed_pct']}%" if summary["billed_pct"] is not None else "")
+        + (
+            f" · Facturado: {_porcentaje(summary['billed_pct'])}"
+            if summary["billed_pct"] is not None
+            else ""
+        )
     )
     currencies = sorted(set(summary["incomes"]) | set(summary["expenses"]))
     rows: list[list] = [
@@ -279,7 +316,11 @@ def employment_certificate(employee, *, include_salary: bool, today=None) -> Let
 
     emisor = company.name if company else ""
     if company and company.tax_id:
-        emisor += f", identificada con NIT {company.tax_id},"
+        # «NIT» es colombiano. En Estados Unidos el número de la empresa es el
+        # EIN, y una certificación que diga NIT allí no la acepta nadie.
+        etiqueta = document_label(company.country)
+        identificacion = f"{etiqueta} {company.tax_id}".strip()
+        emisor += f", identificada con {identificacion},"
 
     hechos = [("Documento", documento)]
     if employee.position:
@@ -311,9 +352,17 @@ def employment_certificate(employee, *, include_salary: bool, today=None) -> Let
 # ───────────────────────────── Renderizadores ─────────────────────────────
 
 def _sheet_name(title: str) -> str:
-    """Excel no admite : \ / ? * [ ] en el nombre de la hoja, ni más de 31 letras."""
-    limpio = "".join(" " if c in r':\/?*[]' else c for c in title)
-    return limpio.strip()[:31] or "Reporte"
+    """Excel no admite : \ / ? * [ ] en el nombre de la hoja, ni más de 31 letras.
+
+    Se corta por palabras, no a mitad de una: «Prestaciones  provisionado y li»
+    —con dos espacios y la última palabra partida— se lee como un error de la
+    aplicación en la pestaña de un archivo que alguien va a mandar por correo.
+    """
+    limpio = " ".join("".join(" " if c in r':\/?*[]' else c for c in title).split())
+    if len(limpio) <= 31:
+        return limpio or "Reporte"
+    recortado = limpio[:31].rsplit(" ", 1)[0].rstrip(" ,;·-")
+    return recortado or limpio[:31] or "Reporte"
 
 
 def to_xlsx(table: Table) -> bytes:
@@ -378,7 +427,8 @@ def to_letter_pdf(letter: Letter) -> bytes:
         out, pagesize=A4, leftMargin=2.5 * cm, rightMargin=2.5 * cm,
         topMargin=2.5 * cm, bottomMargin=2.5 * cm, title=letter.title,
     )
-    story = [Paragraph(escape(letter.title), styles["Title"]), Spacer(1, 0.8 * cm)]
+    story = header_flowables(doc.width)
+    story += [Paragraph(escape(letter.title), styles["Title"]), Spacer(1, 0.8 * cm)]
     for parrafo in letter.paragraphs:
         story += [Paragraph(escape(parrafo), cuerpo), Spacer(1, 0.4 * cm)]
 
@@ -400,7 +450,7 @@ def to_letter_pdf(letter: Letter) -> bytes:
     ]
     if letter.footer:
         story += [Spacer(1, 0.6 * cm), Paragraph(escape(letter.footer), styles["Normal"])]
-    doc.build(story)
+    doc.build(story, canvasmaker=canvas_numerado(page_footer(letter.title)))
     return out.getvalue()
 
 
@@ -415,7 +465,9 @@ def to_pdf(table: Table) -> bytes:
         out, pagesize=landscape(A4), leftMargin=1.2 * cm, rightMargin=1.2 * cm,
         topMargin=1.2 * cm, bottomMargin=1.2 * cm, title=table.title,
     )
-    story = [Paragraph(escape(table.title), styles["Title"])]
+    ancho = doc.width
+    story = header_flowables(ancho)
+    story.append(Paragraph(escape(table.title), styles["Title"]))
     story += [Paragraph(escape(line), styles["Normal"]) for line in table.context]
     story.append(Spacer(1, 0.4 * cm))
 
@@ -429,11 +481,13 @@ def to_pdf(table: Table) -> bytes:
 
     pdf_table = PdfTable(data, repeatRows=1)
     pdf_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8edf4")),
+        ("BACKGROUND", (0, 0), (-1, 0), header_tint()),
         ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#b8c0cc")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         *[("ALIGN", (i, 1), (i, -1), "RIGHT") for i in table.money_cols],
     ]))
     story.append(pdf_table)
-    doc.build(story)
+    if table.signed:
+        story += signature_flowables(ancho)
+    doc.build(story, canvasmaker=canvas_numerado(page_footer(table.title)))
     return out.getvalue()

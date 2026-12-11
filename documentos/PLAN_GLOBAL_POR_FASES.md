@@ -713,7 +713,6 @@ y archivos PILA. Ambos requieren habilitación ante la DIAN y un operador tecnol
 | Cobertura ≥ la actual, CI en verde | 681 pruebas de backend y 211 de frontend; CI sin cambios |
 | `docker-compose.prod.yml` con el cron de vencimientos | Ya existía desde la Fase 4 (servicio `notifier`); revisado entero |
 | README global y manual de Super Admin | [README](../README.md) y [MANUAL_SUPER_ADMIN.md](MANUAL_SUPER_ADMIN.md) |
-| Actualización del documento académico con el alcance multipaís | **Pendiente**: vive fuera de este repositorio |
 
 **Defectos que encontró la revisión** (todos con prueba de regresión)
 

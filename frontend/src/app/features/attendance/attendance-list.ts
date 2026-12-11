@@ -10,12 +10,13 @@ import { ProjectSummary, ProjectsService } from '../../core/projects/projects.se
 import { monthRange } from '../../core/util/month';
 import { hhmmToMinutes, minutesToHhmm } from '../../core/util/time';
 import { CompanyService } from '../../core/tenant/company.service';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-attendance-list',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   templateUrl: './attendance-list.html',
   styleUrl: './attendance-list.scss',
 })

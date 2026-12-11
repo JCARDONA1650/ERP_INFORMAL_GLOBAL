@@ -1,10 +1,7 @@
-<header class="page-head">
-  <h1>Finanzas</h1>
-  <p class="muted">
-    Ingresos y gastos de todos los proyectos o de uno. Los movimientos se editan, no se borran, y cada cambio queda
-    auditado.
-  </p>
-</header>
+<app-page-header
+  title="Finanzas"
+  subtitle="Ingresos y gastos de todos los proyectos o de uno. Los movimientos se editan, no se borran, y cada cambio queda auditado."
+/>
 
 <form class="panel form-row" [formGroup]="filters" (ngSubmit)="search()">
   <label>
@@ -59,7 +56,8 @@
         <h2>Balance {{ cur }}</h2>
         <p class="card__value">{{ money(o.totals.balance[cur], cur) }}</p>
         <p class="muted">
-          Ingresos {{ money(o.totals.incomes[cur] ?? 0, cur) }} · Gastos {{ money(o.totals.expenses[cur] ?? 0, cur) }}
+          <span>Ingresos {{ money(o.totals.incomes[cur] ?? 0, cur) }}</span> ·
+          <span>Gastos {{ money(o.totals.expenses[cur] ?? 0, cur) }}</span>
         </p>
       </article>
     }
@@ -155,9 +153,7 @@
 
   @if (formOpen()) {
     <form class="panel form-row movement-form" aria-label="Formulario de movimiento" [formGroup]="form" (ngSubmit)="save()">
-      <h3 style="flex-basis: 100%">
-        {{ editing() ? 'Editar' : 'Nuevo' }} {{ kind() === 'incomes' ? 'ingreso' : 'gasto' }}
-      </h3>
+      <h3 style="flex-basis: 100%">{{ tituloDelFormulario() }}</h3>
       @if (isGlobal() && !editing()) {
         <label>
           Proyecto

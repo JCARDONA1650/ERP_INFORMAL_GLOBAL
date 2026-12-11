@@ -1,7 +1,7 @@
-<header class="page-head">
-  <h1>Hola, {{ user()?.full_name }}</h1>
-  <p class="muted">Resumen de hoy{{ isBackoffice() ? ' de todos los proyectos' : ' de tus proyectos' }}.</p>
-</header>
+<app-page-header
+  [title]="'Hola, ' + (user()?.full_name ?? '')"
+  [subtitle]="isBackoffice() ? 'Resumen de hoy de todos los proyectos.' : 'Resumen de hoy de tus proyectos.'"
+/>
 
 @if (error(); as message) {
   <p class="alert" role="alert">{{ message }}</p>
@@ -41,7 +41,8 @@
       @for (c of currencies(); track c) {
         <p class="fin">
           <strong>{{ c }}</strong>
-          Ingresos {{ amount(f.incomes, c) }} · Gastos {{ amount(f.expenses, c) }}
+          <span>Ingresos {{ amount(f.incomes, c) }}</span> ·
+          <span>Gastos {{ amount(f.expenses, c) }}</span>
         </p>
       } @empty {
         <p class="muted">Aún no hay movimientos.</p>

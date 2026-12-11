@@ -31,7 +31,15 @@ from django.db.models import Sum
 from legal.services import parameters_for
 
 from .base import EmployeeResult, PayrollRegime
-from .colombia import CERO, MES_NOMINA, Contexto, dias_nomina, peso_dia
+from .colombia import (
+    CERO,
+    MES_NOMINA,
+    Contexto,
+    dias_nomina,
+    pesos,
+    peso_dia,
+    porcentaje,
+)
 
 # El año de nómina son 360 días (12 meses de 30). Las vacaciones son 15 días
 # hábiles por año, que en dinero se expresan como el salario por los días
@@ -343,12 +351,31 @@ class PrestacionRegime(PayrollRegime):
             resultado.warnings.append(AVISO_SIN_SALARIO)
             return resultado
 
-        if empleado.integral_salary and not self.causa_con_salario_integral:
+        from workers.models import CONTRACT_APRENDIZ
+
+        if empleado.contract_type == CONTRACT_APRENDIZ:
+            resultado.warnings.append(
+                "Contrato de aprendizaje: no causa prestaciones sociales. Lo que "
+                "le corresponda tiene reglas propias y se liquida aparte."
+            )
+            return resultado
+
+        # «Marcado como integral» no es lo mismo que «se liquida como integral»:
+        # por debajo de su piso legal el pacto no vale y la prestación sí se
+        # causa. Decidirlo con la casilla dejaba a esa persona sin prima ni
+        # cesantías, que es exactamente lo que el piso existe para evitar.
+        if ctx.integral_efectivo(empleado) and not self.causa_con_salario_integral:
             resultado.warnings.append(
                 "Salario integral: esta prestación ya está incluida en su salario y "
                 "no se liquida aparte (artículo 132 del CST)."
             )
             return resultado
+        if empleado.integral_salary and not ctx.integral_efectivo(empleado):
+            resultado.warnings.append(
+                "Este contrato está marcado como salario integral pero no llega a su "
+                "mínimo legal: el pacto no es válido, así que esta prestación sí se "
+                "causa y se liquida como en un contrato ordinario."
+            )
 
         caso = Caso(
             empleado=empleado, ctx=ctx, historial=historial, novedades=novedades,
@@ -382,7 +409,7 @@ class PrimaRegime(PrestacionRegime):
         base = caso.base_prestacional()
         resultado.add(
             "prima_servicios", caso.dias, base, valor_prima(base, caso.dias),
-            f"{caso.dias} días sobre una base de {base:.0f}",
+            f"{caso.dias} días sobre una base de {pesos(base)}",
         )
 
 
@@ -396,7 +423,7 @@ class CesantiasRegime(PrestacionRegime):
         base = caso.base_prestacional()
         resultado.add(
             "cesantias", caso.dias, base, valor_cesantias(base, caso.dias),
-            f"{caso.dias} días sobre una base de {base:.0f}",
+            f"{caso.dias} días sobre una base de {pesos(base)}",
         )
         resultado.warnings.append(
             "Las cesantías del año se consignan al fondo del trabajador, no se le "
@@ -422,7 +449,7 @@ class InteresesCesantiasRegime(PrestacionRegime):
         resultado.add(
             "intereses_cesantias", caso.dias, cesantias,
             valor_intereses(cesantias, caso.dias, caso.ctx.intereses),
-            f"{caso.ctx.intereses * 100:g} % anual sobre {cesantias:.0f} por {caso.dias} días",
+            f"{porcentaje(caso.ctx.intereses)} % anual sobre {pesos(cesantias)} por {caso.dias} días",
         )
 
 
@@ -442,14 +469,14 @@ class VacacionesRegime(PrestacionRegime):
 
         if pendiente < 0:
             resultado.warnings.append(
-                f"Ya cobró {pagado:.0f} en vacaciones y solo lleva causados "
-                f"{causado:.0f}: no queda nada por compensar. Revísalo."
+                f"Ya cobró {pesos(pagado)} en vacaciones y solo lleva causados "
+                f"{pesos(causado)}: no queda nada por compensar. Revísalo."
             )
             pendiente = CERO
 
-        detalle = f"{caso.dias} días causados sobre una base de {base:.0f}"
+        detalle = f"{caso.dias} días causados sobre una base de {pesos(base)}"
         if pagado:
-            detalle += f", menos {pagado:.0f} ya pagados"
+            detalle += f", menos {pesos(pagado)} ya pagados"
         resultado.add("vacaciones_compensadas", caso.dias, base, pendiente, detalle)
         resultado.warnings.append(
             "Compensar vacaciones en dinero con el contrato vigente solo procede "
@@ -500,25 +527,25 @@ class LiquidacionFinalRegime(PrestacionRegime):
         diasSemestre = dias_liquidables(semestre, fin, caso.novedades)
         diasAnio = dias_liquidables(anio, fin, caso.novedades)
 
-        if not caso.empleado.integral_salary:
+        if not caso.ctx.integral_efectivo(caso.empleado):
             basePrima = caso.base_prestacional(semestre, fin)
             resultado.add(
                 "prima_servicios", diasSemestre, basePrima,
                 valor_prima(basePrima, diasSemestre),
-                f"{diasSemestre} días del semestre sobre {basePrima:.0f}",
+                f"{diasSemestre} días del semestre sobre {pesos(basePrima)}",
             )
 
             baseAnio = caso.base_prestacional(anio, fin)
             cesantias = valor_cesantias(baseAnio, diasAnio)
             resultado.add(
                 "cesantias", diasAnio, baseAnio, cesantias,
-                f"{diasAnio} días del año sobre {baseAnio:.0f}, se pagan al trabajador",
+                f"{diasAnio} días del año sobre {pesos(baseAnio)}, se pagan al trabajador",
             )
             if caso.ctx.intereses is not None:
                 resultado.add(
                     "intereses_cesantias", diasAnio, cesantias,
                     valor_intereses(cesantias, diasAnio, caso.ctx.intereses),
-                    f"{caso.ctx.intereses * 100:g} % anual sobre {cesantias:.0f} "
+                    f"{porcentaje(caso.ctx.intereses)} % anual sobre {pesos(cesantias)} "
                     f"por {diasAnio} días",
                 )
         else:
@@ -534,9 +561,9 @@ class LiquidacionFinalRegime(PrestacionRegime):
         causado = valor_vacaciones(baseVacaciones, caso.dias)
         pagado = caso.vacaciones_pagadas()
         pendiente = max(causado - pagado, CERO)
-        detalle = f"{caso.dias} días de contrato sobre una base de {baseVacaciones:.0f}"
+        detalle = f"{caso.dias} días de contrato sobre una base de {pesos(baseVacaciones)}"
         if pagado:
-            detalle += f", menos {pagado:.0f} ya pagados"
+            detalle += f", menos {pesos(pagado)} ya pagados"
         resultado.add("vacaciones_compensadas", caso.dias, baseVacaciones, pendiente, detalle)
 
         resultado.warnings.append(

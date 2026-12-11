@@ -1,5 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { CompanyService } from '../../core/tenant/company.service';
@@ -20,7 +20,13 @@ const COUNTRY_NAMES: Record<string, string> = { CO: 'Colombia', US: 'Estados Uni
   template: `
     <div class="picker">
       <main class="picker__card">
-        <h1 class="brand-row"><app-logo [size]="36" />INFORMAL <span>ERP</span></h1>
+        <h1 class="brand-row"><app-logo [size]="36" />ERP INFORMAL <span>GLOBAL</span></h1>
+
+        @if (sinAcceso()) {
+          <p class="alert" role="alert">
+            {{ avisoSinAcceso() }}
+          </p>
+        }
 
         @if (companies().length) {
           <p class="picker__lead">Elige la empresa con la que vas a trabajar.</p>
@@ -112,12 +118,23 @@ export class CompanyPicker {
   private readonly router = inject(Router);
   private readonly companyService = inject(CompanyService);
 
+  /** Empresa que se pidió sin tener acceso, si se llegó aquí por eso. */
+  /** Una sola frase: partida en dos trozos, el traductor no la reconoce. */
+  protected readonly avisoSinAcceso = computed(
+    () => `No tienes acceso a «${this.sinAcceso()}». Estas son tus empresas.`,
+  );
+
+  protected readonly sinAcceso = signal(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('sinAcceso') ?? '',
+  );
+
   protected readonly companies = computed(() => this.companyService.available());
 
   constructor() {
-    // Con una sola empresa no hay nada que elegir.
+    // Con una sola empresa no hay nada que elegir... salvo que se haya llegado
+    // aquí por pedir otra: entonces hay que explicarlo antes de devolverlo.
     const only = this.companies();
-    if (only.length === 1) {
+    if (only.length === 1 && !this.sinAcceso()) {
       void this.router.navigate(['/', only[0].slug]);
     }
   }

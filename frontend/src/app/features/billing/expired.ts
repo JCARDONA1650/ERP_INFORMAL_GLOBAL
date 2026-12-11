@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -17,17 +18,25 @@ import { Logo } from '../../shared/logo/logo';
  */
 @Component({
   selector: 'app-plan-expired',
-  imports: [RouterLink, Logo, AppFooter],
+  imports: [RouterLink, Logo, AppFooter, DatePipe],
   template: `
     <div class="expired">
       <main class="expired__card">
-        <h1 class="brand-row"><app-logo [size]="36" />INFORMAL <span>ERP</span></h1>
+        <h1 class="brand-row"><app-logo [size]="36" />ERP INFORMAL <span>GLOBAL</span></h1>
 
         <h2>El acceso está bloqueado</h2>
-        <p>
-          El plan de <strong>{{ companyName() }}</strong> no está vigente, así que la
-          aplicación queda en pausa.
-        </p>
+        @if (suspendida()) {
+          <p>
+            La suscripción de <strong>{{ companyName() }}</strong> está
+            <strong>suspendida</strong>, así que la aplicación queda en pausa. No es
+            una fecha vencida: alguien la suspendió desde el panel de la plataforma.
+          </p>
+        } @else {
+          <p>
+            El plan de <strong>{{ companyName() }}</strong> no está vigente, así que la
+            aplicación queda en pausa.
+          </p>
+        }
 
         @if (detalle(); as d) {
           <dl class="expired__facts">
@@ -39,12 +48,12 @@ import { Logo } from '../../shared/logo/logo';
             }
             @if (d.subscription) {
               <div>
-                <dt>Venció el</dt>
-                <dd>{{ d.subscription.end_date }}</dd>
+                <dt>{{ suspendida() ? 'Vigente hasta' : 'Venció el' }}</dt>
+                <dd>{{ d.subscription.end_date | date: 'dd/MM/yyyy' }}</dd>
               </div>
               <div>
                 <dt>Estado</dt>
-                <dd>{{ d.subscription.status === 'suspended' ? 'Suspendido' : 'Vencido' }}</dd>
+                <dd>{{ suspendida() ? 'Suspendida' : 'Vencida' }}</dd>
               </div>
             }
           </dl>
@@ -129,6 +138,11 @@ export class PlanExpired implements OnInit {
   private readonly companies = inject(CompanyService);
 
   protected readonly detalle = signal<BillingStatus | null>(null);
+
+  /** Suspendida a mano, o vencida por fecha: no se explican igual. */
+  protected readonly suspendida = computed(
+    () => this.detalle()?.subscription?.status === 'suspended',
+  );
 
   ngOnInit(): void {
     // «Mi plan» es lo único que el servidor sigue respondiendo con el plan

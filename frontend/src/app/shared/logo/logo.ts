@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** Logo de ERP INFORMAL: pin de ubicación con visto (obra + marcación validada) y su zona. */
+/** Logo de ERP INFORMAL GLOBAL: pin de ubicación con visto (obra + marcación validada) y su zona. */
 @Component({
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -9,7 +9,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 64 64"
       role="img"
-      aria-label="ERP INFORMAL"
+      aria-label="ERP INFORMAL GLOBAL"
       [attr.width]="size()"
       [attr.height]="size()"
     >

@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
+import { CompanyService } from '../../core/tenant/company.service';
 import { MapPoint, SiteMap } from '../../shared/site-map/site-map';
 import {
   AddressResult,
@@ -12,19 +13,24 @@ import {
   ProjectsService,
   SupervisorOption,
 } from '../../core/projects/projects.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
 @Component({
   selector: 'app-projects-page',
-  imports: [ReactiveFormsModule, SiteMap],
+  imports: [ReactiveFormsModule, SiteMap, PageHeader],
   templateUrl: './projects-page.html',
   styleUrl: './projects-page.scss',
 })
 export class ProjectsPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
+  private readonly companies = inject(CompanyService);
   private readonly api = inject(ProjectsService);
   private readonly employeesApi = inject(EmployeesService);
 
@@ -61,10 +67,15 @@ export class ProjectsPage implements OnInit {
     return this.employees().filter((e) => !q || e.full_name.toLowerCase().includes(q));
   });
 
+  /** La moneda del contrato es la de la empresa: no se elige. */
+  private monedaDeLaEmpresa(): string {
+    return this.companies.current()?.currency ?? 'USD';
+  }
+
   protected readonly form = this.fb.nonNullable.group({
     name: '',
     contract_value: this.fb.nonNullable.control<string | number>('0'),
-    contract_currency: 'USD',
+    contract_currency: this.monedaDeLaEmpresa(),
     photo_required: true,
     work_start: '',
     work_end: '',
@@ -102,7 +113,7 @@ export class ProjectsPage implements OnInit {
   protected openNew(): void {
     this.editing.set(null);
     this.formError.set(null);
-    this.form.reset({ name: '', contract_value: '0', contract_currency: 'USD', photo_required: true, work_start: '', work_end: '', lunch_start: '', lunch_end: '', hasSite: false, latitude: '', longitude: '', radius_m: 150, out_of_zone_policy: 'block', address: '' });
+    this.form.reset({ name: '', contract_value: '0', contract_currency: this.monedaDeLaEmpresa(), photo_required: true, work_start: '', work_end: '', lunch_start: '', lunch_end: '', hasSite: false, latitude: '', longitude: '', radius_m: 150, out_of_zone_policy: 'block', address: '' });
     this.resetAddressSearch('');
     this.workDays.set([]);
     this.lunchCustom.set(false);
@@ -334,6 +345,18 @@ export class ProjectsPage implements OnInit {
   }
 
   protected toggleActive(p: Project): void {
+    // Desactivar una obra la saca de la marcación y de la nómina: se pregunta.
+    // Reactivarla no quita nada, así que esa no se pregunta.
+    if (
+      p.active &&
+      !this.preguntar(
+        `¿Desactivar «${p.name}»?\n\n` +
+          'Deja de aparecer para marcar y en los periodos nuevos. ' +
+          'Sus datos se conservan y se puede volver a activar.',
+      )
+    ) {
+      return;
+    }
     this.api.update(p.id, { active: !p.active }).subscribe({
       next: (updated) => this.projects.update((list) => list.map((x) => (x.id === updated.id ? updated : x))),
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),

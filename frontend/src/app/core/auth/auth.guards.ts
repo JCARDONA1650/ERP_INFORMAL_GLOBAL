@@ -39,7 +39,10 @@ export const companyGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
 
   if (!slug || !companies.canOpen(slug)) {
     companies.clear();
-    return router.createUrlTree(['/empresas']);
+    // Con el motivo: volver al selector sin más parece que la aplicación falló.
+    return router.createUrlTree(['/empresas'], {
+      queryParams: slug ? { sinAcceso: slug } : {},
+    });
   }
   companies.select(slug);
   return true;

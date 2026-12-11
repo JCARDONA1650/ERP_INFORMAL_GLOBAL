@@ -52,8 +52,6 @@ COLOMBIA_ESTRUCTURAL = {
         "extra_diurna": "25",
         "extra_nocturna": "75",
         "dominical_festivo": "75",
-        "extra_dominical_diurna": "100",
-        "extra_dominical_nocturna": "150",
     },
     "seguridad_social": {
         "salud": {"empleado": "4", "empleador": "8.5"},
@@ -73,7 +71,10 @@ COLOMBIA_ESTRUCTURAL = {
         "intereses_cesantias": "12",
         "vacaciones": "4.17",
     },
-    "topes": {"ibc_minimo_smmlv": "1", "ibc_maximo_smmlv": "25"},
+    # El integral mínimo es estructural, no de cada año: son 10 SMMLV más el
+    # 30 % de factor prestacional (CST art. 132). El valor en pesos sale solo,
+    # multiplicando por el salario mínimo que cargue el área de nómina.
+    "topes": {"ibc_minimo_smmlv": "1", "ibc_maximo_smmlv": "25", "salario_integral_smmlv": "13"},
 }
 
 JUEGOS = [

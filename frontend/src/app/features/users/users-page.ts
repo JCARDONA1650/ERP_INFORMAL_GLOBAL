@@ -2,7 +2,9 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { ManagedUser, UsersService } from '../../core/users/users.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const PAGE_SIZE = 25;
 
@@ -13,12 +15,14 @@ interface TempCredential {
 
 @Component({
   selector: 'app-users-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PageHeader],
   templateUrl: './users-page.html',
   styleUrl: './users-page.scss',
 })
 export class UsersPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(UsersService);
 
   protected readonly users = signal<ManagedUser[]>([]);
@@ -113,6 +117,20 @@ export class UsersPage implements OnInit {
   }
 
   protected toggleActive(u: ManagedUser): void {
+    // Desactivar a alguien le cierra el acceso de inmediato: se pregunta, como
+    // en obras y proveedores. Reactivarlo no quita nada y no se pregunta.
+    if (
+      u.is_active &&
+      !this.preguntar(
+        `¿Desactivar a ${u.username}?
+
+` +
+          'Deja de poder entrar en el acto, aunque sepa su contraseña. ' +
+          'Su historial se conserva y se puede volver a activar.',
+      )
+    ) {
+      return;
+    }
     this.api.update(u.id, { is_active: !u.is_active }).subscribe({
       next: () => this.load(),
       error: (err: unknown) => this.error.set(apiErrorMessage(err)),
@@ -120,7 +138,7 @@ export class UsersPage implements OnInit {
   }
 
   protected resetPassword(u: ManagedUser): void {
-    if (!confirm(`¿Restablecer la contraseña de ${u.username}? Se generará una temporal y tendrá que cambiarla al ingresar.`)) {
+    if (!this.preguntar(`¿Restablecer la contraseña de ${u.username}? Se generará una temporal y tendrá que cambiarla al ingresar.`)) {
       return;
     }
     this.api.resetPassword(u.id).subscribe({

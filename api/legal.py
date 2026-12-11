@@ -8,6 +8,9 @@ Se edita por **fecha de vigencia**, no «el valor actual»: cuando en enero camb
 el salario mínimo se crea el juego del año nuevo y el anterior se queda donde
 estaba, para que recalcular una quincena vieja siga dando lo mismo.
 """
+import datetime as dt
+from copy import deepcopy
+
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -107,6 +110,13 @@ class CompanyLegalParametersView(APIView):
             effective_from=desde,
             defaults={"name": datos.get("name") or f"{company.name} {desde:%Y}"},
         )
+        if creado:
+            # Un juego nuevo continúa el anterior de la empresa. Solo rige el más
+            # reciente, así que empezar en blanco haría que a mitad de año se
+            # perdieran los ajustes de enero sin que nadie lo pidiera.
+            anterior = company_set_for(company, desde - dt.timedelta(days=1))
+            if anterior is not None:
+                juego.values = deepcopy(anterior.values)
         # Se mezcla con lo que ya tenía: el formulario puede mandar solo lo que cambió.
         juego.values = merge_values(juego.values, revisados.values)
         if datos.get("name"):

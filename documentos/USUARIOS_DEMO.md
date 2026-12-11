@@ -32,7 +32,11 @@ noviembre en informal, la primera quincena de diciembre en formal y la prima del
 
 **Qué puede hacer:** crear y editar empresas, planes y precios; activar, renovar y
 suspender suscripciones; cargar los parámetros legales del año; ver los avisos de
-vencimiento de todas las empresas. **No** entra a la operación diaria de ninguna empresa.
+vencimiento de todas las empresas.
+
+Entra a cualquier empresa **como soporte** —sin eso no podría crear su primer
+Administrador—, pero no es su sitio: la aplicación se lo advierte con un aviso en
+pantalla y todo lo que haga queda en la bitácora de esa empresa.
 
 ---
 
@@ -50,7 +54,7 @@ vencimiento de todas las empresas. **No** entra a la operación diaria de ningun
 | Idioma inicial | `en` (English) |
 | EIN | `00-0000000` (ficticio) |
 | Modos que incluye su plan | `informal` y `us_hourly` (el modo se elige en cada periodo) |
-| URL | `http://localhost:4200/ambugroup/inicio` |
+| URL | `http://localhost:4300/ambugroup/inicio` |
 
 ### Suscripción
 
@@ -113,7 +117,7 @@ debe liquidar **40 h a tarifa normal + 5 h a 1.5×** (FLSA, 29 U.S.C. §207).
 | Idioma inicial | `es` (Español) |
 | NIT | `900.000.000-0` (ficticio) |
 | Modos que incluye su plan | `informal`, `co_formal` y las prestaciones (el modo se elige en cada periodo) |
-| URL | `http://localhost:4200/construandinas/inicio` |
+| URL | `http://localhost:4300/construandinas/inicio` |
 
 ### Suscripción
 

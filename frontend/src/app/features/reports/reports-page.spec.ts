@@ -20,13 +20,13 @@ describe('ReportsPage', () => {
   let el: HTMLElement;
   let saved: string[];
 
-  const setup = (roles: Role[]) => {
+  const setup = (roles: Role[], country: 'CO' | 'US' = 'US') => {
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [ReportsPage],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
-    signInAs(roles[0] ?? null);
+    signInAs(roles[0] ?? null, undefined, country);
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ReportsPage);
     fixture.detectChanges();
@@ -96,7 +96,8 @@ describe('ReportsPage', () => {
     const req = http.expectOne((r) => r.url === '/api/reports/attendance/xlsx/');
     expect(req.request.params.get('date_from')).toBe('2026-11-01');
     req.flush(new Blob(['x']));
-    expect(saved).toEqual(['asistencia_2026-11-01_2026-11-30.xlsx']);
+    // Empresa de Estados Unidos: el nombre del archivo también va en inglés.
+    expect(saved).toEqual(['attendance_2026-11-01_2026-11-30.xlsx']);
   });
 
   it('descarga la nómina del periodo elegido en PDF', () => {
@@ -111,7 +112,7 @@ describe('ReportsPage', () => {
     select.dispatchEvent(new Event('change'));
     btn(root, 'PDF').click();
     http.expectOne('/api/reports/payroll/4/pdf/').flush(new Blob(['x']));
-    expect(saved).toEqual(['nomina_4.pdf']);
+    expect(saved).toEqual(['payroll_4.pdf']);
   });
 
   it('descarga la certificación laboral con el salario solo si se marca', () => {
@@ -126,16 +127,25 @@ describe('ReportsPage', () => {
     const req = http.expectOne((r) => r.url === '/api/reports/certificate/7/');
     expect(req.request.params.get('salary')).toBe('1');
     req.flush(new Blob(['x']));
-    expect(saved).toEqual(['certificacion_7.pdf']);
+    expect(saved).toEqual(['certificate_7.pdf']);
   });
 
   it('el balance de prestaciones exige el rango', () => {
-    setup(['RRHH']);
+    setup(['RRHH'], 'CO');
     const root = section('rep-ben');
     btn(root, 'Excel').click();
     fixture.detectChanges();
     http.expectNone((r) => r.url.includes('/reports/benefits/'));
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('fecha');
+  });
+
+  it('en Estados Unidos no se ofrece el balance de prestaciones', () => {
+    // Prima, cesantías e intereses no existen allí: el reporte salía siempre
+    // vacío y su explicación hablaba de «la prima» y «el semestre».
+    setup(['RRHH']);
+    expect(document.getElementById('rep-ben')).toBeNull();
+    // La certificación laboral sí existe en los dos países.
+    expect(section('rep-cer')).not.toBeNull();
   });
 
   it('muestra el mensaje del servidor si el reporte falla', async () => {

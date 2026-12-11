@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
@@ -8,19 +9,18 @@ import {
   NoveltiesService,
   NoveltyKind,
 } from '../../core/payroll/novelties.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 @Component({
   selector: 'app-novelties-page',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Novedades de nómina</h1>
-      <p class="muted">
-        Incapacidades, licencias, vacaciones y ausencias. Son las que explican por qué un
-        periodo se paga distinto: la nómina las toma al liquidar.
-      </p>
-    </header>
+    <app-page-header
+      title="Novedades"
+      subtitle="Incapacidades, licencias, vacaciones y ausencias. Son las que explican por qué un periodo se paga distinto: la nómina las toma al liquidar."
+    />
 
     @if (error(); as mensaje) {
       <p class="alert" role="alert">{{ mensaje }}</p>
@@ -77,10 +77,10 @@ import { apiErrorMessage } from '../../core/util/http-error';
             <tr>
               <td>{{ n.employee_name }}</td>
               <td>{{ n.kind_display }}</td>
-              <td>{{ n.start_date }}</td>
-              <td>{{ n.end_date }}</td>
+              <td>{{ n.start_date | date: 'dd/MM/yyyy' }}</td>
+              <td>{{ n.end_date | date: 'dd/MM/yyyy' }}</td>
               <td class="num">{{ n.days }}</td>
-              <td class="num">{{ n.percentage }} %</td>
+              <td class="num">{{ porcentaje(n.percentage) }} %</td>
               <td>{{ n.notes || '—' }}</td>
               <td>
                 <button class="btn btn--ghost btn--sm" type="button" (click)="borrar(n)">
@@ -116,6 +116,8 @@ import { apiErrorMessage } from '../../core/util/http-error';
 })
 export class NoveltiesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(NoveltiesService);
   private readonly employeesApi = inject(EmployeesService);
 
@@ -186,9 +188,23 @@ export class NoveltiesPage implements OnInit {
       });
   }
 
+  /** «66.67» → «66,67»: sin ceros de relleno y con el separador de aquí. */
+  protected porcentaje(valor: string): string {
+    return Number(valor).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  /** Una fecha ISO como se lee: 05/12/2026. */
+  protected fecha(iso: string): string {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString();
+  }
+
   protected borrar(novedad: Novelty): void {
-    const seguro = window.confirm(
-      `Quitar la novedad de ${novedad.employee_name} del ${novedad.start_date}?`,
+    const seguro = this.preguntar(
+      `¿Quitar la novedad de ${novedad.employee_name}?\n\n` +
+        `${novedad.kind_display}, del ${this.fecha(novedad.start_date)} al ` +
+        `${this.fecha(novedad.end_date)}.\n\n` +
+        'Si ya hay una nómina cerrada que la incluye, esa nómina no cambia: ' +
+        'hay que reabrirla y recalcularla.',
     );
     if (!seguro) return;
     this.api.remove(novedad.id).subscribe({

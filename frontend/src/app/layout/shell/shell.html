@@ -1,10 +1,33 @@
-<div class="shell">
+<div class="shell" [class.shell--plegado]="plegado()">
   <aside class="shell__side">
-    <a class="shell__brand brand-row" [routerLink]="companies.link('inicio')"><app-logo [size]="32" />INFORMAL <span>ERP</span></a>
+    <a class="shell__brand brand-row" [routerLink]="companies.link('inicio')">
+      <app-logo [size]="32" />
+      <span class="shell__brand-texto">ERP INFORMAL <span>GLOBAL</span></span>
+    </a>
     <p class="shell__company">{{ company()?.name }}</p>
+
+    <button
+      class="shell__plegar"
+      type="button"
+      (click)="alternarMenu()"
+      [attr.aria-expanded]="!plegado()"
+      [attr.aria-label]="plegado() ? 'Desplegar el menú' : 'Plegar el menú'"
+      [title]="plegado() ? 'Desplegar el menú' : 'Plegar el menú'"
+    >
+      <span aria-hidden="true">{{ plegado() ? '›' : '‹' }}</span>
+      <span class="shell__plegar-texto">Plegar el menú</span>
+    </button>
+
     <nav aria-label="Principal">
       @for (item of items(); track item.path) {
-        <a [routerLink]="companies.link(item.path)" routerLinkActive="is-active">{{ item.label }}</a>
+        <a
+          [routerLink]="companies.link(item.path)"
+          routerLinkActive="is-active"
+          [title]="item.label"
+        >
+          <app-nav-icon [name]="item.icon" />
+          <span class="shell__etiqueta">{{ item.label }}</span>
+        </a>
       }
     </nav>
   </aside>
@@ -28,6 +51,14 @@
         <button class="btn btn--ghost" type="button" (click)="logout()">Cerrar sesión</button>
       </div>
     </header>
+
+    @if (user()?.is_superuser) {
+      <p class="shell__soporte" role="status">
+        <span>Estás dentro de</span> {{ company()?.name }}
+        <span>como Super Admin, para dar soporte.</span>
+        <span>Lo que hagas aquí lo hace la empresa y queda en su bitácora.</span>
+      </p>
+    }
 
     <main class="shell__content">
       <router-outlet />

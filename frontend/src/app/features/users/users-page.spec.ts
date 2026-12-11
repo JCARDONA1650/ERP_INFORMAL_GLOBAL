@@ -93,10 +93,19 @@ describe('UsersPage', () => {
 
   it('desactiva un usuario', () => {
     setup();
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     btn('Desactivar').click();
+    expect(confirmar).toHaveBeenCalled();
     const req = http.expectOne('/api/users/2/');
     expect(req.request.body).toEqual({ is_active: false });
     req.flush(ROW({ is_active: false }));
     http.expectOne('/api/users/').flush(LIST);
+  });
+
+  it('si no se confirma, el usuario sigue entrando', () => {
+    setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    btn('Desactivar').click();
+    http.expectNone('/api/users/2/');
   });
 });

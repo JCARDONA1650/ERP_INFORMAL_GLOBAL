@@ -3,10 +3,14 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .serializers import LoginSerializer, UserSerializer
+from .throttling import LoginIPThrottle, LoginUsuarioThrottle
 
 
 class LoginView(TokenObtainPairView):
+    """Ingreso. Con tope de intentos: sin él, probar contraseñas sale gratis."""
+
     serializer_class = LoginSerializer
+    throttle_classes = [LoginIPThrottle, LoginUsuarioThrottle]
 
 
 class MeView(APIView):

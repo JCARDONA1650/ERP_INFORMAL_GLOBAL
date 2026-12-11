@@ -201,6 +201,23 @@ class RegisterScanTests(BaseCase):
         self.assertIsNotNone(r.attendance.check_out)
         self.assertEqual(AttendanceScan.objects.count(), 2)
 
+    def test_marcar_dos_veces_no_pisa_lo_que_ya_estaba(self):
+        """Y el mensaje lo dice. Antes respondía «Salida registrada … a las
+        HH:MM» con la hora de ahora mientras el registro conservaba la de
+        antes: quien marcaba se iba creyendo que había marcado."""
+        register_scan(self.project, self.emp, "in")
+        salida = register_scan(self.project, self.emp, "out")
+        hora_real = salida.attendance.check_out
+
+        repetida = register_scan(self.project, self.emp, "out")
+        repetida.attendance.refresh_from_db()
+        self.assertEqual(repetida.attendance.check_out, hora_real)
+        self.assertIn("ya tenía salida registrada", repetida.message)
+        self.assertNotIn("Salida registrada", repetida.message)
+
+        repetido_ingreso = register_scan(self.project, self.emp, "in")
+        self.assertIn("ya tenía ingreso registrado a las", repetido_ingreso.message)
+
     def test_salida_sin_ingreso(self):
         with self.assertRaises(ScanError):
             register_scan(self.project, self.emp, "out")

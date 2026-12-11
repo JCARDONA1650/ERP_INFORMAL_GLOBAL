@@ -5,11 +5,17 @@ import { AdminService } from '../../core/billing/admin.service';
 import { Plan } from '../../core/billing/billing.models';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
 
 const REGIMEN_NOMBRES: Record<string, string> = {
   informal: 'Informal',
   us_hourly: 'EE. UU. por hora',
   co_formal: 'Colombia legal',
+  co_prima: 'Prima',
+  co_cesantias: 'Cesantías',
+  co_intereses: 'Intereses de cesantías',
+  co_vacaciones: 'Vacaciones',
+  co_liquidacion: 'Liquidación definitiva',
 };
 
 /** Columnas de límites que se muestran en la tabla, en orden. */
@@ -25,15 +31,12 @@ const LIMITES: { key: keyof Plan; label: string }[] = [
 
 @Component({
   selector: 'app-admin-plans',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Planes</h1>
-      <p class="muted">
-        Qué incluye cada plan y cuánto cuesta. Un mismo plan puede cotizarse en pesos y
-        en dólares; la empresa paga en la moneda de su país.
-      </p>
-    </header>
+    <app-page-header
+      title="Planes"
+      subtitle="Qué incluye cada plan y cuánto cuesta. Un mismo plan puede cotizarse en pesos y en dólares; la empresa paga en la moneda de su país."
+    />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>
@@ -142,14 +145,14 @@ const LIMITES: { key: keyof Plan; label: string }[] = [
         <h2>Precio de {{ p.name }}</h2>
         <div class="field">
           <label for="currency">Moneda</label>
-          <select id="currency" formControlName="currency">
+          <select id="currency" formControlName="currency" (change)="traerPrecio()">
             <option value="COP">COP — peso colombiano</option>
             <option value="USD">USD — dólar</option>
           </select>
         </div>
         <div class="field">
           <label for="interval">Periodicidad</label>
-          <select id="interval" formControlName="interval">
+          <select id="interval" formControlName="interval" (change)="traerPrecio()">
             <option value="monthly">Mensual</option>
             <option value="yearly">Anual</option>
           </select>
@@ -305,6 +308,21 @@ export class AdminPlans implements OnInit {
       amount: 0,
     });
     this.conPrecio.set(plan);
+    this.traerPrecio();
+  }
+
+  /**
+   * Trae a la casilla el precio que el plan ya tiene en esa moneda e
+   * intervalo. Se llama al abrir y cada vez que se cambia uno de los dos: sin
+   * esto, cambiar de pesos a dólares dejaba el importe en pesos y guardarlo
+   * ponía 450.000 dólares.
+   */
+  protected traerPrecio(): void {
+    const plan = this.conPrecio();
+    if (!plan) return;
+    const { currency, interval } = this.priceForm.getRawValue();
+    const actual = plan.prices?.find((p) => p.currency === currency && p.interval === interval);
+    this.priceForm.patchValue({ amount: Number(actual?.amount ?? 0) }, { emitEvent: false });
   }
 
   protected guardarPrecio(): void {

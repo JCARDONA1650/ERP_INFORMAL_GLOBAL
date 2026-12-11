@@ -85,12 +85,10 @@ COLOMBIA = [
     Field("recargos.extra_nocturna", "Hora extra nocturna", PERCENT, "Recargos y horas extra",
           maximum=TOPE_RECARGO),
     Field("recargos.dominical_festivo", "Dominical y festivo", PERCENT, "Recargos y horas extra",
-          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas.",
+          "Ley 2466 de 2025: sube por etapas hasta 2027. Usa el del año que liquidas. "
+          "La hora extra en domingo o festivo se compone con este y con el de la extra: "
+          "no se carga aparte.",
           maximum=TOPE_RECARGO),
-    Field("recargos.extra_dominical_diurna", "Extra dominical diurna", PERCENT,
-          "Recargos y horas extra", maximum=TOPE_RECARGO),
-    Field("recargos.extra_dominical_nocturna", "Extra dominical nocturna", PERCENT,
-          "Recargos y horas extra", maximum=TOPE_RECARGO),
 
     Field("seguridad_social.salud.empleado", "Salud · empleado", PERCENT, "Seguridad social"),
     Field("seguridad_social.salud.empleador", "Salud · empleador", PERCENT, "Seguridad social"),
@@ -125,6 +123,10 @@ COLOMBIA = [
 
     Field("topes.ibc_minimo_smmlv", "IBC mínimo (SMMLV)", INTEGER, "Topes", required=False),
     Field("topes.ibc_maximo_smmlv", "IBC máximo (SMMLV)", INTEGER, "Topes", required=False),
+    Field("topes.salario_integral_smmlv", "Salario integral mínimo (SMMLV)", INTEGER, "Topes",
+          "Artículo 132 del CST: no baja de 10 SMMLV más el factor prestacional, que no "
+          "baja del 30 %. En total, 13.",
+          required=False),
 ]
 
 # ───────────────── Estados Unidos ─────────────────

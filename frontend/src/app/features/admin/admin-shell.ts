@@ -16,7 +16,7 @@ import { Logo } from '../../shared/logo/logo';
     <div class="admin">
       <header class="admin__top">
         <a class="brand-row" routerLink="/_admin">
-          <app-logo [size]="28" />INFORMAL <span>ERP</span>
+          <app-logo [size]="28" />ERP INFORMAL <span>GLOBAL</span>
           <small>Plataforma</small>
         </a>
         <nav aria-label="Panel de la plataforma">
@@ -51,6 +51,16 @@ import { Logo } from '../../shared/logo/logo';
       padding: 14px 24px;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
+    }
+    /* El logo es un enlace: sin esto el navegador lo pinta morado y subrayado. */
+    .admin__top .brand-row {
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+    }
+    .admin__top .brand-row span {
+      color: var(--accent);
     }
     .admin__top small {
       padding: 2px 8px;

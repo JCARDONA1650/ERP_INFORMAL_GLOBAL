@@ -1,21 +1,27 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { BillingService } from '../../core/billing/billing.service';
 import { BillingStatus, PlanLimit } from '../../core/billing/billing.models';
+import { PayrollRegime, REGIME_NAMES } from '../../core/payroll/payroll.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
+import { PageHeader } from '../../shared/page-header/page-header';
+import { I18n } from '../../core/i18n/i18n.service';
+import { fechaCorta } from '../../core/util/fecha';
 
 /** A partir de cuántos días antes del vencimiento se avisa en pantalla. */
 const AVISO_DIAS = 30;
 
 @Component({
   selector: 'app-plan-page',
+  imports: [DatePipe, PageHeader],
   template: `
-    <header class="page-head">
-      <h1>Mi plan</h1>
-      <p class="muted">Qué incluye tu plan, cuánto llevas usado y hasta cuándo está vigente.</p>
-    </header>
+    <app-page-header
+      title="Mi plan"
+      subtitle="Qué incluye tu plan, cuánto llevas usado y hasta cuándo está vigente."
+    />
 
     @if (error()) {
       <p class="alert">{{ error() }}</p>
@@ -45,12 +51,19 @@ const AVISO_DIAS = 30;
             </div>
             <div>
               <dt>Vence</dt>
-              <dd>{{ s.subscription?.end_date }}</dd>
+              <dd>{{ s.subscription?.end_date | date: 'dd/MM/yyyy' }}</dd>
             </div>
             @if (s.subscription?.price_amount) {
               <div>
-                <dt>Precio</dt>
-                <dd>{{ precio() }} / {{ s.subscription?.interval === 'yearly' ? 'año' : 'mes' }}</dd>
+                <dt>Precio contratado</dt>
+                <dd>
+                  {{ precio() }} / {{ s.subscription?.interval === 'yearly' ? 'año' : 'mes' }}
+                  <!-- «año» y «mes» son nodos de texto propios: el diccionario los traduce. -->
+                  <small class="muted">
+                    El del día en que se contrató. Si el plan sube de precio, esta
+                    suscripción sigue con el suyo hasta que se renueve.
+                  </small>
+                </dd>
               </div>
             }
           </dl>
@@ -82,7 +95,7 @@ const AVISO_DIAS = 30;
 
         <h2 class="plan-section">Nómina</h2>
         <p class="muted">
-          Regímenes de liquidación incluidos: {{ regimenes() }}
+          <span>Regímenes de liquidación incluidos:</span> {{ regimenes() }}
         </p>
       }
     } @else {
@@ -136,6 +149,7 @@ const AVISO_DIAS = 30;
 })
 export class PlanPage implements OnInit {
   private readonly api = inject(BillingService);
+  private readonly i18n = inject(I18n);
   private readonly companies = inject(CompanyService);
 
   protected readonly status = signal<BillingStatus | null>(null);
@@ -165,13 +179,11 @@ export class PlanPage implements OnInit {
   });
 
   protected readonly regimenes = computed(() => {
-    const nombres: Record<string, string> = {
-      informal: 'Informal (horas × tarifa)',
-      us_hourly: 'Estados Unidos por hora',
-      co_formal: 'Colombia nómina legal',
-    };
+    // Leer el idioma hace que la lista se rehaga al cambiarlo: los nombres se
+    // unen con « · » y el traductor, que compara textos enteros, no los vería.
+    this.i18n.lang();
     const lista = this.status()?.plan?.regimes ?? [];
-    return lista.map((r) => nombres[r] ?? r).join(' · ') || '—';
+    return lista.map((r) => this.i18n.t(REGIME_NAMES[r as PayrollRegime] ?? r)).join(' · ') || '—';
   });
 
   /** Aviso en pantalla según lo que falte para el vencimiento. */
@@ -182,17 +194,17 @@ export class PlanPage implements OnInit {
       return { texto: 'Tu plan está suspendido. Contacta al administrador de la plataforma.', nivel: 'danger' };
     }
     if (!s.is_live) {
-      return { texto: `Tu plan venció el ${s.end_date}. El acceso está bloqueado hasta que se reactive.`, nivel: 'danger' };
+      return { texto: `Tu plan venció el ${fechaCorta(s.end_date)}. El acceso está bloqueado hasta que se reactive.`, nivel: 'danger' };
     }
     if (s.in_grace) {
       return {
-        texto: `Tu plan venció el ${s.end_date}. Estás en el periodo de gracia: renueva para no perder el acceso.`,
+        texto: `Tu plan venció el ${fechaCorta(s.end_date)}. Estás en el periodo de gracia: renueva para no perder el acceso.`,
         nivel: 'danger',
       };
     }
     if (s.days_left <= AVISO_DIAS) {
       const cuando = s.days_left === 0 ? 'hoy' : `en ${s.days_left} día${s.days_left === 1 ? '' : 's'}`;
-      return { texto: `Tu plan vence ${cuando} (${s.end_date}).`, nivel: 'warning' };
+      return { texto: `Tu plan vence ${cuando} (${fechaCorta(s.end_date)}).`, nivel: 'warning' };
     }
     return null;
   });

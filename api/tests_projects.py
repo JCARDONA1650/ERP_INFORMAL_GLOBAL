@@ -50,6 +50,25 @@ class ProjectApiTests(TenantAPITestCase):
         self.assertEqual(self.client.post(URL, {"name": "X"}, format="json").status_code, 403)
         self.assertEqual(self.client.patch(f"{URL}{self.p1.pk}/", {"active": False}, format="json").status_code, 403)
 
+    def test_supervisor_no_recibe_el_valor_del_contrato(self):
+        """El Supervisor no ve dinero. Tampoco por la API: no basta con que la
+        pantalla de Proyectos no sea suya, porque la respuesta se lee con F12."""
+        self.client.force_authenticate(self.sup)
+        lista = self.client.get(URL)
+        fila = lista.data["results"][0]
+        self.assertNotIn("contract_value", fila)
+        self.assertNotIn("contract_currency", fila)
+        detalle = self.client.get(f"{URL}{self.p1.pk}/")
+        self.assertNotIn("contract_value", detalle.data)
+        self.assertNotIn("1000", str(detalle.data))
+
+    def test_backoffice_si_recibe_el_valor_del_contrato(self):
+        for usuario in (self.adm, self.hr):
+            self.client.force_authenticate(usuario)
+            detalle = self.client.get(f"{URL}{self.p1.pk}/")
+            self.assertEqual(Decimal(detalle.data["contract_value"]), Decimal("1000"))
+            self.assertIn("contract_currency", detalle.data)
+
     def test_qr_secret_no_se_expone(self):
         self.client.force_authenticate(self.adm)
         r = self.client.get(f"{URL}{self.p1.pk}/")
@@ -120,5 +139,7 @@ class ProjectApiTests(TenantAPITestCase):
             p.employees.add(self.emp)
             ProjectSite.objects.create(project=p, latitude="28.5", longitude="-81.4")
         self.client.force_authenticate(self.adm)
-        with self.assertNumQueries(9):  # empresa + plan + 2 de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
+        # La tercera consulta de rol es la que decide si el valor del contrato
+        # sale en la respuesta: se hace una vez por petición, no por proyecto.
+        with self.assertNumQueries(10):  # empresa + plan + 3 de rol + conteo + proyectos(+site) + supervisores + trabajadores + almuerzo; constante
             self.client.get(URL)

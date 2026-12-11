@@ -18,6 +18,15 @@ from .payroll import PayrollLineAdjustView, PayrollPeriodViewSet
 from .manual_scan import ManualScanContextView, ManualScanView
 from .novelties import NoveltyViewSet
 from .projects import ProjectViewSet
+from .assets import AssetViewSet
+from .letterhead import LetterheadPreviewView, LetterheadView
+from .ppe import PpeDeliveryViewSet
+from .purchases import (
+    PurchaseCategoryViewSet,
+    PurchaseOverviewView,
+    PurchaseViewSet,
+    SupplierViewSet,
+)
 from .reports import (
     AttendanceReportView,
     BenefitsReportView,
@@ -25,6 +34,8 @@ from .reports import (
     FinanceLedgerReportView,
     FinanceReportView,
     PayrollReportView,
+    PayslipBundleView,
+    PayslipView,
 )
 from .scan import ScanContextView, ScanView
 from .users import (
@@ -41,6 +52,11 @@ router.register("projects", ProjectViewSet, basename="project")
 router.register("attendance", AttendanceViewSet, basename="attendance")
 router.register("payroll/periods", PayrollPeriodViewSet, basename="payroll-period")
 router.register("payroll/novelties", NoveltyViewSet, basename="payroll-novelty")
+router.register("purchases", PurchaseViewSet, basename="purchase")
+router.register("suppliers", SupplierViewSet, basename="supplier")
+router.register("purchase-categories", PurchaseCategoryViewSet, basename="purchase-category")
+router.register("assets", AssetViewSet, basename="asset")
+router.register("ppe-deliveries", PpeDeliveryViewSet, basename="ppe-delivery")
 router.register("finance/incomes", IncomeViewSet, basename="finance-income")
 router.register("finance/expenses", ExpenseViewSet, basename="finance-expense")
 
@@ -51,8 +67,19 @@ urlpatterns = [
     path("attendance/manual/", ManualScanView.as_view(), name="api-manual-scan"),
     path("payroll/lines/<int:pk>/adjust/", PayrollLineAdjustView.as_view(), name="payroll-line-adjust"),
     path("finance/overview/", FinanceOverviewView.as_view(), name="api-finance-overview"),
+    path(
+        "purchases/overview/",
+        PurchaseOverviewView.as_view(),
+        name="api-purchases-overview",
+    ),
     path("projects/<int:pk>/finance/", ProjectFinanceSummaryView.as_view(), name="api-project-finance"),
     path("reports/payroll/<int:pk>/<str:fmt>/", PayrollReportView.as_view(), name="report-payroll"),
+    path("reports/payslip/<int:pk>/", PayslipView.as_view(), name="report-payslip"),
+    path(
+        "reports/payslips/<int:pk>/",
+        PayslipBundleView.as_view(),
+        name="report-payslips",
+    ),
     path("reports/attendance/<str:fmt>/", AttendanceReportView.as_view(), name="report-attendance"),
     path("reports/benefits/<str:fmt>/", BenefitsReportView.as_view(), name="report-benefits"),
     path(
@@ -70,6 +97,12 @@ urlpatterns = [
         "legal/parameters/",
         CompanyLegalParametersView.as_view(),
         name="api-legal-parameters",
+    ),
+    path("letterhead/", LetterheadView.as_view(), name="api-letterhead"),
+    path(
+        "letterhead/preview/",
+        LetterheadPreviewView.as_view(),
+        name="api-letterhead-preview",
     ),
     path("users/supervisors/", SupervisorListView.as_view(), name="api-supervisors"),
     path("users/", UserListCreateView.as_view(), name="api-users"),

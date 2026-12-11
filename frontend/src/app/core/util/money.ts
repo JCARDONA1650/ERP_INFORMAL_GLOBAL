@@ -31,3 +31,51 @@ export function formatMoney(
     maximumFractionDigits: decimals,
   }).format(Number.isFinite(amount) ? amount : 0);
 }
+
+/**
+ * El idioma del **número**, que no es el de la interfaz.
+ *
+ * Una empresa colombiana escribe «4.180» y «7,5» aunque esté viendo la
+ * aplicación en inglés: el separador de miles es del país del dinero, no del
+ * idioma de quien mira. `es-US` —que es lo que parece lógico y no lo es—
+ * formatea como el inglés: «4,180».
+ */
+export function localeFor(currency: string | null | undefined): string {
+  return LOCALES[(currency ?? '').toUpperCase()] ?? DEFAULT_LOCALE;
+}
+
+/** «4180» + «COP» → «4.180»; + «USD» → «4,180». */
+export function formatNumber(
+  value: number | string | null | undefined,
+  currency: string,
+  decimals = 0,
+): string {
+  const n = Number(value ?? 0);
+  return new Intl.NumberFormat(localeFor(currency), {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(Number.isFinite(n) ? n : 0);
+}
+
+/** «86.8» + «COP» → «86,8 %». El porcentaje siempre con un decimal. */
+export function formatPercent(
+  value: number | string | null | undefined,
+  currency: string,
+): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return `${formatNumber(n, currency, 1)} %`;
+}
+
+/** «10100000» + «COP» → «10,1 M». Para los ejes, donde no cabe la cifra entera. */
+export function formatCompact(
+  value: number | string | null | undefined,
+  currency: string,
+): string {
+  const n = Number(value ?? 0);
+  return new Intl.NumberFormat(localeFor(currency), {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(Number.isFinite(n) ? n : 0);
+}

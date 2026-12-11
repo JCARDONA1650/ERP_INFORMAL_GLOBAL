@@ -15,7 +15,7 @@ actual de la empresa y que los revise quien hace la nómina.
 """
 import datetime as dt
 from collections import defaultdict
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
@@ -37,11 +37,59 @@ from .hours import (
 CERO = Decimal("0")
 MES_NOMINA = Decimal(30)  # el mes de nómina colombiano siempre son 30 días
 DIAS_SEMANA_LEGAL = Decimal(6)  # la jornada semanal se reparte en 6 días
+# Mínimo legal del salario integral: 10 SMMLV + 30 % de factor prestacional
+# (CST art. 132). Es el respaldo si el parámetro no está cargado.
+INTEGRAL_MINIMO_SMMLV = Decimal(13)
 
 # Valores de respaldo si el parámetro no está cargado. Son los de la norma y
 # están aquí solo para que el cálculo no se detenga; la falta se avisa aparte.
 NOCHE_DESDE = dt.time(19, 0)
 NOCHE_HASTA = dt.time(6, 0)
+
+
+def tiene_salario_mensual(empleado) -> bool:
+    """¿Lo paga la nómina formal? Quien cobra por hora o por día, no."""
+    from workers.models import PAY_MONTHLY
+
+    return empleado.pay_type == PAY_MONTHLY or (empleado.monthly_salary or CERO) > 0
+
+
+def pesos(valor: Decimal) -> str:
+    """Un importe como se escribe en el detalle: 1.646.999, no 1646999.
+
+    Redondea como el resto de la aplicación —hacia arriba en el medio—, no como
+    Python por defecto: si no, el texto decía un peso menos que la columna de
+    al lado y parecía un error de cálculo.
+    """
+    entero = Decimal(valor).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    return f"{entero:,}".replace(",", ".")
+
+
+def porcentaje(tasa: Decimal) -> str:
+    """Una tasa (0,0833) como se lee en el desprendible: «8,33».
+
+    Sin ceros de relleno —`Decimal('8.333300')` se imprimía entero— y con coma,
+    que es el separador decimal del idioma en el que está escrito el detalle.
+    """
+    valor = (Decimal(tasa) * 100).normalize()
+    # `normalize()` deja 4E+1 para los enteros grandes: se vuelve a fijo.
+    if valor == valor.to_integral_value():
+        valor = valor.quantize(Decimal(1))
+    return f"{valor:f}".replace(".", ",")
+
+
+def _origen_del_tope(ctx) -> str:
+    """De dónde sale el piso del integral, solo si sigue siendo el de la ley.
+
+    El 13 es un parámetro editable. Cuando alguien lo cambia, repetir «10 más
+    el 30 % de factor prestacional» al lado de otra cifra es citar una norma
+    que ya no es la que se está aplicando.
+    """
+    return (
+        ": 10 más el 30 % de factor prestacional, CST art. 132"
+        if ctx.integral_minimo_smmlv == INTEGRAL_MINIMO_SMMLV
+        else ", según los parámetros legales cargados"
+    )
 
 
 def peso_dia(fecha: dt.date) -> int:
@@ -117,19 +165,23 @@ class ColombiaFormalRegime(PayrollRegime):
 
         Quien estuvo todo el mes incapacitado no aparece en la asistencia y aun
         así cobra. Por eso la lista sale del contrato y no de las marcaciones.
+
+        Queda fuera quien cobra por hora o por día: ese se liquida en el modo
+        informal, y meterlo aquí solo añadía una línea en cero con un aviso.
         """
         from workers.models import Employee
 
         base = Employee.all_objects.filter(company=period.company, active=True)
         if period.project_id:
             base = base.filter(projects=period.project)
-        conContrato = {e.pk: e for e in base.distinct()}
+        conContrato = {e.pk: e for e in base.distinct() if tiene_salario_mensual(e)}
 
         # Quien marcó asistencia entra aunque esté inactivo o fuera del proyecto.
         faltantes = (set(jornadas) | set(novedades)) - set(conContrato)
         if faltantes:
             for empleado in Employee.all_objects.filter(pk__in=faltantes):
-                conContrato[empleado.pk] = empleado
+                if tiene_salario_mensual(empleado):
+                    conContrato[empleado.pk] = empleado
         return list(conContrato.values())
 
     # ── liquidación de una persona ──
@@ -155,9 +207,12 @@ class ColombiaFormalRegime(PayrollRegime):
 
         if empleado.contract_type == CONTRACT_APRENDIZ:
             resultado.warnings.append(
-                "Contrato de aprendizaje: sus aportes tienen reglas propias que esta "
-                "liquidación no aplica. Revísalo a mano."
+                "Contrato de aprendizaje: no causa prestaciones sociales, y sus "
+                "aportes tienen reglas propias que esta liquidación no aplica. "
+                "Revísalo a mano."
             )
+
+        self._revisar_minimo(resultado, ctx, empleado, salario)
 
         dias = _Dias(inicio, fin, novedades)
         resultado.days = dias.base
@@ -190,23 +245,44 @@ class ColombiaFormalRegime(PayrollRegime):
             resultado.add("auxilio_transporte", dias.con_auxilio, porDia, valor)
 
         # Novedades que sí se pagan, cada una a su porcentaje.
-        for concepto, (diasNovedad, porcentaje) in dias.pagadas.items():
+        for concepto, (diasNovedad, pct) in dias.pagadas.items():
             if diasNovedad <= 0:
                 continue
-            tarifa = salarioDiario * porcentaje / Decimal(100)
+            tarifa = salarioDiario * pct / Decimal(100)
+            comoSePaga = f"al {porcentaje(pct / 100)} %"
+            if concepto == "incapacidad":
+                # El auxilio por incapacidad nunca baja del salario mínimo: el
+                # 66,67 % de un sueldo mínimo dejaría a la persona cobrando menos
+                # de lo que la ley le garantiza por esos mismos días.
+                minimo = ctx.smmlv / MES_NOMINA if ctx.smmlv else CERO
+                if minimo > tarifa:
+                    resultado.warnings.append(
+                        "La incapacidad se ajustó al salario mínimo diario: el "
+                        "porcentaje de ley dejaba el auxilio por debajo del mínimo."
+                    )
+                    tarifa = minimo
+                    # El detalle tiene que decir lo que de verdad se pagó, no el
+                    # porcentaje que se descartó.
+                    comoSePaga = "al mínimo legal diario"
             valor = tarifa * diasNovedad
             # La incapacidad no es salario: no cotiza igual ni causa prestaciones.
             if concepto == "incapacidad":
                 devengado.no_salarial += valor
             else:
                 devengado.salarial += valor
-            resultado.add(concepto, diasNovedad, tarifa, valor, f"al {porcentaje:g} %")
+            resultado.add(concepto, diasNovedad, tarifa, valor, comoSePaga)
 
-        self._recargos(resultado, ctx, devengado, salario, jornadas)
+        self._recargos(resultado, ctx, devengado, salario, jornadas, empleado)
         return devengado
 
-    def _recargos(self, resultado, ctx, devengado, salario, jornadas):
-        """Recargos y horas extra a partir de lo que dice la asistencia."""
+    def _recargos(self, resultado, ctx, devengado, salario, jornadas, empleado):
+        """Recargos y horas extra a partir de lo que dice la asistencia.
+
+        El salario integral los lleva dentro: el artículo 132 del CST dice que
+        compensa de antemano el trabajo nocturno, extraordinario y el dominical
+        y festivo. Se cuentan las horas, para que el desprendible las muestre,
+        pero no se pagan aparte.
+        """
         franjas = Franjas()
         for asistencia in jornadas:
             # La asistencia se guarda en UTC; las franjas son horas de reloj de la
@@ -225,6 +301,8 @@ class ColombiaFormalRegime(PayrollRegime):
             )
         devengado.horas_trabajadas = franjas.total
         if franjas.total <= 0:
+            return
+        if ctx.integral_efectivo(empleado):
             return
 
         valorHora = salario / ctx.horas_mes
@@ -279,13 +357,52 @@ class ColombiaFormalRegime(PayrollRegime):
             devengado.salarial += valor
             resultado.add(codigo, horas, tarifa, valor)
 
+    def _revisar_minimo(self, resultado, ctx, empleado, salario) -> None:
+        """¿Este contrato paga menos del mínimo que le corresponde?
+
+        No se bloquea aquí porque hay casos en que es legal —el aprendiz tiene
+        su propia tabla y el tiempo parcial cobra en proporción—, pero tampoco
+        se deja pasar en una nota entre otras diez: se marca, y al cerrar hay
+        que responder por ello.
+
+        El integral no se compara contra el salario mínimo sino contra **el
+        suyo**: 13 SMMLV. Darlo por bueno porque «el integral va muy por encima
+        del mínimo» es confundir la regla con la garantía: un integral de un
+        millón y medio no es un salario alto, es un contrato inválido, y se
+        liquidaría sin prima ni cesantías. Paga de menos y no avisa nadie.
+        """
+        if not ctx.smmlv or empleado.contract_type == CONTRACT_APRENDIZ:
+            return
+        if empleado.integral_salary:
+            minimo = ctx.smmlv * ctx.integral_minimo_smmlv
+            if salario >= minimo:
+                return
+            resultado.below_minimum = True
+            resultado.warnings.append(
+                f"El salario integral del contrato ({pesos(salario)}) está por debajo "
+                f"del mínimo del integral ({pesos(minimo)} = "
+                f"{ctx.integral_minimo_smmlv:f} SMMLV{_origen_del_tope(ctx)}). Un "
+                "integral por debajo de ese tope no es válido: se liquida como salario "
+                "ordinario, con prima, cesantías y auxilio. Revísalo."
+            )
+            return
+        if salario >= ctx.smmlv:
+            return
+        resultado.below_minimum = True
+        resultado.warnings.append(
+            f"El salario del contrato ({pesos(salario)}) está por debajo del mínimo "
+            f"legal ({pesos(ctx.smmlv)}). Solo es válido si es de tiempo parcial, y "
+            "entonces se paga en proporción a la jornada pactada. Revísalo."
+        )
+
     # ── ingreso base de cotización ──
 
     def _ibc(self, resultado, ctx, empleado, devengado, dias) -> Decimal:
         """Sobre qué se cotiza. No entra el auxilio de transporte ni la incapacidad."""
         base = devengado.salarial
-        if empleado.integral_salary:
-            # El salario integral cotiza sobre el 70 %.
+        if ctx.integral_efectivo(empleado):
+            # El salario integral cotiza sobre el 70 %. El que no llega a su
+            # piso no es integral: cotiza sobre el 100 %, como cualquier otro.
             base = base * Decimal("0.70")
 
         # El piso y el techo van sobre los días que de verdad cotizan: quien
@@ -297,7 +414,7 @@ class ColombiaFormalRegime(PayrollRegime):
             maximo = ctx.smmlv * ctx.ibc_maximo * proporcion
             if base < minimo:
                 resultado.warnings.append(
-                    f"El IBC quedó por debajo del mínimo legal y se ajustó a {minimo:.0f}."
+                    f"El IBC quedó por debajo del mínimo legal y se ajustó a {pesos(minimo)}."
                 )
                 base = minimo
             if maximo and base > maximo:
@@ -322,12 +439,15 @@ class ColombiaFormalRegime(PayrollRegime):
                 continue
             valor = ibc * tasa
             total += valor
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % del IBC")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % del IBC")
 
         if ctx.fsp_aplica(salario):
             valor = ibc * ctx.fsp_tasa
             total += valor
-            resultado.add("fsp", Decimal(1), valor, valor, "Fondo de Solidaridad Pensional")
+            resultado.add(
+                "fsp", Decimal(1), valor, valor,
+                f"{porcentaje(ctx.fsp_tasa)} % del IBC",
+            )
         return total
 
     # ── aportes de la empresa ──
@@ -346,7 +466,7 @@ class ColombiaFormalRegime(PayrollRegime):
             if tasa is None or exento:
                 continue
             valor = ibc * tasa
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % del IBC")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % del IBC")
 
         if exonerada:
             resultado.warnings.append(
@@ -365,6 +485,11 @@ class ColombiaFormalRegime(PayrollRegime):
         baseConAuxilio = devengado.salarial + devengado.no_salarial_prestacional
         baseSinAuxilio = devengado.salarial
 
+        # El aprendizaje no es un contrato de trabajo: no causa prima, cesantías
+        # ni vacaciones. Lo suyo tiene reglas propias y se liquida aparte.
+        if empleado.contract_type == CONTRACT_APRENDIZ:
+            return
+
         # El salario integral ya incluye las prestaciones, salvo las vacaciones:
         # el artículo 132 del CST las deja fuera del pacto, así que se provisionan.
         provisiones = (
@@ -372,12 +497,22 @@ class ColombiaFormalRegime(PayrollRegime):
             ("prov_cesantias", baseConAuxilio, ctx.cesantias),
             ("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),
         )
-        if empleado.integral_salary:
+        if ctx.integral_efectivo(empleado):
             resultado.warnings.append(
                 "Salario integral: no causa prima, cesantías ni auxilio de transporte. "
                 "Las vacaciones sí se causan y quedan provisionadas."
             )
             provisiones = (("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),)
+        elif empleado.integral_salary:
+            # Está marcado como integral pero no llega a su piso: se liquidó
+            # como ordinario. Hay que decirlo en el desprendible, porque es
+            # distinto de lo que dice la ficha del trabajador.
+            resultado.warnings.append(
+                "Este contrato está marcado como salario integral pero no llega a su "
+                "mínimo legal, así que se liquidó como salario ordinario: con auxilio "
+                "de transporte si le corresponde, con recargos y horas extra, y "
+                "causando prima y cesantías."
+            )
 
         cesantias = CERO
         for codigo, base, tasa in provisiones:
@@ -386,7 +521,7 @@ class ColombiaFormalRegime(PayrollRegime):
             valor = base * tasa
             if codigo == "prov_cesantias":
                 cesantias = valor
-            resultado.add(codigo, Decimal(1), valor, valor, f"{tasa * 100:g} % de la base")
+            resultado.add(codigo, Decimal(1), valor, valor, f"{porcentaje(tasa)} % de la base")
 
         if cesantias > 0 and ctx.intereses is not None:
             # El 12 % anual se aplica sobre las cesantías **del periodo**, no sobre
@@ -395,7 +530,7 @@ class ColombiaFormalRegime(PayrollRegime):
             # que es lo que se paga en enero.
             valor = cesantias * ctx.intereses
             resultado.add("prov_intereses_cesantias", Decimal(1), valor, valor,
-                          f"{ctx.intereses * 100:g} % de las cesantías del periodo")
+                          f"{porcentaje(ctx.intereses)} % de las cesantías del periodo")
 
 
 # ───────────────── apoyos ─────────────────
@@ -492,8 +627,12 @@ class Contexto:
         self.recargo_dominical = get_rate(valores, "recargos.dominical_festivo")
         self.extra_diurna = get_rate(valores, "recargos.extra_diurna")
         self.extra_nocturna = get_rate(valores, "recargos.extra_nocturna")
-        self.extra_dominical_diurna = get_rate(valores, "recargos.extra_dominical_diurna")
-        self.extra_dominical_nocturna = get_rate(valores, "recargos.extra_dominical_nocturna")
+        # La extra en domingo o festivo no es un valor aparte: es la hora
+        # ordinaria más el recargo del día más el de la extra. Tenerla suelta
+        # obligaba a moverla a mano cada vez que cambiaba el dominical, y el día
+        # que no se movió se pagó de menos.
+        self.extra_dominical_diurna = _suma(self.recargo_dominical, self.extra_diurna)
+        self.extra_dominical_nocturna = _suma(self.recargo_dominical, self.extra_nocturna)
 
         self.salud_empleado = get_rate(valores, "seguridad_social.salud.empleado")
         self.salud_empleador = get_rate(valores, "seguridad_social.salud.empleador")
@@ -515,6 +654,12 @@ class Contexto:
 
         self.ibc_minimo = get_decimal(valores, "topes.ibc_minimo_smmlv") or Decimal(1)
         self.ibc_maximo = get_decimal(valores, "topes.ibc_maximo_smmlv") or Decimal(25)
+        # Salario integral: 10 SMMLV más el factor prestacional, que no baja del
+        # 30 % (CST art. 132). El respaldo es la norma, no una cifra inventada:
+        # sin él, un integral por debajo del mínimo pasaba sin que nadie lo viera.
+        self.integral_minimo_smmlv = (
+            get_decimal(valores, "topes.salario_integral_smmlv") or INTEGRAL_MINIMO_SMMLV
+        )
 
     def avisar_parametros(self, resultado) -> None:
         if self.sin_parametros:
@@ -529,9 +674,34 @@ class Contexto:
                 "dependía de ellos no se liquidó."
             )
 
+    def integral_efectivo(self, empleado) -> bool:
+        """¿Se le liquida **como** salario integral?
+
+        Marcar la casilla no basta. El integral es un pacto que compensa de
+        antemano las prestaciones, los recargos y el auxilio, y la ley le pone
+        un piso justamente porque a cambio se pierden: por debajo de 13 SMMLV
+        ese pacto **no es válido** (CST art. 132), y lo que hay es un contrato
+        ordinario mal nombrado.
+
+        Liquidar como integral lo que no lo es le quita a la persona la prima,
+        las cesantías, el auxilio y los recargos. Avisarlo y pagarlo igual es
+        peor que no avisar: el aviso dice que se liquida como ordinario, y el
+        desprendible decía lo contrario. Aquí es donde se decide una sola vez,
+        para que el cálculo entero diga lo mismo.
+
+        Sin salario mínimo cargado no hay con qué juzgarlo: se respeta lo
+        pactado, y la falta del parámetro ya se avisa aparte.
+        """
+        if not empleado.integral_salary:
+            return False
+        if not self.smmlv or not self.integral_minimo_smmlv:
+            return True
+        salario = empleado.monthly_salary or CERO
+        return salario >= self.smmlv * self.integral_minimo_smmlv
+
     def auxilio_aplica(self, empleado, salario: Decimal) -> bool:
-        """Se paga hasta 2 salarios mínimos, y nunca con salario integral."""
-        if empleado.integral_salary or self.auxilio <= 0 or not self.smmlv:
+        """Se paga hasta 2 salarios mínimos, y nunca con salario integral válido."""
+        if self.integral_efectivo(empleado) or self.auxilio <= 0 or not self.smmlv:
             return False
         return salario <= self.smmlv * Decimal(2)
 
@@ -549,6 +719,13 @@ class Contexto:
         if not empleado.arl_risk_class:
             return None
         return get_rate(self.valores, f"arl.clase_{empleado.arl_risk_class}")
+
+
+def _suma(*tasas):
+    """Suma recargos; nulo si falta alguno, para no inventar la mitad."""
+    if any(tasa is None for tasa in tasas):
+        return None
+    return sum(tasas, CERO)
 
 
 def _local(momento):

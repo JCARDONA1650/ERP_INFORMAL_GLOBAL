@@ -16,6 +16,8 @@ Documentación de la versión multiempresa y multipaís (Colombia / Estados Unid
 | [FASE_7_PRESTACIONES.md](FASE_7_PRESTACIONES.md) | Cierre de la Fase 7: prima, cesantías, intereses, vacaciones y liquidación definitiva como periodos propios |
 | [FASE_8_CIERRE.md](FASE_8_CIERRE.md) | Cierre de la Fase 8: datos de demostración, los dos recorridos completos, la revisión de seguridad y el despliegue |
 | [MANUAL_SUPER_ADMIN.md](MANUAL_SUPER_ADMIN.md) | Manual de quien administra la plataforma: empresas, planes, vencimientos y bloqueo |
+| [FASE_9_COMPRAS.md](FASE_9_COMPRAS.md) | Compras, materiales y equipos: plan, decisiones, lo que pide cada país en una máquina y las tres entregas |
+| [GUIA_QA_FLUJO_FUNCIONAL.md](GUIA_QA_FLUJO_FUNCIONAL.md) | Guion de revisión funcional desde el navegador, para entregárselo a quien pruebe la aplicación |
 
 ## Origen del código
 

@@ -43,6 +43,23 @@ REGIMENES_PRESTACIONES = frozenset(
     }
 )
 
+# Los que pagan **el tiempo trabajado**. Entre ellos no se distinguen para
+# efectos de pagar dos veces: la misma semana liquidada en informal y en
+# «Estados Unidos por hora» paga las mismas horas dos veces, aunque las calcule
+# distinto. Por eso cuentan como un solo modo al comprobar que dos periodos no
+# se pisen.
+REGIMENES_NOMINA = frozenset({REGIME_INFORMAL, REGIME_US_HOURLY, REGIME_CO_FORMAL})
+
+
+def regimenes_en_conflicto(regime: str) -> frozenset:
+    """Con qué modos se pisaría un periodo de este modo.
+
+    Una prestación solo choca consigo misma: la prima y las cesantías del mismo
+    semestre son dos pagos distintos y conviven. Una nómina del tiempo
+    trabajado choca con cualquier otra, sea del modo que sea.
+    """
+    return REGIMENES_NOMINA if regime in REGIMENES_NOMINA else frozenset({regime})
+
 STATUS_OPEN = "OPEN"
 STATUS_CLOSED = "CLOSED"
 PERIOD_STATUS = ((STATUS_OPEN, "Abierta"), (STATUS_CLOSED, "Cerrada"))
@@ -168,6 +185,10 @@ class PayrollLine(TenantModel):
     # Avisos del cálculo: no bloquean el pago, lo señalan. Por ejemplo, una tarifa
     # por debajo del salario mínimo del estado.
     warnings = models.JSONField("Avisos del cálculo", default=list, blank=True)
+    below_minimum = models.BooleanField(
+        "Salario bajo el mínimo", default=False,
+        help_text="El contrato paga menos del salario mínimo del país.",
+    )
 
     class Meta:
         ordering = ["employee__full_name"]

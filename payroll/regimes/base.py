@@ -35,6 +35,10 @@ class EmployeeResult:
     amount: Decimal = Decimal("0")
     concepts: list[ConceptAmount] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Hay avisos que son una nota y hay avisos que son un problema legal. Este
+    # lo es: un salario por debajo del mínimo no se puede cerrar sin que
+    # alguien lo mire y responda por ello.
+    below_minimum: bool = False
 
     def add(self, code: str, quantity, rate, amount, detail: str = "") -> None:
         if not amount and not quantity:
