@@ -56,6 +56,26 @@ class CompanySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "subscription", "usage", "members", "admins"]
 
+    def validate_name(self, value):
+        """Dos empresas con el mismo nombre no se distinguen en el panel.
+
+        El identificador sí es único, pero en la lista —y en cada diálogo, que
+        dice «Administradores de X»— lo que se lee es el nombre: con dos iguales
+        no hay forma de saber a cuál se le está cambiando el plan. Se avisa con
+        el identificador de la que ya lo tiene, por si es la misma empresa.
+        """
+        nombre = " ".join((value or "").split())
+        existentes = Company.objects.filter(name__iexact=nombre)
+        if self.instance is not None:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        otra = existentes.first()
+        if otra is not None:
+            raise serializers.ValidationError(
+                f"Ya hay una empresa con ese nombre: /{otra.slug}. "
+                "Ponle un nombre que las distinga."
+            )
+        return nombre
+
     def get_subscription(self, company) -> dict | None:
         suscripcion = current_subscription(company)
         return None if suscripcion is None else SubscriptionSerializer(suscripcion).data

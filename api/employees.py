@@ -56,6 +56,32 @@ class EmployeeSerializer(serializers.ModelSerializer):
     def validate_full_name(self, value):
         return " ".join(value.strip().split())
 
+    def validate_document_id(self, value):
+        """El documento ya está tomado dentro de esta empresa.
+
+        Sin esto el choque lo cazaba la restricción de la base y la respuesta
+        decía «No se cumple la restricción "uniq_employee_document_company"»,
+        que no le dice nada a quien está dando de alta a una persona. Se nombra
+        a quién lo tiene, porque casi siempre es la misma persona ya creada.
+        """
+        documento = (value or "").strip().upper()
+        if not documento:
+            return value
+        existentes = Employee.objects.filter(document_id=documento)
+        if self.instance is not None:
+            existentes = existentes.exclude(pk=self.instance.pk)
+        otro = existentes.first()
+        if otro is None:
+            return value
+        if otro.active:
+            raise serializers.ValidationError(
+                f"El documento {documento} ya es el de {otro.full_name} en esta empresa."
+            )
+        raise serializers.ValidationError(
+            f"El documento {documento} ya es el de {otro.full_name}, que está "
+            "desactivado. Actívalo en vez de crear otra ficha: así conserva su historial."
+        )
+
     def validate(self, attrs):
         if self.instance is not None and "initial_rate" in attrs:
             raise serializers.ValidationError(

@@ -133,6 +133,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
             <option value="US">Estados Unidos (USD)</option>
           </select>
         </div>
+        @if (errorDialogo()) {
+          <p class="alert alert--dialogo" role="alert">{{ errorDialogo() }}</p>
+        }
         <div class="actions">
           <button class="btn btn--primary" type="submit" [disabled]="companyForm.invalid">Crear</button>
           <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
@@ -165,6 +168,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
           <input id="grace" type="number" min="0" max="90" formControlName="grace_days" />
           <small class="muted">0 = el acceso se bloquea al día siguiente del vencimiento.</small>
         </div>
+        @if (errorDialogo()) {
+          <p class="alert alert--dialogo" role="alert">{{ errorDialogo() }}</p>
+        }
         <div class="actions">
           <button class="btn btn--primary" type="submit" [disabled]="planForm.invalid">Guardar</button>
           <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
@@ -245,6 +251,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
             <input id="adm-correo" type="email" formControlName="email" />
           </div>
           <p class="muted">Se generará una contraseña temporal que se mostrará una sola vez.</p>
+          @if (errorDialogo()) {
+            <p class="alert alert--dialogo" role="alert">{{ errorDialogo() }}</p>
+          }
           <div class="actions">
             <button class="btn btn--primary" type="submit" [disabled]="adminForm.invalid">
               Crear administrador
@@ -264,6 +273,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
           <label for="until">Nueva fecha de vencimiento</label>
           <input id="until" type="date" formControlName="until" />
         </div>
+        @if (errorDialogo()) {
+          <p class="alert alert--dialogo" role="alert">{{ errorDialogo() }}</p>
+        }
         <div class="actions">
           <button class="btn btn--primary" type="submit" [disabled]="renewForm.invalid">Renovar</button>
           <button class="btn btn--ghost" type="button" (click)="cerrar()">Cancelar</button>
@@ -325,6 +337,9 @@ type Dialogo = 'crear' | 'plan' | 'renovar' | 'admins' | null;
       border-color: var(--danger);
       color: var(--danger);
     }
+    .alert--dialogo {
+      margin: 16px 0 0;
+    }
     .alert--ok {
       border-color: rgba(201, 168, 76, 0.5);
       color: var(--accent);
@@ -356,6 +371,16 @@ export class AdminCompanies implements OnInit {
   protected readonly companies = signal<AdminCompany[]>([]);
   protected readonly plans = signal<Plan[]>([]);
   protected readonly error = signal<string | null>(null);
+  /**
+   * El error de lo que se acaba de pulsar **dentro** del diálogo abierto.
+   *
+   * Iba al aviso de arriba, bajo el título «Empresas», que con la tabla de por
+   * medio queda a setecientos píxeles de donde está el botón: el servidor
+   * respondía «Ya existe un usuario con ese nombre», el aviso se pintaba, y
+   * abajo no cambiaba nada. Parecía que el botón no hacía nada, y se vuelve a
+   * pulsar hasta que alguien abre la pestaña de red.
+   */
+  protected readonly errorDialogo = signal<string | null>(null);
   protected readonly ok = signal<string | null>(null);
   protected readonly dialogo = signal<Dialogo>(null);
   protected readonly seleccionada = signal<AdminCompany | null>(null);
@@ -430,6 +455,7 @@ export class AdminCompanies implements OnInit {
 
   protected abrir(dialogo: Exclude<Dialogo, null>, company?: AdminCompany): void {
     this.error.set(null);
+    this.errorDialogo.set(null);
     this.ok.set(null);
     this.seleccionada.set(company ?? null);
     this.dialogo.set(dialogo);
@@ -458,7 +484,7 @@ export class AdminCompanies implements OnInit {
       this.adminForm.reset({ username: '', first_name: '', last_name: '', email: '' });
       this.api.companyAdmins(company.slug).subscribe({
         next: (lista) => this.admins.set(lista),
-        error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        error: (err: unknown) => this.fallo(err),
       });
     }
     if (dialogo === 'renovar' && company?.subscription) {
@@ -471,6 +497,7 @@ export class AdminCompanies implements OnInit {
   protected cerrar(): void {
     this.dialogo.set(null);
     this.seleccionada.set(null);
+    this.errorDialogo.set(null);
   }
 
   /** Planes del país de la empresa, más los que valen para ambos. */
@@ -499,7 +526,7 @@ export class AdminCompanies implements OnInit {
   protected crearEmpresa(): void {
     this.api.createCompany(this.companyForm.getRawValue()).subscribe({
       next: (c) => this.hecho(`Empresa «${c.name}» creada.`),
-      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+      error: (err: unknown) => this.fallo(err),
     });
   }
 
@@ -508,7 +535,7 @@ export class AdminCompanies implements OnInit {
     if (!company) return;
     this.api.activate(company.slug, this.planForm.getRawValue()).subscribe({
       next: () => this.hecho(`Plan asignado a ${company.name}.`),
-      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+      error: (err: unknown) => this.fallo(err),
     });
   }
 
@@ -517,7 +544,7 @@ export class AdminCompanies implements OnInit {
     if (!company) return;
     this.api.renew(company.slug, this.renewForm.getRawValue().until).subscribe({
       next: (s) => this.hecho(`${company.name} renovada hasta el ${s.end_date}.`),
-      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+      error: (err: unknown) => this.fallo(err),
     });
   }
 
@@ -553,7 +580,7 @@ export class AdminCompanies implements OnInit {
           this.mostrarClave(usuario);
           this.hecho(`${usuario.username} ya es Administrador de ${company.name}.`);
         },
-        error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        error: (err: unknown) => this.fallo(err),
       });
   }
 
@@ -571,7 +598,7 @@ export class AdminCompanies implements OnInit {
         this.mostrarClave(res);
         this.hecho(`Contraseña temporal nueva para ${res.username}.`);
       },
-      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+      error: (err: unknown) => this.fallo(err),
     });
   }
 
@@ -596,6 +623,16 @@ export class AdminCompanies implements OnInit {
   protected olvidarClave(): void {
     this.credencial.set(null);
     this.copiada.set(false);
+  }
+
+  /** El error va donde está mirando la persona: dentro del diálogo si hay uno. */
+  private fallo(err: unknown): void {
+    const mensaje = apiErrorMessage(err);
+    if (this.dialogo() !== null) {
+      this.errorDialogo.set(mensaje);
+      return;
+    }
+    this.error.set(mensaje);
   }
 
   private hecho(mensaje: string): void {

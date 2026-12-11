@@ -24,6 +24,7 @@ from .models import (
     Plan,
     Subscription,
     SubscriptionEvent,
+    limit_label,
 )
 
 logger = logging.getLogger("billing")
@@ -37,10 +38,22 @@ class PlanLimitExceeded(Exception):
         self.allowed = allowed
         self.current = current
         self.plan = plan
-        etiqueta = LIMIT_LABELS.get(limit, limit)
         super().__init__(
-            f"Tu plan «{plan.name}» permite {allowed} {etiqueta}. "
+            f"Tu plan «{plan.name}» permite {allowed} {limit_label(limit, allowed)}. "
             "Para ampliarlo, contacta al administrador de la plataforma."
+        )
+
+    def como_plataforma(self) -> str:
+        """El mismo tope, dicho para el Super Admin.
+
+        Quien lee esto en el panel **es** el administrador de la plataforma:
+        mandarle a contactarse consigo mismo no le dice qué hacer. Lo que tiene
+        a mano es cambiarle el plan a la empresa.
+        """
+        return (
+            f"El plan «{self.plan.name}» admite {self.allowed} "
+            f"{limit_label(self.limit, self.allowed)}. Cámbiale el plan a la empresa "
+            "para crear otro."
         )
 
     def as_payload(self) -> dict:

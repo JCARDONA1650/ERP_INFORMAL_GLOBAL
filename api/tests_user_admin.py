@@ -191,6 +191,21 @@ class UserAdminApiTests(TenantAPITestCase):
         cache.clear()
         self.assertEqual(self.login("hr", "Clave-Hr-123").status_code, 200)
 
+    def test_el_tope_dice_cuanto_esperar_y_lo_dice_en_castellano(self):
+        """El texto de DRF («Solicitud fue regulada (throttled)…») no lo entiende nadie.
+
+        Y la espera que decía no era la misma que mostraba la pantalla. Ahora la
+        dicta el servidor, una sola vez, y el frontend la repite.
+        """
+        for _ in range(5):
+            self.login("sup", "mala")
+        r = self.login("sup", "mala")
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("Demasiados intentos", r.data["detail"])
+        self.assertNotIn("throttled", str(r.data).lower())
+        self.assertGreater(r.data["retry_after_seconds"], 0)
+        self.assertIn(str(r.data["retry_after_seconds"]), r.data["detail"])
+
     def test_cuenta_global_desactivada_no_puede_ingresar(self):
         """Desactivar la cuenta en sí (Super Admin / panel de Django) sí cierra el acceso."""
         self.sup.is_active = False

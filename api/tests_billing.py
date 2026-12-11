@@ -430,6 +430,34 @@ class PanelSuperAdminTests(TenantAPITestCase):
         self.assertEqual(r.status_code, 400, r.data)
         self.assertFalse(get_user_model().objects.filter(username="otro.admin").exists())
 
+    def test_el_tope_se_lo_dice_al_super_admin_en_singular_y_con_la_salida(self):
+        """Lo lee quien **es** la plataforma: mandarle a contactarse consigo
+        mismo no le dice qué hacer, y «1 administradores» se lee como un error
+        de la aplicación justo cuando hay que creerle."""
+        self.client.force_authenticate(self.root)
+        activate(self.company, plan_pequeno(), start_date=HOY, end_date=HOY + dt.timedelta(days=30))
+        r = self.client.post(
+            f"{ADMIN}/companies/{self.company.slug}/admins/",
+            {"username": "otro.admin"}, format="json",
+        )
+        self.assertIn("1 administrador.", r.data["detail"])
+        self.assertNotIn("administradores", r.data["detail"])
+        self.assertNotIn("contacta al administrador de la plataforma", r.data["detail"].lower())
+        self.assertIn("Cámbiale el plan", r.data["detail"])
+        self.assertEqual(r.data["limit"], "max_admins")
+
+    def test_dos_empresas_no_pueden_llamarse_igual(self):
+        """En la lista del panel no se distinguen, y cada diálogo dice solo el
+        nombre: con dos iguales no se sabe a cuál se le está cambiando el plan."""
+        self.client.force_authenticate(self.root)
+        r = self.client.post(
+            f"{ADMIN}/companies/",
+            {"name": self.company.name.upper(), "slug": "otra-igual", "country": "CO"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn(f"/{self.company.slug}", str(r.data["name"]))
+
     def test_solo_el_super_admin_da_de_alta_administradores(self):
         self.client.force_authenticate(self.adm)
         r = self.client.post(

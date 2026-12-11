@@ -189,7 +189,12 @@ class CompanyViewSet(viewsets.ModelViewSet):
             try:
                 check_limit(company, "max_admins")
             except PlanLimitExceeded as exc:
-                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+                # Dicho para quien lo lee aquí: el Super Admin, que es quien
+                # puede cambiarle el plan a la empresa.
+                return Response(
+                    {**exc.as_payload(), "detail": exc.como_plataforma()},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             try:
                 usuario, temporal = create_user(
                     request.user,

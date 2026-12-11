@@ -76,6 +76,26 @@ LIMIT_LABELS = {
     "max_payrolls_per_month": "nóminas al mes",
 }
 
+# El mismo tope en singular. Un plan de uno decía «permite 1 administradores»,
+# que se lee como un error de la aplicación justo cuando hay que confiar en lo
+# que dice. La forma la elige quien escribe el mensaje, según el número.
+LIMIT_LABELS_SINGULAR = {
+    "max_projects": "proyecto",
+    "max_supervisors": "supervisor",
+    "max_admins": "administrador",
+    "max_hr_users": "usuario de Recursos Humanos",
+    "max_employees_total": "trabajador",
+    "max_employees_per_project": "trabajador por proyecto",
+    "max_payrolls_per_month": "nómina al mes",
+}
+
+
+def limit_label(limit: str, cantidad: int = 0) -> str:
+    """La etiqueta del tope, en singular o en plural según la cantidad."""
+    if cantidad == 1:
+        return LIMIT_LABELS_SINGULAR.get(limit, LIMIT_LABELS.get(limit, limit))
+    return LIMIT_LABELS.get(limit, limit)
+
 
 class Plan(models.Model):
     """Lo que una empresa puede hacer y hasta dónde.

@@ -75,6 +75,35 @@ describe('AdminCompanies', () => {
     expect(el.textContent).not.toContain('Temporal123x');
   });
 
+  it('el error del alta sale dentro del diálogo, junto al botón', () => {
+    setup();
+    btn('Crear administrador').click();
+    fixture.detectChanges();
+    http.expectOne('/api/admin/companies/constructora-qa-global/admins/').flush([]);
+    fixture.detectChanges();
+
+    const usuario = el.querySelector('input[formControlName="username"]') as HTMLInputElement;
+    usuario.value = 'co.admin';
+    usuario.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el.querySelector('form button[type="submit"]') as HTMLButtonElement).click();
+    http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/admins/')).flush(
+      { detail: 'Ya existe un usuario con ese nombre en la plataforma. Elige otro.' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+
+    // Dentro del panel abierto, no arriba del todo: ahí no se ve, y el
+    // formulario parecía no haber hecho nada.
+    const panel = el.querySelector('[data-dialogo]') as HTMLElement;
+    expect(panel.textContent).toContain('Ya existe un usuario con ese nombre');
+    expect(panel.querySelector('.alert--dialogo')).not.toBeNull();
+    // Y el diálogo sigue abierto, con lo tecleado donde estaba.
+    expect((el.querySelector('input[formControlName="username"]') as HTMLInputElement).value).toBe(
+      'co.admin',
+    );
+  });
+
   it('propone un identificador que conserva el nombre entero', () => {
     setup();
     btn('Nueva empresa').click();

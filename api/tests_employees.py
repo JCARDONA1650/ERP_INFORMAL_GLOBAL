@@ -72,6 +72,35 @@ class EmployeeApiTests(TenantAPITestCase):
         dup = self.client.post(URL, {"full_name": "Otro", "document_id": "A-1"}, format="json")
         self.assertEqual(dup.status_code, 400)
 
+    def test_el_documento_repetido_se_explica_sin_hablar_de_la_base_de_datos(self):
+        """Antes respondía «No se cumple la restricción
+        "uniq_employee_document_company"», que no le dice nada a quien está
+        dando de alta a una persona. Ahora dice de quién es ese documento."""
+        self.client.force_authenticate(self.adm)
+        r = self.client.post(URL, {"full_name": "Otro", "document_id": "a-1"}, format="json")
+        self.assertEqual(r.status_code, 400, r.data)
+        mensaje = str(r.data["document_id"])
+        self.assertIn("A-1", mensaje)
+        self.assertIn("Ana Gomez", mensaje)
+        self.assertNotIn("uniq_employee", mensaje)
+
+    def test_si_el_documento_es_de_alguien_desactivado_dice_que_lo_active(self):
+        self.mine.active = False
+        self.mine.save(update_fields=["active"])
+        self.client.force_authenticate(self.adm)
+        r = self.client.post(URL, {"full_name": "Otro", "document_id": "A-1"}, format="json")
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Actívalo", str(r.data["document_id"]))
+        self.mine.active = True
+        self.mine.save(update_fields=["active"])
+
+    def test_editar_a_la_misma_persona_no_choca_con_su_propio_documento(self):
+        self.client.force_authenticate(self.adm)
+        r = self.client.patch(
+            f"{URL}{self.mine.pk}/", {"document_id": "A-1", "position": "Oficial"}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+
     def test_no_se_edita_la_tarifa_directamente(self):
         self.client.force_authenticate(self.adm)
         r = self.client.patch(f"{URL}{self.mine.pk}/", {"hourly_rate": "99", "position": "Oficial"}, format="json")
