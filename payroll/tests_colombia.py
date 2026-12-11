@@ -652,9 +652,101 @@ class SalarioBajoElMinimoTests(Base):
         empleado = self.trabajador(salario="500000", contract_type=CONTRACT_APRENDIZ)
         self.assertFalse(self.linea(empleado, self.liquidar()).below_minimum)
 
-    def test_un_salario_integral_tampoco(self):
+    def test_un_salario_integral_se_mide_contra_el_suyo(self):
+        """El integral no se compara con el mínimo, sino con 13 SMMLV.
+
+        Antes se daba por bueno cualquier integral «porque va muy por encima
+        del mínimo». Eso es la regla, no la garantía: 700.000 de integral no es
+        un salario alto, es un contrato inválido que se liquidaría sin prima ni
+        cesantías.
+        """
         empleado = self.trabajador(salario="700000", integral_salary=True)
+        linea = self.linea(empleado, self.liquidar())
+        self.assertTrue(linea.below_minimum)
+        self.assertTrue(any("mínimo del integral" in a for a in linea.warnings))
+
+    def test_un_integral_sobre_los_13_smmlv_no_se_marca(self):
+        empleado = self.trabajador(salario="13000000", integral_salary=True)
         self.assertFalse(self.linea(empleado, self.liquidar()).below_minimum)
+
+
+class IntegralInvalidoSeLiquidaComoOrdinarioTests(Base):
+    """Un integral por debajo de su piso **se paga** como ordinario, no solo se avisa.
+
+    Antes se avisaba y se seguía liquidando como integral: sin auxilio, sin
+    recargos, sin prima y sin cesantías, cotizando sobre el 70 %. El aviso decía
+    una cosa y el desprendible hacía otra, y lo que firmaba el cierre era el
+    desprendible. Pagaba de menos con un papel que decía lo contrario.
+
+    El SMMLV de estas pruebas es 1.000.000, así que el piso del integral es
+    13.000.000.
+    """
+
+    def test_cobra_auxilio_de_transporte(self):
+        self.trabajador(salario="700000", integral_salary=True)
+        partidas = self.partidas(self.liquidar().lines.get())
+        self.assertIn("auxilio_transporte", partidas)
+
+    def test_cobra_recargos_y_horas_extra(self):
+        empleado = self.trabajador(salario="700000", integral_salary=True)
+        self.jornada(empleado, DOMINGO, 20, 4)  # domingo de noche
+        self.jornada(empleado, LUNES_LLANO, 7, 10)  # dos horas por encima de la jornada
+        partidas = self.partidas(self.liquidar().lines.get())
+        self.assertIn("recargo_dominical", partidas)
+        self.assertIn("hora_extra_diurna", partidas)
+
+    def test_causa_prima_y_cesantias(self):
+        self.trabajador(salario="700000", integral_salary=True)
+        partidas = self.partidas(self.liquidar().lines.get())
+        self.assertIn("prov_prima", partidas)
+        self.assertIn("prov_cesantias", partidas)
+        self.assertIn("prov_intereses_cesantias", partidas)
+        self.assertIn("prov_vacaciones", partidas)
+
+    def test_cotiza_sobre_el_cien_por_ciento(self):
+        """Sin el 70 % del integral: ese descuento es la contrapartida de un
+        pacto que aquí no es válido."""
+        self.trabajador(salario="700000", integral_salary=True)
+        partidas = self.partidas(self.liquidar().lines.get())
+        # Quincena: 350.000 de devengado, pero el IBC no baja del mínimo
+        # proporcional (500.000) → salud 4 % = 20.000.
+        self.assertEqual(partidas["salud_empleado"].amount, Decimal("20000"))
+
+    def test_el_desprendible_dice_que_se_liquidó_como_ordinario(self):
+        self.trabajador(salario="700000", integral_salary=True)
+        linea = self.liquidar().lines.get()
+        self.assertTrue(
+            any("se liquidó como salario ordinario" in a for a in linea.warnings),
+            linea.warnings,
+        )
+        # Y ya no dice lo contrario en la misma línea.
+        self.assertFalse(
+            any("no causa prima, cesantías ni auxilio" in a for a in linea.warnings),
+            linea.warnings,
+        )
+
+    def test_el_integral_válido_sigue_liquidándose_como_integral(self):
+        """El arreglo no puede llevarse por delante el caso normal."""
+        empleado = self.trabajador(salario="14000000", integral_salary=True)
+        self.jornada(empleado, DOMINGO, 20, 4)
+        partidas = self.partidas(self.liquidar().lines.get())
+        self.assertNotIn("auxilio_transporte", partidas)
+        self.assertNotIn("recargo_dominical", partidas)
+        self.assertNotIn("prov_prima", partidas)
+        self.assertIn("prov_vacaciones", partidas)
+
+    def test_el_aviso_no_cita_el_articulo_132_cuando_el_tope_es_otro(self):
+        """El 13 es editable. Citar «10 más el 30 %» junto a otra cifra es
+        citar una norma que no es la que se está aplicando."""
+        valores = {**PARAMETROS, "topes": {**PARAMETROS["topes"], "salario_integral_smmlv": "2"}}
+        LegalParameterSet.objects.filter(country="CO").update(values=valores)
+        self.trabajador(salario="700000", integral_salary=True)
+        aviso = next(
+            a for a in self.liquidar().lines.get().warnings if "mínimo del integral" in a
+        )
+        self.assertIn("2 SMMLV", aviso)
+        self.assertNotIn("30 %", aviso)
+        self.assertIn("parámetros legales cargados", aviso)
 
     def test_no_se_cierra_sin_que_alguien_responda_por_ello(self):
         self.trabajador(salario="700000")

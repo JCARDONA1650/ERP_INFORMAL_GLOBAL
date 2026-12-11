@@ -41,7 +41,7 @@ from .regimes.prestaciones import (
     valor_intereses,
     valor_vacaciones,
 )
-from .services import close_period, recalculate_period
+from .services import close_period, cruces_de_periodo, recalculate_period
 from .tests_colombia import PARAMETROS
 
 ANIO = (dt.date(2026, 1, 1), dt.date(2026, 12, 31))
@@ -213,6 +213,58 @@ class PrimaTests(Base):
         self.assertEqual(linea.total, Decimal("0"))
         self.assertTrue(any("integral" in a for a in linea.warnings), linea.warnings)
 
+    def test_avisa_si_la_misma_persona_está_en_dos_liquidaciones_que_se_cruzan(self):
+        """Dos obras se liquidan por separado a propósito, y eso es legítimo.
+
+        Lo que no puede pasar en silencio es que un trabajador esté en las dos:
+        la prestación se paga por el tiempo vinculado, que es el mismo, así que
+        cada una le pagaría la prima entera.
+        """
+        otra = Project.objects.create(name="Otra obra")
+        empleado = self.trabajador()
+        otra.employees.add(empleado)
+
+        primero = self.liquidar(REGIME_CO_PRIMA, SEMESTRE_2, project=self.obra)
+        segundo = self.liquidar(REGIME_CO_PRIMA, SEMESTRE_2, project=otra)
+
+        # El aviso se consulta al mostrar, no se guarda al calcular: por eso lo
+        # dicen **los dos**, y no solo el que se recalculó después. Guardado en
+        # la línea, quien cerrara el primero sin volver a recalcularlo no lo
+        # veía nunca.
+        del_segundo = cruces_de_periodo(segundo, [empleado.pk])[empleado.pk]
+        self.assertIn("También está en la liquidación", del_segundo)
+        self.assertIn("Torre Chapinero", del_segundo)
+        self.assertIn("no se le pague dos veces", del_segundo)
+
+        del_primero = cruces_de_periodo(primero, [empleado.pk])[empleado.pk]
+        self.assertIn("Otra obra", del_primero)
+
+    def test_la_nomina_por_asistencia_no_avisa_de_eso(self):
+        """Dos obras no se pagan dos veces cuando cada una paga sus marcaciones:
+        avisar ahí sería alarmar por lo normal."""
+        otra = Project.objects.create(name="Otra obra")
+        empleado = self.trabajador()
+        otra.employees.add(empleado)
+
+        self.liquidar(REGIME_CO_FORMAL, (dt.date(2026, 12, 1), dt.date(2026, 12, 15)), project=self.obra)
+        segundo = self.liquidar(
+            REGIME_CO_FORMAL, (dt.date(2026, 12, 1), dt.date(2026, 12, 15)), project=otra
+        )
+        self.assertEqual(cruces_de_periodo(segundo, [empleado.pk]), {})
+
+    def test_un_integral_por_debajo_de_su_piso_sí_causa_prima(self):
+        """El pacto integral no vale por debajo de 13 SMMLV (aquí, 13.000.000).
+
+        Dejar de pagar la prima por una casilla marcada en un contrato que la
+        ley no reconoce es justo lo que el piso existe para impedir.
+        """
+        self.trabajador(salario="700000", integral_salary=True)
+        linea = self.unica(self.liquidar(REGIME_CO_PRIMA, SEMESTRE_2))
+        self.assertGreater(linea.total, Decimal("0"))
+        self.assertTrue(
+            any("no llega a su mínimo legal" in a for a in linea.warnings), linea.warnings
+        )
+
     def test_quien_ya_se_fue_no_entra(self):
         """Lo suyo se paga en su liquidación definitiva, no aquí."""
         self.trabajador()
@@ -371,6 +423,12 @@ class LiquidacionFinalTests(Base):
         self.assertNotIn("prima_servicios", partidas)
         self.assertNotIn("cesantias", partidas)
         self.assertEqual(partidas["vacaciones_compensadas"].amount, Decimal("5625000"))
+
+    def test_un_integral_por_debajo_de_su_piso_liquida_prima_y_cesantías(self):
+        self.retirado(salario="700000", integral_salary=True)
+        partidas = self.partidas(self.unica(self.liquidar(REGIME_CO_LIQUIDACION, self.SEPTIEMBRE)))
+        self.assertIn("prima_servicios", partidas)
+        self.assertIn("cesantias", partidas)
 
     def test_recuerda_lo_que_no_calcula(self):
         self.retirado()

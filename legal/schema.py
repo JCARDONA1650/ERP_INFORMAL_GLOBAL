@@ -123,6 +123,10 @@ COLOMBIA = [
 
     Field("topes.ibc_minimo_smmlv", "IBC mínimo (SMMLV)", INTEGER, "Topes", required=False),
     Field("topes.ibc_maximo_smmlv", "IBC máximo (SMMLV)", INTEGER, "Topes", required=False),
+    Field("topes.salario_integral_smmlv", "Salario integral mínimo (SMMLV)", INTEGER, "Topes",
+          "Artículo 132 del CST: no baja de 10 SMMLV más el factor prestacional, que no "
+          "baja del 30 %. En total, 13.",
+          required=False),
 ]
 
 # ───────────────── Estados Unidos ─────────────────

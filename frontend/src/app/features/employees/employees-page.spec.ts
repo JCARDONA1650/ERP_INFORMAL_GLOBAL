@@ -120,11 +120,20 @@ describe('EmployeesPage', () => {
 
   it('desactiva y refleja el estado sin recargar', () => {
     setup();
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     btn('Desactivar').click();
+    expect(confirmar).toHaveBeenCalled();
     http.expectOne('/api/employees/3/deactivate/').flush({ ...ANA, active: false });
     fixture.detectChanges();
     expect(el.textContent).toContain('Inactivo');
     expect(btn('Activar')).toBeDefined();
+  });
+
+  it('si no se confirma, no desactiva a nadie', () => {
+    setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    btn('Desactivar').click();
+    http.expectNone('/api/employees/3/deactivate/');
   });
 
   it('muestra el historial y agrega una tarifa con vigencia', () => {
@@ -194,6 +203,17 @@ describe('EmployeesPage · salario por debajo del mínimo (Colombia)', () => {
 
   afterEach(() => http.verify());
 
+  it('a quien cobra por mes no lo lista como «Por día · COP 0»', () => {
+    setup();
+    const fila = el.querySelector('tbody tr') as HTMLElement;
+    // Carlos es `monthly` con 1.750.905: la tabla solo conocía hora y día, y
+    // le ponía una cifra falsa sobre su nómina.
+    expect(fila.textContent).toContain('Mensual');
+    expect(fila.textContent).not.toContain('/ día');
+    // `Intl` separa la moneda del número con un espacio duro.
+    expect(fila.textContent?.replace(/ /g, ' ')).toContain('COP 1.750.905 / mes');
+  });
+
   it('avisa al bajar el salario del mínimo, y deja guardar igual', () => {
     setup();
     (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Editar') as HTMLButtonElement).click();
@@ -221,6 +241,25 @@ describe('EmployeesPage · salario por debajo del mínimo (Colombia)', () => {
     tipo.value = 'aprendiz';
     tipo.dispatchEvent(new Event('change'));
     escribirSalario('1000000');
+    expect(el.querySelector('.alert--warn')).toBeNull();
+  });
+
+  it('al integral lo mide contra su propio mínimo: 13 SMMLV', () => {
+    setup();
+    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Editar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const integral = el.querySelector('input[formControlName="integral_salary"]') as HTMLInputElement;
+    integral.click();
+    escribirSalario('1500000');
+    // 1.500.000 no es un salario alto porque diga «integral»: es un contrato
+    // inválido, y se liquidaría sin prima ni cesantías.
+    const aviso = el.querySelector('.alert--warn')?.textContent ?? '';
+    expect(aviso).toContain('mínimo del salario integral');
+    expect(aviso).toContain('13');
+
+    // 13 × 1.750.905 = 22.761.765: justo en el piso, ya no avisa.
+    escribirSalario('22761765');
     expect(el.querySelector('.alert--warn')).toBeNull();
   });
 });

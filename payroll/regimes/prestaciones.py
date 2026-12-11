@@ -360,12 +360,22 @@ class PrestacionRegime(PayrollRegime):
             )
             return resultado
 
-        if empleado.integral_salary and not self.causa_con_salario_integral:
+        # «Marcado como integral» no es lo mismo que «se liquida como integral»:
+        # por debajo de su piso legal el pacto no vale y la prestación sí se
+        # causa. Decidirlo con la casilla dejaba a esa persona sin prima ni
+        # cesantías, que es exactamente lo que el piso existe para evitar.
+        if ctx.integral_efectivo(empleado) and not self.causa_con_salario_integral:
             resultado.warnings.append(
                 "Salario integral: esta prestación ya está incluida en su salario y "
                 "no se liquida aparte (artículo 132 del CST)."
             )
             return resultado
+        if empleado.integral_salary and not ctx.integral_efectivo(empleado):
+            resultado.warnings.append(
+                "Este contrato está marcado como salario integral pero no llega a su "
+                "mínimo legal: el pacto no es válido, así que esta prestación sí se "
+                "causa y se liquida como en un contrato ordinario."
+            )
 
         caso = Caso(
             empleado=empleado, ctx=ctx, historial=historial, novedades=novedades,
@@ -517,7 +527,7 @@ class LiquidacionFinalRegime(PrestacionRegime):
         diasSemestre = dias_liquidables(semestre, fin, caso.novedades)
         diasAnio = dias_liquidables(anio, fin, caso.novedades)
 
-        if not caso.empleado.integral_salary:
+        if not caso.ctx.integral_efectivo(caso.empleado):
             basePrima = caso.base_prestacional(semestre, fin)
             resultado.add(
                 "prima_servicios", diasSemestre, basePrima,

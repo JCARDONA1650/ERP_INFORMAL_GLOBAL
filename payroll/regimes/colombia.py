@@ -37,6 +37,9 @@ from .hours import (
 CERO = Decimal("0")
 MES_NOMINA = Decimal(30)  # el mes de nómina colombiano siempre son 30 días
 DIAS_SEMANA_LEGAL = Decimal(6)  # la jornada semanal se reparte en 6 días
+# Mínimo legal del salario integral: 10 SMMLV + 30 % de factor prestacional
+# (CST art. 132). Es el respaldo si el parámetro no está cargado.
+INTEGRAL_MINIMO_SMMLV = Decimal(13)
 
 # Valores de respaldo si el parámetro no está cargado. Son los de la norma y
 # están aquí solo para que el cálculo no se detenga; la falta se avisa aparte.
@@ -73,6 +76,20 @@ def porcentaje(tasa: Decimal) -> str:
     if valor == valor.to_integral_value():
         valor = valor.quantize(Decimal(1))
     return f"{valor:f}".replace(".", ",")
+
+
+def _origen_del_tope(ctx) -> str:
+    """De dónde sale el piso del integral, solo si sigue siendo el de la ley.
+
+    El 13 es un parámetro editable. Cuando alguien lo cambia, repetir «10 más
+    el 30 % de factor prestacional» al lado de otra cifra es citar una norma
+    que ya no es la que se está aplicando.
+    """
+    return (
+        ": 10 más el 30 % de factor prestacional, CST art. 132"
+        if ctx.integral_minimo_smmlv == INTEGRAL_MINIMO_SMMLV
+        else ", según los parámetros legales cargados"
+    )
 
 
 def peso_dia(fecha: dt.date) -> int:
@@ -285,7 +302,7 @@ class ColombiaFormalRegime(PayrollRegime):
         devengado.horas_trabajadas = franjas.total
         if franjas.total <= 0:
             return
-        if empleado.integral_salary:
+        if ctx.integral_efectivo(empleado):
             return
 
         valorHora = salario / ctx.horas_mes
@@ -341,16 +358,35 @@ class ColombiaFormalRegime(PayrollRegime):
             resultado.add(codigo, horas, tarifa, valor)
 
     def _revisar_minimo(self, resultado, ctx, empleado, salario) -> None:
-        """¿Este contrato paga menos del mínimo?
+        """¿Este contrato paga menos del mínimo que le corresponde?
 
         No se bloquea aquí porque hay casos en que es legal —el aprendiz tiene
         su propia tabla y el tiempo parcial cobra en proporción—, pero tampoco
         se deja pasar en una nota entre otras diez: se marca, y al cerrar hay
         que responder por ello.
+
+        El integral no se compara contra el salario mínimo sino contra **el
+        suyo**: 13 SMMLV. Darlo por bueno porque «el integral va muy por encima
+        del mínimo» es confundir la regla con la garantía: un integral de un
+        millón y medio no es un salario alto, es un contrato inválido, y se
+        liquidaría sin prima ni cesantías. Paga de menos y no avisa nadie.
         """
         if not ctx.smmlv or empleado.contract_type == CONTRACT_APRENDIZ:
             return
-        if empleado.integral_salary or salario >= ctx.smmlv:
+        if empleado.integral_salary:
+            minimo = ctx.smmlv * ctx.integral_minimo_smmlv
+            if salario >= minimo:
+                return
+            resultado.below_minimum = True
+            resultado.warnings.append(
+                f"El salario integral del contrato ({pesos(salario)}) está por debajo "
+                f"del mínimo del integral ({pesos(minimo)} = "
+                f"{ctx.integral_minimo_smmlv:f} SMMLV{_origen_del_tope(ctx)}). Un "
+                "integral por debajo de ese tope no es válido: se liquida como salario "
+                "ordinario, con prima, cesantías y auxilio. Revísalo."
+            )
+            return
+        if salario >= ctx.smmlv:
             return
         resultado.below_minimum = True
         resultado.warnings.append(
@@ -364,8 +400,9 @@ class ColombiaFormalRegime(PayrollRegime):
     def _ibc(self, resultado, ctx, empleado, devengado, dias) -> Decimal:
         """Sobre qué se cotiza. No entra el auxilio de transporte ni la incapacidad."""
         base = devengado.salarial
-        if empleado.integral_salary:
-            # El salario integral cotiza sobre el 70 %.
+        if ctx.integral_efectivo(empleado):
+            # El salario integral cotiza sobre el 70 %. El que no llega a su
+            # piso no es integral: cotiza sobre el 100 %, como cualquier otro.
             base = base * Decimal("0.70")
 
         # El piso y el techo van sobre los días que de verdad cotizan: quien
@@ -460,12 +497,22 @@ class ColombiaFormalRegime(PayrollRegime):
             ("prov_cesantias", baseConAuxilio, ctx.cesantias),
             ("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),
         )
-        if empleado.integral_salary:
+        if ctx.integral_efectivo(empleado):
             resultado.warnings.append(
                 "Salario integral: no causa prima, cesantías ni auxilio de transporte. "
                 "Las vacaciones sí se causan y quedan provisionadas."
             )
             provisiones = (("prov_vacaciones", baseSinAuxilio, ctx.vacaciones),)
+        elif empleado.integral_salary:
+            # Está marcado como integral pero no llega a su piso: se liquidó
+            # como ordinario. Hay que decirlo en el desprendible, porque es
+            # distinto de lo que dice la ficha del trabajador.
+            resultado.warnings.append(
+                "Este contrato está marcado como salario integral pero no llega a su "
+                "mínimo legal, así que se liquidó como salario ordinario: con auxilio "
+                "de transporte si le corresponde, con recargos y horas extra, y "
+                "causando prima y cesantías."
+            )
 
         cesantias = CERO
         for codigo, base, tasa in provisiones:
@@ -607,6 +654,12 @@ class Contexto:
 
         self.ibc_minimo = get_decimal(valores, "topes.ibc_minimo_smmlv") or Decimal(1)
         self.ibc_maximo = get_decimal(valores, "topes.ibc_maximo_smmlv") or Decimal(25)
+        # Salario integral: 10 SMMLV más el factor prestacional, que no baja del
+        # 30 % (CST art. 132). El respaldo es la norma, no una cifra inventada:
+        # sin él, un integral por debajo del mínimo pasaba sin que nadie lo viera.
+        self.integral_minimo_smmlv = (
+            get_decimal(valores, "topes.salario_integral_smmlv") or INTEGRAL_MINIMO_SMMLV
+        )
 
     def avisar_parametros(self, resultado) -> None:
         if self.sin_parametros:
@@ -621,9 +674,34 @@ class Contexto:
                 "dependía de ellos no se liquidó."
             )
 
+    def integral_efectivo(self, empleado) -> bool:
+        """¿Se le liquida **como** salario integral?
+
+        Marcar la casilla no basta. El integral es un pacto que compensa de
+        antemano las prestaciones, los recargos y el auxilio, y la ley le pone
+        un piso justamente porque a cambio se pierden: por debajo de 13 SMMLV
+        ese pacto **no es válido** (CST art. 132), y lo que hay es un contrato
+        ordinario mal nombrado.
+
+        Liquidar como integral lo que no lo es le quita a la persona la prima,
+        las cesantías, el auxilio y los recargos. Avisarlo y pagarlo igual es
+        peor que no avisar: el aviso dice que se liquida como ordinario, y el
+        desprendible decía lo contrario. Aquí es donde se decide una sola vez,
+        para que el cálculo entero diga lo mismo.
+
+        Sin salario mínimo cargado no hay con qué juzgarlo: se respeta lo
+        pactado, y la falta del parámetro ya se avisa aparte.
+        """
+        if not empleado.integral_salary:
+            return False
+        if not self.smmlv or not self.integral_minimo_smmlv:
+            return True
+        salario = empleado.monthly_salary or CERO
+        return salario >= self.smmlv * self.integral_minimo_smmlv
+
     def auxilio_aplica(self, empleado, salario: Decimal) -> bool:
-        """Se paga hasta 2 salarios mínimos, y nunca con salario integral."""
-        if empleado.integral_salary or self.auxilio <= 0 or not self.smmlv:
+        """Se paga hasta 2 salarios mínimos, y nunca con salario integral válido."""
+        if self.integral_efectivo(empleado) or self.auxilio <= 0 or not self.smmlv:
             return False
         return salario <= self.smmlv * Decimal(2)
 
