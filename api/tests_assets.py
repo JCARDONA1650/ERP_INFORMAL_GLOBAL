@@ -152,6 +152,22 @@ class EquiposApiTests(EquiposBase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data["country_data"]["placa"], "SKT123")
 
+    def test_un_numero_entero_se_guarda_entero(self):
+        """Un 10 escrito a mano volvía al formulario como «10.0».
+
+        `float` siempre deja la parte decimal, y la depreciación del 10 % se
+        leía como si alguien hubiera tecleado un decimal que no escribió. La
+        coma se sigue aceptando: es como se escribe aquí.
+        """
+        r = self.client.patch(
+            self.url(f"{EQUIPOS}{self.maquina.pk}/"),
+            {"country_data": {"depreciacion_anual_pct": "10", "iva_pagado": "7,5"}},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["country_data"]["depreciacion_anual_pct"], "10")
+        self.assertEqual(r.data["country_data"]["iva_pagado"], "7.5")
+
     def test_un_dato_de_otro_pais_no_se_cuela(self):
         r = self.client.patch(
             self.url(f"{EQUIPOS}{self.maquina.pk}/"),
@@ -162,6 +178,55 @@ class EquiposApiTests(EquiposBase):
         self.assertIn("country_data", r.data)
 
     # ── eventos ──
+
+    def test_el_soat_no_se_ofrece_fuera_de_colombia(self):
+        """No es un texto sin traducir: en Estados Unidos ese trámite no
+        existe, y quien lo eligiera apuntaría su póliza donde nadie la busca."""
+        tipos = {t["value"] for t in self.client.get(self.url(f"{EQUIPOS}schema/")).data["event_types"]}
+        esperado = "soat" in tipos
+        self.assertEqual(esperado, self.company.country == "CO", tipos)
+        # Los que valen en todas partes siguen estando.
+        self.assertIn("maintenance", tipos)
+        self.assertIn("hourmeter", tipos)
+
+    def test_un_evento_vacio_no_se_guarda(self):
+        """«Mantenimiento · — · — · — · —» no dice qué pasó, y la historia de
+        la máquina es lo que después se mira para decidir si se repara."""
+        r = self.client.post(
+            self.eventos(), {"type": EVENT_MAINTENANCE, "date": "2026-12-10"}, format="json"
+        )
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("al menos el detalle", str(r.data))
+
+    def test_cada_tipo_pide_lo_suyo(self):
+        sin_lectura = self.client.post(
+            self.eventos(), {"type": EVENT_HOURMETER, "date": "2026-12-10"}, format="json"
+        )
+        self.assertEqual(sin_lectura.status_code, 400)
+        self.assertIn("lectura del horómetro", str(sin_lectura.data))
+
+        con_detalle = self.client.post(
+            self.eventos(),
+            {"type": EVENT_MAINTENANCE, "date": "2026-12-10", "notes": "Cambio de aceite"},
+            format="json",
+        )
+        self.assertEqual(con_detalle.status_code, 201, con_detalle.data)
+
+    def test_un_evento_mal_apuntado_se_puede_quitar_con_su_gasto(self):
+        creado = self.client.post(
+            self.eventos(),
+            {"type": EVENT_INSTALMENT, "date": "2027-01-15", "cost": "8500000"},
+            format="json",
+        )
+        self.assertEqual(creado.status_code, 201, creado.data)
+        self.assertEqual(ProjectExpense.objects.count(), 1)
+
+        borrado = self.client.delete(
+            self.url(f"{EQUIPOS}{self.maquina.pk}/events/{creado.data['id']}/")
+        )
+        self.assertEqual(borrado.status_code, 204, getattr(borrado, "data", None))
+        # El gasto se va con él: no se queda uno sin el otro.
+        self.assertEqual(ProjectExpense.objects.count(), 0)
 
     def test_una_cuota_deja_su_gasto_en_finanzas(self):
         r = self.client.post(
@@ -318,3 +383,36 @@ class HistoriaDelSupervisorTests(EquiposBase):
     def test_el_esquema_dice_cuáles_son_los_financieros(self):
         r = self.client.get(self.url(f"{EQUIPOS}schema/"))
         self.assertEqual(r.data["financial_event_types"], [EVENT_INSTALMENT])
+
+
+class EquiposEnEstadosUnidosTests(TenantAPITestCase):
+    """Lo que cambia de país no es solo el idioma."""
+
+    company_slug = "ambugroup"
+    company_country = "US"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.adm = cls.make_user("adm", ADMINISTRADOR)
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.adm)
+
+    def test_no_se_ofrece_el_soat(self):
+        tipos = {
+            t["value"]
+            for t in self.client.get(self.url(f"{EQUIPOS}schema/")).data["event_types"]
+        }
+        self.assertNotIn("soat", tipos)
+        self.assertIn("maintenance", tipos)
+
+    def test_y_tampoco_se_puede_mandar_por_la_api(self):
+        maquina = Asset.objects.create(name="Backhoe loader", created_by=self.adm)
+        r = self.client.post(
+            self.url(f"{EQUIPOS}{maquina.pk}/events/"),
+            {"type": "soat", "date": "2026-12-10", "due_on": "2027-12-10"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, 400, r.data)

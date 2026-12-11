@@ -16,7 +16,7 @@ from purchases import asset_schema
 from purchases.assets import (
     ACQUISITION_CHOICES,
     AVISO_DIAS,
-    EVENT_CHOICES,
+    event_choices_for,
     EVENT_HOURMETER,
     EVENT_INSTALMENT,
     EVENT_MAINTENANCE,
@@ -26,10 +26,10 @@ from purchases.assets import (
     proximos_vencimientos,
 )
 from purchases.models import Purchase, Supplier
-from purchases.services import PurchaseError, register_event
+from purchases.services import PurchaseError, delete_event as borrar_evento, register_event
 
 from .fields import CompanyScopedPrimaryKeyRelatedField
-from .permissions import HasAnyRole, company_of
+from .permissions import HasAnyRole, IsAdministrador, company_of
 
 # Lo que un Supervisor puede apuntar de la máquina que tiene en la obra: lo que
 # vio. Ni cuotas, ni pólizas, ni bajas, porque eso es dinero o es decisión.
@@ -74,6 +74,49 @@ class AssetEventSerializer(SinCostoParaElSupervisor, serializers.ModelSerializer
             "notes", "days_left", "expense_id", "created_at",
         ]
         read_only_fields = ["id", "type_display", "days_left", "expense_id", "created_at"]
+
+    # Lo mínimo que hace que el evento signifique algo, según su tipo. El tipo
+    # y la fecha solos dicen «pasó algo» y nada más: quedaba una línea
+    # «10/12/2026 · Mantenimiento · — · — · — · —» en la historia de la
+    # máquina, que es justo lo que después se mira para decidir si se repara o
+    # se da de baja.
+    def _del_pais(self, tipo) -> None:
+        """Un trámite que en este país no existe tampoco entra por la API.
+
+        La pantalla ya no lo ofrece, pero filtrar solo ahí es filtrar solo
+        para quien usa la pantalla.
+        """
+        empresa = company_of(self.context.get("request"))
+        if empresa is None or tipo is None:
+            return
+        permitidos = {valor for valor, _ in event_choices_for(empresa.country)}
+        if tipo not in permitidos:
+            raise serializers.ValidationError(
+                {"type": "Ese trámite no existe en el país de esta empresa."}
+            )
+
+    IMPRESCINDIBLE = {
+        "hourmeter": ("hourmeter", "Escribe la lectura del horómetro."),
+        "instalment": ("cost", "Escribe cuánto fue la cuota."),
+        "insurance": ("due_on", "Escribe hasta cuándo cubre la póliza."),
+        "soat": ("due_on", "Escribe hasta cuándo cubre el SOAT."),
+        "tax_filing": ("due_on", "Escribe hasta cuándo vale la declaración."),
+    }
+
+    def validate(self, attrs):
+        tipo = attrs.get("type")
+        self._del_pais(tipo)
+        campo, mensaje = self.IMPRESCINDIBLE.get(tipo, (None, None))
+        if campo and attrs.get(campo) in (None, ""):
+            raise serializers.ValidationError({campo: mensaje})
+        if campo is None and not any(
+            attrs.get(c) not in (None, "") for c in ("cost", "hourmeter", "notes", "due_on")
+        ):
+            raise serializers.ValidationError(
+                "Escribe al menos el detalle, el costo o la lectura: el tipo y la "
+                "fecha solos no dicen qué pasó."
+            )
+        return attrs
 
 
 class AssetSerializer(SinCostoParaElSupervisor, serializers.ModelSerializer):
@@ -196,7 +239,23 @@ class AssetViewSet(viewsets.ModelViewSet):
 
     serializer_class = AssetSerializer
     permission_classes = [PuedeVerEquipos]
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    # El `delete` es para los eventos, no para la máquina: ver `destroy`.
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def destroy(self, request, *args, **kwargs):
+        """Una máquina no se borra: se da de baja, y su historia se queda.
+
+        Lo que sí se borra es un evento mal apuntado, y eso tiene su propia
+        ruta. Aquí se dice en vez de devolver un 405 pelado, que no explica
+        qué hacer en su lugar.
+        """
+        return Response(
+            {
+                "detail": "Un equipo no se borra: se le registra una «Baja o venta» y "
+                "su historia se conserva."
+            },
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
 
     def get_queryset(self):
         qs = Asset.objects.select_related("supplier", "project").prefetch_related("events")
@@ -230,7 +289,10 @@ class AssetViewSet(viewsets.ModelViewSet):
                 "schema": asset_schema.schema_for(pais),
                 "acquisitions": [{"value": v, "label": t} for v, t in ACQUISITION_CHOICES],
                 "statuses": [{"value": v, "label": t} for v, t in STATUS_CHOICES],
-                "event_types": [{"value": v, "label": t} for v, t in EVENT_CHOICES],
+                # Filtrados por país: el SOAT no existe en Estados Unidos.
+                "event_types": [
+                    {"value": v, "label": t} for v, t in event_choices_for(pais)
+                ],
                 "supervisor_event_types": list(EVENTOS_DEL_SUPERVISOR),
                 "financial_event_types": list(EVENTOS_FINANCIEROS),
             }
@@ -297,3 +359,23 @@ class AssetViewSet(viewsets.ModelViewSet):
 
         salida = AssetEventSerializer(evento, context=self.get_serializer_context())
         return Response(salida.data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True, methods=["delete"], url_path=r"events/(?P<event_id>\d+)",
+        permission_classes=[IsAdministrador],
+    )
+    def delete_event(self, request, pk=None, event_id=None):
+        """Quita un evento mal apuntado, con su gasto si lo tenía.
+
+        Solo el Administrador: se lleva por delante un gasto de Finanzas, igual
+        que borrar una compra.
+        """
+        activo = self.get_object()
+        evento = activo.events.filter(pk=event_id).first()
+        if evento is None:
+            return Response(
+                {"detail": "Ese evento no es de este equipo."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        borrar_evento(evento, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)

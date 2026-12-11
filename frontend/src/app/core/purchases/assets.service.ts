@@ -178,6 +178,17 @@ export class AssetsService {
     return this.http.get<AssetSchema>(`${API_URL}/assets/schema/`);
   }
 
+  /**
+   * Quita un evento mal apuntado, con su gasto si lo tenía.
+   *
+   * Solo el Administrador. Un costo de más o una fecha que no era se quedaba
+   * para siempre en la historia de la máquina, que es lo que después se mira
+   * para decidir si se repara o se da de baja.
+   */
+  removeEvent(assetId: number, eventId: number): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/assets/${assetId}/events/${eventId}/`);
+  }
+
   events(id: number): Observable<AssetEvent[]> {
     return this.http.get<AssetEvent[]>(`${API_URL}/assets/${id}/events/`);
   }

@@ -15,6 +15,7 @@ import { Supplier, PurchasesService } from '../../core/purchases/purchases.servi
 import { I18n } from '../../core/i18n/i18n.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney, formatNumber } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
@@ -336,7 +337,7 @@ const PAGE_SIZE = 25;
           <label>
             Vence el
             <input type="date" formControlName="due_on" />
-            <small class="muted">Para lo que caduca: una póliza, el SOAT.</small>
+            <small class="muted">Para lo que caduca: una póliza, una declaración.</small>
           </label>
           @if (esAdmin()) {
             <label>
@@ -366,6 +367,9 @@ const PAGE_SIZE = 25;
                   <th class="num">Costo</th>
                 }
                 <th>Detalle</th>
+                @if (esAdmin()) {
+                  <th></th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -379,10 +383,17 @@ const PAGE_SIZE = 25;
                     <td class="num">{{ e.cost ? dinero(e.cost) : '—' }}</td>
                   }
                   <td>{{ e.notes || '—' }}</td>
+                  @if (esAdmin()) {
+                    <td class="row-actions">
+                      <button class="btn btn--ghost btn--sm" type="button" (click)="quitarEvento(e)">
+                        Quitar
+                      </button>
+                    </td>
+                  }
                 </tr>
               } @empty {
                 <tr>
-                  <td [attr.colspan]="esAdmin() ? 6 : 5" class="empty">
+                  <td [attr.colspan]="esAdmin() ? 7 : 5" class="empty">
                     Esta máquina todavía no tiene historia.
                   </td>
                 </tr>
@@ -436,6 +447,8 @@ const PAGE_SIZE = 25;
 })
 export class AssetsPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(AssetsService);
   private readonly purchasesApi = inject(PurchasesService);
   private readonly projectsApi = inject(ProjectsService);
@@ -647,6 +660,24 @@ export class AssetsPage implements OnInit {
       return;
     }
 
+    // Dar de baja desde la ficha es lo mismo que darla de baja desde la
+    // historia, y allí sí se pregunta: la máquina deja de contarse y sus
+    // vencimientos dejan de avisar. Que dependa de por dónde se entre es lo
+    // que no puede ser.
+    const abierta = this.abierto();
+    if (
+      v.status === 'retired' &&
+      abierta?.status !== 'retired' &&
+      !this.preguntar(
+        `¿Dar de baja «${v.name.trim()}»?
+
+` +
+          'Deja de contarse entre las máquinas en uso y sus vencimientos dejan de avisar.',
+      )
+    ) {
+      return;
+    }
+
     this.guardando.set(true);
     this.error.set(null);
     const cuerpo = {
@@ -706,6 +737,28 @@ export class AssetsPage implements OnInit {
     this.aviso.set(null);
   }
 
+  protected quitarEvento(e: AssetEvent): void {
+    const maquina = this.abierto();
+    if (!maquina) return;
+    const conGasto = e.cost
+      ? ' Su gasto en Finanzas se va con él: no se queda uno sin el otro.'
+      : '';
+    if (
+      !this.preguntar(
+        `¿Quitar «${e.type_display}» del ${this.fecha(e.date)} de «${maquina.name}»?
+
+` +
+          `Se borra de la historia de la máquina.${conGasto} Esto no se puede deshacer.`,
+      )
+    ) {
+      return;
+    }
+    this.api.removeEvent(maquina.id, e.id).subscribe({
+      next: () => this.eventos.update((lista) => lista.filter((x) => x.id !== e.id)),
+      error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+    });
+  }
+
   protected anotar(evento: Event): void {
     evento.preventDefault();
     const maquina = this.abierto();
@@ -717,7 +770,7 @@ export class AssetsPage implements OnInit {
     }
 
     if (v.type === 'retirement') {
-      const seguro = window.confirm(
+      const seguro = this.preguntar(
         `¿Dar de baja «${maquina.name}»?\n\n` +
           'Deja de contarse entre las máquinas en uso y sus vencimientos dejan de avisar.',
       );

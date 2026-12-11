@@ -57,6 +57,11 @@ EVENT_INSTALMENT = "instalment"
 EVENT_TRANSFER = "transfer"
 EVENT_HOURMETER = "hourmeter"
 EVENT_RETIREMENT = "retirement"
+# Los que solo existen en un país. El SOAT es colombiano: ofrecérselo a una
+# empresa de Florida no es un texto sin traducir, es un trámite que allí no
+# existe, y quien lo elija apunta su póliza donde nadie la va a buscar.
+EVENTOS_POR_PAIS = {"CO": frozenset({EVENT_SOAT})}
+
 EVENT_CHOICES = [
     (EVENT_MAINTENANCE, "Mantenimiento"),
     (EVENT_INSURANCE, "Póliza de seguro"),
@@ -67,6 +72,22 @@ EVENT_CHOICES = [
     (EVENT_HOURMETER, "Lectura del horómetro"),
     (EVENT_RETIREMENT, "Baja o venta"),
 ]
+
+
+def event_choices_for(country: str) -> list[tuple[str, str]]:
+    """Los tipos de evento que tienen sentido en ese país.
+
+    Se filtra aquí y no en la pantalla: el que no aplica tampoco se debe poder
+    mandar por la API.
+    """
+    pais = (country or "").upper()
+    ajenos = {
+        tipo
+        for suyos in (EVENTOS_POR_PAIS.keys() - {pais})
+        for tipo in EVENTOS_POR_PAIS[suyos]
+    }
+    return [(valor, texto) for valor, texto in EVENT_CHOICES if valor not in ajenos]
+
 
 # A partir de cuántos días antes se considera que algo «vence pronto».
 AVISO_DIAS = 30
@@ -183,7 +204,9 @@ class AssetEvent(models.Model):
     date = models.DateField("Fecha")
     due_on = models.DateField(
         "Vence el", null=True, blank=True,
-        help_text="Para lo que caduca: una póliza, el SOAT, una declaración.",
+        # Sin nombrar un trámite de un solo país: el SOAT no existe en Estados
+        # Unidos, y la ayuda lo seguía ofreciendo aunque el tipo ya no estuviera.
+        help_text="Para lo que caduca: una póliza, una declaración.",
     )
     cost = models.DecimalField("Costo", **MONEY, validators=POSITIVE, null=True, blank=True)
     hourmeter = models.PositiveIntegerField("Horómetro", null=True, blank=True)

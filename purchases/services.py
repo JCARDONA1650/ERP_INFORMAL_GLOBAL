@@ -107,6 +107,24 @@ def delete_purchase(compra: Purchase, user) -> None:
 
 
 @transaction.atomic
+def delete_event(evento, user) -> None:
+    """Borra un evento del equipo y, con él, su gasto en Finanzas.
+
+    Igual que una compra: no se queda uno sin el otro. Un evento mal apuntado
+    —un costo de más, una fecha que no era— no tenía forma de quitarse, y la
+    historia de la máquina es lo que después se mira para decidir si se repara
+    o se da de baja.
+    """
+    gasto = evento.expense
+    detalle = f"{evento.asset} · {evento.get_type_display()} · {evento.date}"
+    pk = evento.pk
+    evento.delete()
+    if gasto is not None:
+        gasto.delete()
+    audit(user, "borrar", "AssetEvent", pk, detalle)
+
+
+@transaction.atomic
 def register_event(evento, user):
     """Guarda un evento del equipo y, si cuesta, deja su gasto en Finanzas.
 
