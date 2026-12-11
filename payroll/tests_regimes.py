@@ -129,6 +129,12 @@ class InformalTests(Base):
 
     def test_un_cambio_de_tarifa_se_aplica_desde_su_fecha(self):
         empleado = self.trabajador(tarifa="20")
+        # La tarifa de partida también se deja en el historial, como hace el
+        # alta real (`initial_rate`). Sin ella, el lunes no tenía ninguna
+        # entrada anterior y `rate_for` caía en la tarifa *actual* del
+        # trabajador, que el cambio acababa de subir a 30: el lunes se pagaba a
+        # 30 y la prueba solo pasaba mientras la fecha del cambio fuera futura.
+        set_rate(empleado, Decimal("20"), LUNES)
         set_rate(empleado, Decimal("30"), LUNES + dt.timedelta(days=2))
         self.jornada(empleado, LUNES, 8)  # a 20
         self.jornada(empleado, LUNES + dt.timedelta(days=2), 8)  # a 30
@@ -225,6 +231,10 @@ class EstadosUnidosTests(Base):
     def test_con_cambio_de_tarifa_la_extra_usa_el_promedio_de_la_semana(self):
         """Es la regla de la FLSA: la tarifa ordinaria es el promedio ponderado."""
         empleado = self.trabajador(tarifa="20")
+        # La tarifa de partida va al historial, como en el alta real: si no, los
+        # días anteriores al cambio caen en la tarifa *actual*, que el cambio
+        # acaba de subir, y la prueba solo pasa mientras ese día sea futuro.
+        set_rate(empleado, Decimal("20"), LUNES)
         set_rate(empleado, Decimal("30"), LUNES + dt.timedelta(days=3))
         for i in range(3):  # 3 días × 9 h a 20
             self.jornada(empleado, LUNES + dt.timedelta(days=i), 9)
