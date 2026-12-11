@@ -14,6 +14,8 @@ import {
   REGIME_NAMES,
 } from '../../core/payroll/payroll.service';
 import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
+import { I18n } from '../../core/i18n/i18n.service';
+import { nombreArchivo } from '../../core/util/nombre-archivo';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { saveBlob } from '../../core/util/download';
 import { formatMoney } from '../../core/util/money';
@@ -28,6 +30,7 @@ import { PageHeader } from '../../shared/page-header/page-header';
 export class PeriodDetail implements OnInit {
   protected readonly companies = inject(CompanyService);
   private readonly api = inject(PayrollService);
+  private readonly i18n = inject(I18n);
   private readonly reports = inject(ReportsService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
@@ -54,10 +57,18 @@ export class PeriodDetail implements OnInit {
    * ¿El pago sale de horas? En la nómina mensual y en las prestaciones no, y
    * entonces «Horas» y «Tarifa/h» solo enseñan ceros.
    */
-  /** «1 dic. al 15 dic. 2026», con los meses del idioma que se esté usando. */
+  /**
+   * «1 dic. — 15 dic. 2026», con los meses del idioma de la pantalla.
+   *
+   * Antes tomaba el idioma del navegador, no el de la aplicación: en un Chrome
+   * en español, la cabecera de una empresa de Estados Unidos decía «7 dic —
+   * 13 dic 2026» con la pantalla entera en inglés. El mes abreviado es de las
+   * pocas fechas donde el idioma se ve.
+   */
   protected rango(desde: string, hasta: string): string {
+    const locale = this.i18n.lang() === 'en' ? 'en-US' : 'es-CO';
     const dia = (iso: string, conAnio = false) =>
-      new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
+      new Date(`${iso}T00:00:00`).toLocaleDateString(locale, {
         day: 'numeric',
         month: 'short',
         ...(conAnio ? { year: 'numeric' } : {}),
@@ -190,7 +201,7 @@ export class PeriodDetail implements OnInit {
     this.reports.payslip(line.id).subscribe({
       next: (blob) => {
         this.printing.set(null);
-        saveBlob(blob, `desprendible_${line.employee.full_name}.pdf`);
+        saveBlob(blob, `${this.archivo(`desprendible_${line.employee.full_name}`)}.pdf`);
       },
       error: (err: unknown) => {
         this.printing.set(null);
@@ -219,6 +230,11 @@ export class PeriodDetail implements OnInit {
     );
   }
 
+  /** El nombre de la descarga, en el idioma de la pantalla. */
+  private archivo(base: string): string {
+    return nombreArchivo(base, this.i18n.lang() === 'en');
+  }
+
   private descargar(que: string, request: Observable<Blob>, archivo: string): void {
     if (this.downloading()) return;
     this.downloading.set(que);
@@ -226,7 +242,8 @@ export class PeriodDetail implements OnInit {
     request.subscribe({
       next: (blob) => {
         this.downloading.set(null);
-        saveBlob(blob, archivo);
+        const punto = archivo.lastIndexOf('.');
+        saveBlob(blob, this.archivo(archivo.slice(0, punto)) + archivo.slice(punto));
       },
       error: (err: unknown) => {
         this.downloading.set(null);

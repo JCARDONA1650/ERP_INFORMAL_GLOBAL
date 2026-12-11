@@ -82,9 +82,10 @@ describe('PurchasesPage', () => {
     fixture.detectChanges();
 
     http.expectNone((r) => r.method === 'POST');
+    // Empresa de Estados Unidos: las piezas de «qué falta» vienen en inglés.
     const aviso = el.querySelector('[role="alert"]')?.textContent ?? '';
-    expect(aviso).toContain('el proveedor');
-    expect(aviso).toContain('la obra');
+    expect(aviso).toContain('the supplier');
+    expect(aviso).toContain('the jobsite');
   });
 
   it('el total de la compra sale de las líneas más el impuesto', () => {
@@ -162,7 +163,8 @@ describe('PurchasesPage', () => {
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     boton(el, 'Quitar').click();
 
-    expect(confirmar.mock.calls[0][0]).toContain('Finanzas');
+    // Empresa de Estados Unidos: la pregunta va en inglés, como la pantalla.
+    expect(confirmar.mock.calls[0][0]).toContain('Finance');
     http.expectOne({ url: '/api/purchases/11/', method: 'DELETE' }).flush(null);
     http.expectOne((r) => r.url === '/api/purchases/').flush(page([]));
     fixture.detectChanges();

@@ -25,6 +25,8 @@ import {
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
 import { CompanyService } from '../../core/tenant/company.service';
 import { enumerar } from '../../core/util/texto';
+import { I18n } from '../../core/i18n/i18n.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
@@ -107,7 +109,7 @@ const PAGE_SIZE = 25;
           </label>
           <label>
             Número del documento
-            <input type="text" formControlName="doc_number" placeholder="FE-1234" />
+            <input type="text" formControlName="doc_number" [placeholder]="ejemploDocumento()" />
             <small class="muted">Se puede dejar vacío si es un recibo.</small>
           </label>
           <label>
@@ -311,6 +313,9 @@ const PAGE_SIZE = 25;
 })
 export class PurchasesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
+  private readonly i18n = inject(I18n);
   private readonly api = inject(PurchasesService);
   private readonly projectsApi = inject(ProjectsService);
   protected readonly companies = inject(CompanyService);
@@ -489,6 +494,16 @@ export class PurchasesPage implements OnInit {
     this.error.set(null);
   }
 
+  /**
+   * El ejemplo del número de documento, según el país.
+   *
+   * «FE-1234» es la factura electrónica colombiana: en Florida no le dice
+   * nada a nadie, y un ejemplo que no se reconoce es peor que ninguno.
+   */
+  protected readonly ejemploDocumento = computed(() =>
+    this.companies.current()?.country === 'CO' ? 'FE-1234' : 'INV-1234',
+  );
+
   protected guardar(evento: Event): void {
     evento.preventDefault();
     const v = this.form.getRawValue();
@@ -499,7 +514,11 @@ export class PurchasesPage implements OnInit {
       !v.project ? 'la obra' : '',
     ].filter(Boolean);
     if (falta.length) {
-      this.error.set(`Falta ${enumerar(falta)}.`);
+      // Las piezas se traducen una a una y el conector también: la frase se
+      // arma después. Traducida entera no se encontraría nunca, porque
+      // depende de qué falte.
+      const partes = falta.map((parte) => this.i18n.t(parte));
+      this.error.set(`Falta ${enumerar(partes, this.i18n.t('y'))}.`);
       return;
     }
     const lineas = v.lines.filter((l) => l.description.trim());
@@ -536,7 +555,7 @@ export class PurchasesPage implements OnInit {
   }
 
   protected borrar(c: Purchase): void {
-    const seguro = window.confirm(
+    const seguro = this.preguntar(
       `¿Quitar la compra de ${c.supplier_name}?\n\n` +
         'Su gasto en Finanzas se va con ella: no se queda uno sin el otro.',
     );

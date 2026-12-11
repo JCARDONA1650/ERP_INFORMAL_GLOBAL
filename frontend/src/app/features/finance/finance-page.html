@@ -153,9 +153,7 @@
 
   @if (formOpen()) {
     <form class="panel form-row movement-form" aria-label="Formulario de movimiento" [formGroup]="form" (ngSubmit)="save()">
-      <h3 style="flex-basis: 100%">
-        {{ editing() ? 'Editar' : 'Nuevo' }} {{ kind() === 'incomes' ? 'ingreso' : 'gasto' }}
-      </h3>
+      <h3 style="flex-basis: 100%">{{ tituloDelFormulario() }}</h3>
       @if (isGlobal() && !editing()) {
         <label>
           Proyecto

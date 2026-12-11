@@ -4,7 +4,9 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { Page } from '../../core/models/page';
 import { ReportFormat, ReportsService } from '../../core/reports/reports.service';
+import { I18n } from '../../core/i18n/i18n.service';
 import { saveBlob } from '../../core/util/download';
+import { nombreArchivo } from '../../core/util/nombre-archivo';
 import { monthRange } from '../../core/util/month';
 import {
   EXPENSE_CATEGORIES,
@@ -31,6 +33,7 @@ const PAGE_SIZE = 25;
 })
 export class FinancePage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(I18n);
   private readonly api = inject(FinanceService);
   private readonly projectsApi = inject(ProjectsService);
   private readonly reports = inject(ReportsService);
@@ -60,6 +63,18 @@ export class FinancePage implements OnInit {
 
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<Movement | null>(null);
+
+  /**
+   * El título del formulario, de una pieza.
+   *
+   * Estaba armado con dos interpolaciones —«Editar» + «gasto»—, y el traductor
+   * trabaja por nodo de texto: veía dos palabras sueltas y no una frase, así
+   * que el título se quedaba en español. Entero se traduce.
+   */
+  protected readonly tituloDelFormulario = computed(() => {
+    const movimiento = this.kind() === 'incomes' ? 'ingreso' : 'gasto';
+    return this.editing() ? `Editar ${movimiento}` : `Nuevo ${movimiento}`;
+  });
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
 
@@ -135,7 +150,8 @@ export class FinancePage implements OnInit {
     this.reports.financeLedger(fmt, { project, date_from, date_to }).subscribe({
       next: (blob) => {
         this.exporting.set(false);
-        saveBlob(blob, `${project ? `registro_${project}` : 'finanzas_global'}.${fmt}`);
+        const base = project ? `registro_${project}` : 'finanzas_global';
+        saveBlob(blob, `${nombreArchivo(base, this.i18n.lang() === 'en')}.${fmt}`);
       },
       error: (err: unknown) => {
         this.exporting.set(false);

@@ -118,7 +118,9 @@ describe('PeriodDetail', () => {
     req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
     fixture.detectChanges();
 
-    expect(saved).toEqual(['desprendible_Ana Gomez.pdf']);
+    // Empresa de Estados Unidos: el nombre del archivo va en inglés; el de la
+    // persona, no, porque no es idioma.
+    expect(saved).toEqual(['payslip_Ana Gomez.pdf']);
   });
 
   it('baja la nómina entera y los desprendibles en zip, cada uno por su lado', () => {
@@ -133,7 +135,7 @@ describe('PeriodDetail', () => {
     http.expectOne('/api/reports/payslips/4/').flush(new Blob(['PK']));
     fixture.detectChanges();
 
-    expect(saved).toEqual(['nomina_4.pdf', 'desprendibles_2026-11-02_2026-11-08.zip']);
+    expect(saved).toEqual(['payroll_4.pdf', 'payslips_2026-11-02_2026-11-08.zip']);
   });
 
   it('sin líneas no ofrece el zip: no hay desprendibles que repartir', () => {

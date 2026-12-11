@@ -9,6 +9,7 @@ import {
   NoveltiesService,
   NoveltyKind,
 } from '../../core/payroll/novelties.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { PageHeader } from '../../shared/page-header/page-header';
 
@@ -115,6 +116,8 @@ import { PageHeader } from '../../shared/page-header/page-header';
 })
 export class NoveltiesPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(NoveltiesService);
   private readonly employeesApi = inject(EmployeesService);
 
@@ -196,7 +199,7 @@ export class NoveltiesPage implements OnInit {
   }
 
   protected borrar(novedad: Novelty): void {
-    const seguro = window.confirm(
+    const seguro = this.preguntar(
       `¿Quitar la novedad de ${novedad.employee_name}?\n\n` +
         `${novedad.kind_display}, del ${this.fecha(novedad.start_date)} al ` +
         `${this.fecha(novedad.end_date)}.\n\n` +

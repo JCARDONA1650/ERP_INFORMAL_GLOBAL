@@ -13,6 +13,7 @@ import {
   ProjectsService,
   SupervisorOption,
 } from '../../core/projects/projects.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { formatMoney } from '../../core/util/money';
 import { PageHeader } from '../../shared/page-header/page-header';
@@ -27,6 +28,8 @@ const PAGE_SIZE = 25;
 })
 export class ProjectsPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly companies = inject(CompanyService);
   private readonly api = inject(ProjectsService);
   private readonly employeesApi = inject(EmployeesService);
@@ -346,7 +349,7 @@ export class ProjectsPage implements OnInit {
     // Reactivarla no quita nada, así que esa no se pregunta.
     if (
       p.active &&
-      !window.confirm(
+      !this.preguntar(
         `¿Desactivar «${p.name}»?\n\n` +
           'Deja de aparecer para marcar y en los periodos nuevos. ' +
           'Sus datos se conservan y se puede volver a activar.',

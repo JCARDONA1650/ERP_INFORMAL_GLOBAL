@@ -18,9 +18,17 @@ export const CONTACTO = {
 export const whatsappUrl = (mensaje: string): string =>
   `https://wa.me/${CONTACTO.whatsappE164}?text=${encodeURIComponent(mensaje)}`;
 
-/** Enlace de correo con asunto y cuerpo ya escritos. */
+/**
+ * Enlace de correo con asunto y cuerpo ya escritos.
+ *
+ * Se codifica con `encodeURIComponent` y no con `URLSearchParams`: esta última
+ * escribe los espacios como `+`, que es la convención de los formularios web y
+ * no la de un `mailto:`. El cliente de correo lo toma al pie de la letra y el
+ * asunto llegaba como «Información+de+planes». Lo lee un cliente antes de
+ * escribirnos: es lo primero que ve de nosotros.
+ */
 export const correoUrl = (asunto: string, cuerpo = ''): string => {
-  const params = new URLSearchParams({ subject: asunto });
-  if (cuerpo) params.set('body', cuerpo);
-  return `mailto:${CONTACTO.correo}?${params.toString()}`;
+  const partes = [`subject=${encodeURIComponent(asunto)}`];
+  if (cuerpo) partes.push(`body=${encodeURIComponent(cuerpo)}`);
+  return `mailto:${CONTACTO.correo}?${partes.join('&')}`;
 };

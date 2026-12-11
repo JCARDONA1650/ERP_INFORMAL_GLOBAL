@@ -12,6 +12,8 @@ import { ProjectSummary, ProjectsService } from '../../core/projects/projects.se
 import { CompanyService } from '../../core/tenant/company.service';
 import { fechaCorta } from '../../core/util/fecha';
 import { enumerar } from '../../core/util/texto';
+import { I18n } from '../../core/i18n/i18n.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { PageHeader } from '../../shared/page-header/page-header';
 
@@ -235,6 +237,9 @@ const PAGE_SIZE = 25;
 })
 export class PpePage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
+  private readonly i18n = inject(I18n);
   private readonly api = inject(PpeService);
   private readonly employeesApi = inject(EmployeesService);
   private readonly projectsApi = inject(ProjectsService);
@@ -399,7 +404,11 @@ export class PpePage implements OnInit {
       !v.delivered_on ? 'la fecha de entrega' : '',
     ].filter(Boolean);
     if (falta.length) {
-      this.error.set(`Falta ${enumerar(falta)}.`);
+      // Las piezas se traducen una a una y el conector también: la frase se
+      // arma después. Traducida entera no se encontraría nunca, porque
+      // depende de qué falte.
+      const partes = falta.map((parte) => this.i18n.t(parte));
+      this.error.set(`Falta ${enumerar(partes, this.i18n.t('y'))}.`);
       return;
     }
 
@@ -431,7 +440,7 @@ export class PpePage implements OnInit {
   }
 
   protected borrar(e: PpeDelivery): void {
-    const seguro = window.confirm(
+    const seguro = this.preguntar(
       `¿Quitar la entrega de «${e.item}» a ${e.employee_name}?\n\n` +
         'Quitarla borra la prueba de que se entregó.',
     );

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { PlanCountry, PublicPlan, PublicPlansService } from '../../core/billing/public-plans.service';
+import { I18n } from '../../core/i18n/i18n.service';
 import { formatMoney } from '../../core/util/money';
 import { CONTACTO, correoUrl, whatsappUrl } from '../../core/config/contacto';
 import { AppFooter } from '../../shared/footer/app-footer';
@@ -120,6 +121,15 @@ import { Logo } from '../../shared/logo/logo';
                       }
                     </ul>
                   }
+
+                  <a
+                    class="btn btn--ghost btn--sm plan__pedir"
+                    [href]="whatsappDel(plan)"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Me interesa este plan
+                  </a>
                 </article>
               }
             </div>
@@ -142,10 +152,10 @@ import { Logo } from '../../shared/logo/logo';
           </p>
 
           <div class="planes__botones">
-            <a class="btn btn--primary" [href]="whatsapp" target="_blank" rel="noopener">
+            <a class="btn btn--primary" [href]="whatsapp()" target="_blank" rel="noopener">
               Escribir por WhatsApp
             </a>
-            <a class="btn btn--ghost" [href]="correo">Escribir un correo</a>
+            <a class="btn btn--ghost" [href]="correo()">Escribir un correo</a>
           </div>
           <p class="muted planes__datos">
             WhatsApp {{ telefono }} · {{ direccionCorreo }}
@@ -301,6 +311,11 @@ import { Logo } from '../../shared/logo/logo';
       }
     }
 
+    .plan__pedir {
+      align-self: flex-start;
+      margin-top: 0.8rem;
+    }
+
     .plan__topes {
       margin: 0.5rem 0 0;
       display: grid;
@@ -347,22 +362,41 @@ import { Logo } from '../../shared/logo/logo';
   `,
 })
 export class PublicPlans implements OnInit {
-  // El mensaje va escrito: quien escribe no tiene que explicar de dónde sale.
-  protected readonly whatsapp = whatsappUrl(
-    'Hola, vi los planes de ERP INFORMAL GLOBAL y quiero información para mi empresa.',
+  private readonly i18n = inject(I18n);
+
+  /**
+   * El mensaje va escrito: quien escribe no tiene que explicar de dónde sale.
+   *
+   * Y va **en el idioma de la pantalla**. Antes se armaba una sola vez, en
+   * español, aunque la página estuviera en inglés: alguien de Estados Unidos
+   * leía la página entera en su idioma y el WhatsApp le salía en español.
+   * Son `computed` para que cambien al cambiar de idioma, no solo al recargar.
+   */
+  protected readonly whatsapp = computed(() =>
+    whatsappUrl(
+      this.i18n.t(
+        'Hola, vi los planes de ERP INFORMAL GLOBAL y quiero información para mi empresa.',
+      ),
+    ),
   );
-  protected readonly correo = correoUrl(
-    'Información de planes · ERP INFORMAL GLOBAL',
-    [
-      'Hola:',
-      '',
-      'Vi los planes y quiero información para mi empresa.',
-      '',
-      'Empresa:',
-      'País:',
-      'Número de obras:',
-      'Número de trabajadores:',
-    ].join('\n'),
+  protected readonly correo = computed(() =>
+    correoUrl(
+      this.i18n.t('Información de planes · ERP INFORMAL GLOBAL'),
+      // Línea a línea: el traductor normaliza los espacios, y traducir el
+      // cuerpo entero de una vez devolvería un párrafo sin saltos de línea.
+      [
+        'Hola:',
+        '',
+        'Vi los planes y quiero información para mi empresa.',
+        '',
+        'Empresa:',
+        'País:',
+        'Número de obras:',
+        'Número de trabajadores:',
+      ]
+        .map((linea) => this.i18n.t(linea))
+        .join('\n'),
+    ),
   );
   /**
    * Mensual o anual. Arranca en mensual: es la cifra pequeña, la que deja
@@ -376,6 +410,26 @@ export class PublicPlans implements OnInit {
 
   protected verAnual(): void {
     this.anual.set(true);
+  }
+
+  /**
+   * El mensaje de cada tarjeta dice **qué plan** y **con qué pago**.
+   *
+   * El botón de abajo manda un mensaje igual para todos, y quien lo recibe
+   * tiene que volver a preguntar lo primero: cuál y si mensual o anual. Son dos
+   * mensajes más y un día perdido en algo que la pantalla ya sabía cuando se
+   * pulsó.
+   */
+  protected whatsappDel(plan: PublicPlan): string {
+    const periodo = this.anual() ? 'pago anual' : 'pago mensual';
+    const precio = this.importe(plan);
+    const cuanto = precio ? `, ${periodo} (${precio})` : `, ${periodo}`;
+    return whatsappUrl(
+      this.i18n.t(
+        `Hola, me interesa el plan ${plan.name} de ERP INFORMAL GLOBAL${cuanto}. ` +
+          'Quiero información para mi empresa.',
+      ),
+    );
   }
 
   protected importe(plan: PublicPlan): string {

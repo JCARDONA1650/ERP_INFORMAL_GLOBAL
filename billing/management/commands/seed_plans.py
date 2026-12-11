@@ -39,6 +39,10 @@ PRESTACIONES_CO = [
     REGIME_CO_LIQUIDACION,
 ]
 
+# Todo se escribe en español, también lo de los planes de Estados Unidos: el
+# idioma de origen de la aplicación es el español y el inglés sale del
+# diccionario de traducción. Una descripción escrita directamente en inglés no
+# tiene vuelta atrás, y se quedaba en inglés en la pantalla en español.
 PLANES = [
     {
         "code": "co-basico", "price": ("COP", "139000"), "name": "Colombia Básico", "country": "CO", "sort_order": 10,
@@ -62,11 +66,17 @@ PLANES = [
         "max_projects": None, "max_supervisors": None, "max_admins": 5, "max_hr_users": 5,
         "max_employees_total": None, "max_employees_per_project": None, "max_payrolls_per_month": 4,
         "allowed_regimes": [REGIME_INFORMAL, REGIME_CO_FORMAL, *PRESTACIONES_CO],
-        "features": {"finance": True, "reports_pdf": True, "api": True},
+        # Sin «api»: no existe. No hay claves de API, ni tokens de servicio, ni
+        # nada que un cliente pueda llamar desde fuera; la API es la que usa la
+        # propia aplicación, con la sesión de una persona. Estaba anunciado en
+        # /planes, que es la página que alguien lee **antes** de escribirnos:
+        # vender lo que no está hecho se paga en la primera reunión. Vuelve a
+        # ponerse el día que exista, no antes.
+        "features": {"finance": True, "reports_pdf": True},
     },
     {
         "code": "us-basic", "price": ("USD", "199"), "name": "United States Basic", "country": "US", "sort_order": 40,
-        "description": "Small crew, one jobsite at a time.",
+        "description": "Una cuadrilla pequeña, una obra a la vez.",
         "max_projects": 3, "max_supervisors": 3, "max_admins": 1, "max_hr_users": 1,
         "max_employees_total": 75, "max_employees_per_project": 25, "max_payrolls_per_month": 1,
         "allowed_regimes": [REGIME_INFORMAL, REGIME_US_HOURLY],
@@ -74,7 +84,7 @@ PLANES = [
     },
     {
         "code": "us-pro", "price": ("USD", "449"), "name": "United States Pro", "country": "US", "sort_order": 50,
-        "description": "Several jobsites and twice-monthly payroll.",
+        "description": "Varias obras y nómina dos veces al mes.",
         "max_projects": 10, "max_supervisors": 8, "max_admins": 2, "max_hr_users": 2,
         "max_employees_total": 300, "max_employees_per_project": 60, "max_payrolls_per_month": 2,
         "allowed_regimes": [REGIME_INFORMAL, REGIME_US_HOURLY],

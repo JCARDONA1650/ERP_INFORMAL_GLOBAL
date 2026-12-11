@@ -131,6 +131,66 @@ describe('PublicPlans', () => {
     expect(texto(tarjetaUs)).not.toMatch(/USD\s*\d/);
   });
 
+  it('el correo codifica los espacios como %20, no como «+»', () => {
+    setup();
+    const correo = Array.from(el.querySelectorAll('a')).find((a) =>
+      a.getAttribute('href')?.startsWith('mailto:'),
+    ) as HTMLAnchorElement;
+    const href = correo.getAttribute('href') ?? '';
+    // Un `mailto:` no es un formulario web: el cliente de correo deja los «+»
+    // tal cual y el asunto llega como «Información+de+planes».
+    expect(href).toContain('%20');
+    expect(href).not.toContain('+');
+  });
+
+  it('cada plan manda su propio mensaje: cuál es y con qué pago', () => {
+    setup();
+    const tarjeta = Array.from(el.querySelectorAll('.plan')).find((a) =>
+      a.textContent?.includes('Colombia Básico'),
+    ) as HTMLElement;
+    const pedir = tarjeta.querySelector('.plan__pedir') as HTMLAnchorElement;
+    const mensual = decodeURIComponent(pedir.getAttribute('href') ?? '');
+    expect(mensual).toContain('Colombia Básico');
+    expect(mensual).toContain('pago mensual');
+
+    const anual = Array.from(el.querySelectorAll('.planes__periodo button')).find((b) =>
+      b.textContent?.includes('Pago anual'),
+    ) as HTMLButtonElement;
+    anual.click();
+    fixture.detectChanges();
+    const despues = decodeURIComponent(
+      (tarjeta.querySelector('.plan__pedir') as HTMLAnchorElement).getAttribute('href') ?? '',
+    );
+    expect(despues).toContain('pago anual');
+  });
+
+  it('en inglés, los mensajes que se mandan también van en inglés', () => {
+    setup();
+    // El idioma se recuerda en localStorage, que no se reinicia entre pruebas:
+    // sin esto, las que vengan después arrancarían en inglés.
+    onTestFinished(() => localStorage.clear());
+    const en = Array.from(
+      (document.querySelector('app-lang-switch') ?? el).querySelectorAll('button'),
+    ).find((b) => b.textContent?.trim() === 'EN') as HTMLButtonElement;
+    en.click();
+    fixture.detectChanges();
+
+    const correo = Array.from(el.querySelectorAll('a')).find((a) =>
+      a.getAttribute('href')?.startsWith('mailto:'),
+    ) as HTMLAnchorElement;
+    // Quien lee la página en inglés no tiene por qué escribirnos en español.
+    expect(decodeURIComponent(correo.getAttribute('href') ?? '')).toContain('Plan information');
+
+    const tarjeta = Array.from(el.querySelectorAll('.plan')).find((a) =>
+      a.textContent?.includes('Colombia Básico'),
+    ) as HTMLElement;
+    const pedir = decodeURIComponent(
+      (tarjeta.querySelector('.plan__pedir') as HTMLAnchorElement).getAttribute('href') ?? '',
+    );
+    expect(pedir).toContain('I am interested');
+    expect(pedir).toContain('monthly billing');
+  });
+
   it('dice que la empresa y los usuarios los damos de alta nosotros', () => {
     setup();
     expect(el.textContent).toContain('damos de alta');

@@ -30,6 +30,40 @@ export const EN_EXACT: Record<string, string> = {
   'Escribir un correo': 'Send us an email',
   '← Volver al ingreso': '← Back to sign in',
   'Política de tratamiento de datos': 'Data protection policy',
+  'Me interesa este plan': 'I am interested in this plan',
+  // Los mensajes que se mandan desde aquí. Van en el idioma de la pantalla:
+  // quien lee la página en inglés no tiene por qué escribirnos en español.
+  'Hola, vi los planes de ERP INFORMAL GLOBAL y quiero información para mi empresa.':
+    'Hello, I saw the ERP INFORMAL GLOBAL plans and would like information for my company.',
+  'Información de planes · ERP INFORMAL GLOBAL': 'Plan information · ERP INFORMAL GLOBAL',
+  'Hola:': 'Hello,',
+  'Vi los planes y quiero información para mi empresa.':
+    'I saw the plans and would like information for my company.',
+  'Empresa:': 'Company:',
+  'País:': 'Country:',
+  'Número de obras:': 'Number of jobsites:',
+  'Número de trabajadores:': 'Number of workers:',
+  'pago mensual': 'monthly billing',
+  'pago anual': 'yearly billing',
+  // Lo que viene del catálogo de planes (nombre, descripción, topes y
+  // funciones). Sin esto la pantalla quedaba a medias en inglés —los botones
+  // traducidos y la letra pequeña en español—, y es la única página que lee un
+  // cliente antes de escribirnos.
+  'Para una constructora pequeña que empieza.':
+    'For a small construction company getting started.',
+  'Varias obras a la vez y nómina legal colombiana.':
+    'Several jobsites at once, plus Colombian statutory payroll.',
+  'Una cuadrilla pequeña, una obra a la vez.': 'Small crew, one jobsite at a time.',
+  'Varias obras y nómina dos veces al mes.': 'Several jobsites and twice-monthly payroll.',
+  'Sin tope de obras ni de personal.': 'No cap on jobsites or headcount.',
+  'Obras a la vez': 'Jobsites at a time',
+  'Trabajadores por obra': 'Workers per jobsite',
+  Administradores: 'Administrators',
+  'Usuarios de RRHH': 'HR users',
+  'Nóminas al mes': 'Payrolls per month',
+  'Finanzas por obra': 'Finance by jobsite',
+  'Reportes en PDF y Excel': 'PDF and Excel reports',
+  'Acceso por API': 'API access',
   // ── Nómina formal de Colombia ──
   'Nómina formal': 'Statutory payroll',
   'Novedades de nómina': 'Payroll events',
@@ -293,6 +327,14 @@ export const EN_EXACT: Record<string, string> = {
   'Usuario o contraseña inválidos.': 'Invalid username or password.',
   'Demasiados intentos. Espera un minuto e inténtalo de nuevo.': 'Too many attempts. Wait a minute and try again.',
   'Demasiados intentos. Espera un momento e inténtalo de nuevo.': 'Too many attempts. Wait a moment and try again.',
+  'Demasiados intentos. Espera un segundo e inténtalo de nuevo.':
+    'Too many attempts. Wait a second and try again.',
+  'El servidor no está respondiendo. Inténtalo de nuevo en un momento.':
+    'The server is not responding. Please try again in a moment.',
+  'Algo falló en el servidor. Inténtalo de nuevo y, si se repite, avísanos.':
+    'Something went wrong on the server. Try again and, if it keeps happening, let us know.',
+  'Tu usuario está desactivado o no pertenece a ninguna empresa activa. Habla con el administrador de tu empresa.':
+    'Your account is deactivated or does not belong to any active company. Talk to your company administrator.',
   'No se pudo conectar con el servidor. Inténtalo de nuevo.': 'Could not reach the server. Please try again.',
   'Tu contraseña es temporal: elige una nueva para continuar.': 'Your password is temporary: choose a new one to continue.',
   'Contraseña actual': 'Current password',
@@ -520,7 +562,6 @@ export const EN_EXACT: Record<string, string> = {
   Alquilada: 'Rented',
   'Qué pasó': 'What happened',
   'Vence el': 'Due on',
-  'Para lo que caduca: una póliza, el SOAT.': 'For what expires: an insurance policy, the SOAT.',
   'Si cuesta, deja su gasto en Finanzas.': 'If it costs, it leaves its expense in Finance.',
   Anotar: 'Record',
   'La máquina necesita un nombre: cómo la llaman en la obra.':
@@ -591,7 +632,8 @@ export const EN_EXACT: Record<string, string> = {
   'Qué se entregó': 'What was handed out',
   Talla: 'Size',
   'Fecha de entrega': 'Delivery date',
-  'La del trabajador': "The worker's",
+  // «La obra del trabajador»: a secas, «The worker's» deja la frase colgando.
+  'La del trabajador': "The worker's jobsite",
   'Firmada por el trabajador': 'Signed by the worker',
   Firmada: 'Signed',
   'No hay entregas con esos filtros.': 'No deliveries match those filters.',
@@ -659,10 +701,111 @@ export const EN_EXACT: Record<string, string> = {
     'It stops showing up when registering a purchase. The purchases it already has are kept.',
   'Estas son tus empresas.': 'These are your companies.',
   'Hay salarios por debajo del mínimo legal.': 'There are salaries below the legal minimum.',
-  'Un periodo cerrado es el papel que dice lo que se pagó: esto solo es válido si son contratos de tiempo parcial, y entonces se paga en proporción a la jornada pactada.':
-    'A closed period is the paper that says what was paid: this is only valid for part-time contracts, and then it is paid in proportion to the agreed working day.',
+  // ── Borrar un periodo abierto, y el rango que se propone ──
+  Borrar: 'Delete',
+  'Usar el rango habitual': 'Use the usual range',
+  'todos los proyectos': 'all projects',
+  'Un periodo cerrado no se borra: es el soporte de lo que se pagó. Si hay que rehacerlo, reábrelo.':
+    'A closed period cannot be deleted: it is the record of what was paid. If it has to be redone, reopen it.',
+  'Un periodo cerrado es el papel que dice lo que se pagó: esto solo es válido si son contratos de tiempo parcial, y entonces se paga en proporción a la jornada pactada. Un salario integral por debajo de su propio mínimo no entra en esa excepción: no es válido, y se liquida como salario ordinario.':
+    'A closed period is the paper that says what was paid: this is only valid for part-time contracts, and then it is paid in proportion to the agreed working day. An all-inclusive salary below its own minimum is not covered by that exception: it is not valid, and it is settled as an ordinary salary.',
   'Lo he revisado y es correcto: cierro el periodo así.':
     'I have reviewed it and it is correct: I am closing the period like this.',
+  // ── Preguntas de confirmación ──
+  'Deja de aparecer para marcar y en los periodos nuevos. Su historial se conserva y se puede volver a activar.':
+    'They stop appearing for clock-ins and in new periods. Their history is kept and they can be reactivated.',
+  'Deja de aparecer para marcar y en los periodos nuevos. Sus datos se conservan y se puede volver a activar.':
+    'It stops appearing for clock-ins and in new periods. Its data is kept and it can be reactivated.',
+  'Deja de poder entrar en el acto, aunque sepa su contraseña. Su historial se conserva y se puede volver a activar.':
+    'They can no longer sign in, effective immediately, even if they know their password. Their history is kept and they can be reactivated.',
+  'Su gasto en Finanzas se va con ella: no se queda uno sin el otro.':
+    'Its expense in Finance is deleted along with it.',
+  'Está abierta y no se ha pagado nada con ella: se borra con su cálculo. Esto no se puede deshacer.':
+    'It is open and nothing has been paid with it: it is deleted along with its calculation. This cannot be undone.',
+  'Si ya hay una nómina cerrada que la incluye, esa nómina no cambia: hay que reabrirla y recalcularla.':
+    'If a closed payroll already includes it, that payroll does not change: it has to be reopened and recalculated.',
+  'Se borra de la historia de la máquina. Esto no se puede deshacer.':
+    'It is deleted from the machine history. This cannot be undone.',
+  'Se borra de la historia de la máquina. Su gasto en Finanzas se va con él: no se queda uno sin el otro. Esto no se puede deshacer.':
+    'It is deleted from the machine history. Its expense in Finance is deleted along with it. This cannot be undone.',
+  // ── Duodécima vuelta de QA: lo que seguía en español ──
+  'la fecha': 'the date',
+  'el proveedor': 'the supplier',
+  'la categoría': 'the category',
+  'la obra': 'the jobsite',
+  'el trabajador': 'the worker',
+  'qué se entregó': 'what was handed out',
+  'la fecha de entrega': 'the date it was handed out',
+  'y': 'and',
+  '© 2026 ERP INFORMAL GLOBAL · Jorge Cardona · Ing. Sistemas':
+    '© 2026 ERP INFORMAL GLOBAL · Jorge Cardona · Systems Engineer',
+  '¿Todavía no eres cliente? Mira los planes': 'Not a customer yet? See the plans',
+  'Ej.: 400 S Orange Ave, Orlando, FL': 'E.g.: 400 S Orange Ave, Orlando, FL',
+  'Clase': 'Kind',
+  'Recibo': 'Receipt',
+  'Elige…': 'Choose…',
+  'galón': 'gallon',
+  'Una compra necesita al menos una línea: qué se compró.':
+    'A purchase needs at least one line: what was bought.',
+  'Detalle': 'Details',
+  'Retroexcavadora': 'Backhoe loader',
+  'Botas con puntera': 'Steel-toe boots',
+  'El documento y el nombre son obligatorios.': 'The tax ID and the name are required.',
+  'Editar gasto': 'Edit expense',
+  'Editar ingreso': 'Edit income',
+  'Indica la fecha inicial y la final.': 'Enter the start and end dates.',
+  'Elige un trabajador.': 'Choose a worker.',
+  'La fecha final no puede ser menor que la inicial.':
+    'The end date cannot be earlier than the start date.',
+  'El ajuste requiere un motivo.': 'An adjustment needs a reason.',
+  'Vista previa del membrete': 'Letterhead preview',
+  'Sale solo en los desprendibles de nómina. Es una firma escaneada, como la de un papel: no es una firma digital y no tiene su validez. Si no subes imagen, queda el renglón para firmar a mano.':
+    'It appears only on payslips. It is a scanned signature, like one on paper: it is not a digital signature and does not have its legal weight. If you do not upload an image, the line is left to sign by hand.',
+  'Los valores con los que se liquida la nómina. Lo que no cambies aquí se hereda de los valores oficiales del país.':
+    'The values payroll is calculated with. Whatever you do not change here is inherited from the country\'s official values.',
+  'Cambia la fecha para ver los valores que regían ese día.':
+    'Change the date to see the values in force that day.',
+  'Horas semanales antes de la extra': 'Weekly hours before overtime',
+  'Multiplicador de la hora extra': 'Overtime multiplier',
+  '1.5 significa una vez y media la tarifa ordinaria.':
+    '1.5 means one and a half times the regular rate.',
+  'La semana laboral empieza el': 'The workweek starts on',
+  '0 = lunes … 6 = domingo. La FLSA deja elegirlo si es fijo.':
+    '0 = Monday … 6 = Sunday. The FLSA lets you choose it as long as it is fixed.',
+  'Salario mínimo federal': 'Federal minimum wage',
+  'Estado aplicable': 'Applicable state',
+  'Código del estado, por ejemplo FL.': 'State code, for example FL.',
+  'Salario mínimo de Florida': 'Florida minimum wage',
+  'Vigente desde': 'In force from',
+  'Lo que guardes rige desde esa fecha en adelante. La mayoría de las cifras cambian el 1 de enero, pero no todas: en Colombia la jornada y los recargos cambian a mitad de año.':
+    'What you save applies from that date onwards. Most figures change on 1 January, but not all: in Colombia the workweek hours and the overtime surcharges change mid-year.',
+  // ── Periodicidad suelta («COP 399.000 / mes») ──
+  'mes': 'month',
+  'año': 'year',
+  // ── Decimotercera vuelta de QA ──
+  '¿Todavía no eres cliente?': 'Not a customer yet?',
+  'Mira los planes': 'See the plans',
+  'Oficiales:': 'Official:',
+  'Sale': 'It appears',
+  'solo en los desprendibles de nómina': 'only on payslips',
+  '. Es una firma escaneada, como la de un papel: no es una firma digital y no tiene su validez. Si no subes imagen, queda el renglón para firmar a mano.':
+    '. It is a scanned signature, like one on paper: it is not a digital signature and does not have its legal weight. If you do not upload an image, the line is left to sign by hand.',
+  'Mapa de la zona de obra': 'Map of the site zone',
+  'Escribe al menos el detalle, el costo o la lectura: el tipo y la fecha solos no dicen qué pasó.':
+    'Enter at least the details, the cost or the reading: the type and the date alone do not say what happened.',
+  'Escribe la lectura del horómetro.': 'Enter the hour-meter reading.',
+  'Escribe cuánto fue la cuota.': 'Enter how much the instalment was.',
+  'Escribe hasta cuándo cubre la póliza.': 'Enter how long the policy covers.',
+  'Escribe hasta cuándo cubre el SOAT.': 'Enter how long the SOAT covers.',
+  'Escribe hasta cuándo vale la declaración.': 'Enter how long the return is valid.',
+  'Ese trámite no existe en el país de esta empresa.':
+    'That filing does not exist in this company country.',
+  'Un equipo no se borra: se le registra una «Baja o venta» y su historia se conserva.':
+    'Equipment is not deleted: you record a “Retirement or sale” and its history is kept.',
+  'Ya existe un usuario con ese nombre en la plataforma. Elige otro.':
+    'A user with that name already exists on the platform. Choose another one.',
+  'Para lo que caduca: una póliza, una declaración.':
+    'For what expires: an insurance policy, a tax return.',
   // ── Membrete ──
   Membrete: 'Letterhead',
   'El logo, los datos y la firma con los que salen los documentos que se descargan.':
@@ -704,7 +847,7 @@ export const EN_EXACT: Record<string, string> = {
   'Precio contratado': 'Contracted price',
   'No carga el costo a Finanzas': 'Not charged to Finance',
   'El del día en que se contrató. Si el plan sube de precio, esta suscripción sigue con el suyo hasta que se renueve.':
-    'The one on the day it was contracted. If the plan goes up, this subscription keeps its own until it is renewed.',
+    'Price locked on the day you subscribed. If the list price goes up, yours stays the same until renewal.',
   'Estás dentro de': 'You are inside',
   'como Super Admin, para dar soporte.': 'as Super Admin, to give support.',
   'Lo que hagas aquí lo hace la empresa y queda en su bitácora.':
@@ -846,7 +989,6 @@ export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][]
    'You do not have access to “{0}”. These are your companies.'],
   [/^Falta (.+)\.$/, 'Missing {0}.'],
   // ── Cuarta vuelta de QA ──
-  [/^Falta (.+)\.$/, 'Missing {0}.'],
   [/^(\d+) (compras?)$/, (m) => `${m[1]} ${EN_EXACT[m[2]] ?? m[2]}`],
   [
     /^La lectura es menor que el horómetro actual \((.+)\): queda en la historia, pero el horómetro no baja\.$/,
@@ -879,6 +1021,16 @@ export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][]
     /^(.+) · ERP INFORMAL GLOBAL$/,
     (m) => `${EN_EXACT[m[1]] ?? m[1]} · ERP INFORMAL GLOBAL`,
   ],
+  // El mensaje de cada tarjeta: nombre del plan, periodicidad y precio.
+  [
+    /^Hola, me interesa el plan (.+) de ERP INFORMAL GLOBAL, (pago mensual|pago anual) \((.+)\)\. Quiero información para mi empresa\.$/,
+    'Hello, I am interested in the {0} plan on ERP INFORMAL GLOBAL, {1} ({2}). I would like information for my company.',
+  ],
+  [
+    /^Hola, me interesa el plan (.+) de ERP INFORMAL GLOBAL, (pago mensual|pago anual)\. Quiero información para mi empresa\.$/,
+    'Hello, I am interested in the {0} plan on ERP INFORMAL GLOBAL, {1}. I would like information for my company.',
+  ],
+  // Después de las de arriba: «Hola, …» a secas se las comería.
   [/^Hola, (.+)$/, 'Hello, {0}'],
   [/^Gastos (.+)$/, 'Expenses {0}'],
   [/^Neto (.+)$/, 'Net {0}'],
@@ -924,7 +1076,69 @@ export const EN_PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][]
     'That is {0} per month: you save {1}.',
   ],
   [/^(.+) al año: dos meses de regalo\.$/, '{0} per year: two months free.'],
+  // ── La primera línea de cada pregunta de confirmación ──
+  [/^¿Desactivar a (.+)\?$/, 'Deactivate {0}?'],
+  [/^¿Desactivar «(.+)»\?$/, 'Deactivate “{0}”?'],
+  [/^¿Dar de baja «(.+)»\?$/, 'Retire “{0}”?'],
+  [/^¿Quitar la compra de (.+)\?$/, 'Remove the purchase from {0}?'],
+  [/^¿Quitar la entrega de «(.+)» a (.+)\?$/, 'Remove the “{0}” handed out to {1}?'],
+  [/^¿Quitar la novedad de (.+)\?$/, 'Remove the payroll event for {0}?'],
+  [/^¿Quitar «(.+)» del (.+) de «(.+)»\?$/, 'Remove “{0}” dated {1} from “{2}”?'],
+  [/^¿Borrar la liquidación de (.+) \((.+)\)\?$/, 'Delete the {0} settlement ({1})?'],
+  [
+    /^¿Restablecer la contraseña de (.+)\? Se generará una temporal y tendrá que cambiarla al ingresar\.$/,
+    'Reset the password for {0}? A temporary one will be generated and they will have to change it when signing in.',
+  ],
+  [/^(.+), del (.+) al (.+)\.$/, '{0}, from {1} to {2}.'],
+  // ── Duodécima vuelta de QA: textos con datos dentro ──
+  [/^Página (\d+) de (\d+)$/, 'Page {0} of {1}'],
+  [/^Código QR de marcación de (.+)$/, 'Clock-in QR code for {0}'],
+  [/^Foto de constancia de (.+)$/, 'Proof photo of {0}'],
+  // ── Decimotercera vuelta: nodos con datos dentro ──
+  // El choque entre liquidaciones, con sus dos finales.
+  [
+    /^Se cruza con la liquidación de «(.+)» del (.+) al (.+) para (.+): las dos cubrirían a la misma gente y cada una pagaría entero\. Está cerrada: si hay que rehacerla, reábrela\.$/,
+    'It overlaps the “{0}” settlement from {1} to {2} for {3}: both would cover the same people and each would pay in full. It is closed: if it has to be redone, reopen it.',
+  ],
+  [/^(.+) \/ (mes|año)$/, (m) => `${m[0].split(' / ')[0]} / ${EN_EXACT[m[2]] ?? m[2]}`],
+  [/^(.+) · (.+)$/, (m) => `${EN_EXACT[m[1]] ?? m[1]} · ${EN_EXACT[m[2]] ?? m[2]}`],
+  [/^QR de (.+)$/, 'QR for {0}'],
+  [/^\(desde (.+)\)\.$/, '(from {0}).'],
+  [/^Nómina (.+) – (.+)$/, 'Payroll {0} – {1}'],
   [/^Factura en (.+)$/, 'Billed in {0}'],
+  [
+    /^Esta liquidación se suele hacer del (.+) al (.+), pero se respetan las fechas que escribiste\.$/,
+    'This settlement usually runs from {0} to {1}, but the dates you typed are kept.',
+  ],
+  [
+    /^Ya hay una liquidación de «(.+)» del (.+) al (.+) para (.+)\. Ábrela en vez de crear otra\.$/,
+    'There is already a “{0}” settlement from {1} to {2} for {3}. Open it instead of creating another one.',
+  ],
+  [
+    /^Se cruza con la liquidación de «(.+)» del (.+) al (.+) para (.+): las dos cubrirían a la misma gente y cada una pagaría entero\. Usa esa, o bórrala antes si estaba mal\.$/,
+    'It overlaps the “{0}” settlement from {1} to {2} for {3}: both would cover the same people and each would pay in full. Use that one, or delete it first if it was wrong.',
+  ],
+  [
+    /^También está en la liquidación del (.+) al (.+) para (.+), que se cruza con esta: revisa que no se le pague dos veces lo mismo\.$/,
+    'They are also in the settlement from {0} to {1} for {2}, which overlaps this one: check they are not paid the same thing twice.',
+  ],
+  // El tope de intentos: la espera la dice el servidor y cambia a cada intento.
+  [
+    /^Demasiados intentos\. Espera (\d+) segundos e inténtalo de nuevo\.$/,
+    'Too many attempts. Wait {0} seconds and try again.',
+  ],
+  [
+    /^Demasiados intentos\. Espera (\d+) minutos e inténtalo de nuevo\.$/,
+    'Too many attempts. Wait {0} minutes and try again.',
+  ],
+  [
+    /^El documento (.+) ya es el de (.+) en esta empresa\.$/,
+    'Document {0} already belongs to {1} in this company.',
+  ],
+  [
+    /^El documento (.+) ya es el de (.+), que está desactivado\. Actívalo en vez de crear otra ficha: así conserva su historial\.$/,
+    'Document {0} already belongs to {1}, who is deactivated. Reactivate them instead of creating another record: that way they keep their history.',
+  ],
   [/^Ingreso registrado: (.+) a las (\d{2}:\d{2})\.$/, 'Clock-in recorded: {0} at {1}.'],
   [
     /^(.+) ya tenía ingreso registrado a las (\d{2}:\d{2})\.$/,

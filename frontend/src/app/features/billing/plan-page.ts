@@ -58,6 +58,7 @@ const AVISO_DIAS = 30;
                 <dt>Precio contratado</dt>
                 <dd>
                   {{ precio() }} / {{ s.subscription?.interval === 'yearly' ? 'año' : 'mes' }}
+                  <!-- «año» y «mes» son nodos de texto propios: el diccionario los traduce. -->
                   <small class="muted">
                     El del día en que se contrató. Si el plan sube de precio, esta
                     suscripción sigue con el suyo hasta que se renueve.

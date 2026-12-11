@@ -92,10 +92,12 @@ describe('PpePage', () => {
     fixture.detectChanges();
 
     http.expectNone((r) => r.method === 'POST');
-    // Dice **qué** falta, no que falta algo.
+    // Dice **qué** falta, no que falta algo. La empresa de la prueba es de
+    // Estados Unidos, así que las piezas vienen ya en inglés: se traducen una
+    // a una antes de armar la frase, porque depende de qué falte.
     const aviso = el.querySelector('[role="alert"]')?.textContent ?? '';
-    expect(aviso).toContain('el trabajador');
-    expect(aviso).toContain('qué se entregó');
+    expect(aviso).toContain('the worker');
+    expect(aviso).toContain('what was handed out');
   });
 
   it('al guardar vuelve a mirar a quién le toca', () => {
@@ -127,7 +129,10 @@ describe('PpePage', () => {
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
     boton(el, 'Quitar').click();
 
-    expect(confirmar.mock.calls[0][0]).toContain('prueba');
+    // La empresa de la prueba es de Estados Unidos, así que la pregunta va en
+    // inglés: el cuadro del navegador no lo traduce el DOM, lo traduce quien
+    // lo escribe.
+    expect(confirmar.mock.calls[0][0]).toContain('deletes the proof');
     http.expectOne({ url: '/api/ppe-deliveries/11/', method: 'DELETE' }).flush(null);
     http.expectOne((r) => r.url === '/api/ppe-deliveries/pending/').flush({ days: 120, workers: [] });
     http.expectOne((r) => r.url === '/api/ppe-deliveries/').flush(page([]));

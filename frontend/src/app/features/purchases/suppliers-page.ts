@@ -7,6 +7,7 @@ import {
   SupplierBody,
 } from '../../core/purchases/purchases.service';
 import { CompanyService } from '../../core/tenant/company.service';
+import { confirmador } from '../../core/util/confirmar';
 import { apiErrorMessage } from '../../core/util/http-error';
 import { PageHeader } from '../../shared/page-header/page-header';
 
@@ -118,6 +119,8 @@ import { PageHeader } from '../../shared/page-header/page-header';
 })
 export class SuppliersPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  /** `confirm`, en el idioma de la pantalla. */
+  private readonly preguntar = confirmador();
   private readonly api = inject(PurchasesService);
   private readonly companies = inject(CompanyService);
 
@@ -211,7 +214,7 @@ export class SuppliersPage implements OnInit {
   protected alternar(p: Supplier): void {
     if (
       p.active &&
-      !window.confirm(
+      !this.preguntar(
         `¿Desactivar a «${p.name}»?\n\n` +
           'Deja de aparecer al registrar una compra. Las compras que ya tiene se conservan.',
       )
