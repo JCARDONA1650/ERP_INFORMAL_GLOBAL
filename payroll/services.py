@@ -18,6 +18,8 @@ from workers.models import PAY_DAILY
 from workers.services import rate_for
 
 from .models import (
+    REGIMENES_PRESTACIONES,
+    regimenes_en_conflicto,
     STATUS_CLOSED,
     STATUS_OPEN,
     PayrollConcept,
@@ -165,6 +167,74 @@ def _recalculate(period: PayrollPeriod, user) -> PayrollPeriod:
         period.pk, period.regime, len(resultados),
     )
     return period
+
+
+def cruces_de_periodo(period: PayrollPeriod, employee_ids) -> dict[int, str]:
+    """Quién de esta liquidación está también en otra que se cruza con ella.
+
+    Crear dos que se pisen y cubran a la misma gente ya no se puede, pero dos
+    obras distintas sí se liquidan por separado a propósito, y un trabajador
+    puede estar en las dos. Entonces cada una le paga la prestación entera y
+    quedan dos papeles diciendo que se le pagó. No se bloquea —el caso es
+    legítimo y quien liquida decide— pero no puede pasar en silencio.
+
+    **Se consulta al mostrar el periodo, no al calcularlo, y a propósito.**
+    Esto no es un resultado del cálculo: es una relación entre dos periodos,
+    y cambia cuando aparece o desaparece el otro. Guardado en la línea se
+    quedaba congelado, y el aviso solo salía en el que se recalculara después:
+    quien cerrara el primero sin volver a recalcularlo no lo veía nunca.
+    """
+    # Solo en las prestaciones. La nómina por asistencia de dos obras no paga
+    # dos veces: cada una paga sus propias marcaciones, y avisar ahí sería
+    # alarmar por lo normal. La prestación, en cambio, se paga por el tiempo
+    # vinculado, y ese es el mismo en las dos.
+    employee_ids = set(employee_ids)
+    if not employee_ids or period.regime not in REGIMENES_PRESTACIONES:
+        return {}
+    otros = (
+        PayrollPeriod.all_objects.filter(
+            company=period.company,
+            regime__in=regimenes_en_conflicto(period.regime),
+            start_date__lte=period.end_date,
+            end_date__gte=period.start_date,
+        )
+        .exclude(pk=period.pk)
+        .select_related("project")
+    )
+    avisos: dict[int, str] = {}
+    for otro in otros:
+        alcance = f"la obra «{otro.project.name}»" if otro.project_id else "todos los proyectos"
+        texto = (
+            f"También está en la liquidación del {otro.start_date:%d/%m/%Y} al "
+            f"{otro.end_date:%d/%m/%Y} para {alcance}, que se cruza con esta: "
+            "revisa que no se le pague dos veces lo mismo."
+        )
+        for emp_id in _a_quien_cubre(otro, employee_ids):
+            avisos.setdefault(emp_id, texto)
+    return avisos
+
+
+def _a_quien_cubre(otro: PayrollPeriod, employee_ids: set) -> set:
+    """A quién de los nuestros alcanza el otro periodo.
+
+    Mientras tenga líneas, son las suyas. Sin recalcular todavía no tiene
+    ninguna, y mirar solo ahí dejaba sin aviso el caso más fácil de que se
+    escape: la liquidación recién creada, que aún no ha pagado nada pero va a
+    cubrir a la misma gente en cuanto alguien pulse «Recalcular». Entonces se
+    mira su alcance: todos, o los de su obra.
+    """
+    suyos = set(otro.lines.values_list("employee_id", flat=True))
+    if suyos:
+        return suyos & employee_ids
+    if otro.project_id is None:
+        return set(employee_ids)
+    from workers.models import Employee
+
+    return set(
+        Employee.all_objects.filter(
+            pk__in=employee_ids, projects=otro.project_id
+        ).values_list("pk", flat=True)
+    )
 
 
 def _aplicar_totales(line: PayrollLine, totales: dict) -> None:

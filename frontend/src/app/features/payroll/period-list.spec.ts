@@ -147,6 +147,71 @@ describe('PeriodList', () => {
     fixture.detectChanges();
   });
 
+  it('no pisa las fechas tecleadas al cambiar de modo, y ofrece el rango', () => {
+    const { fixture, el } = setup(['informal', 'co_cesantias']);
+    const [from, to] = Array.from(el.querySelectorAll('input[type="date"]')) as HTMLInputElement[];
+    from.value = '2026-07-01'; from.dispatchEvent(new Event('input'));
+    to.value = '2026-12-31'; to.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const selector = el.querySelector('select[formcontrolname="regime"]') as HTMLSelectElement;
+    selector.value = 'co_cesantias';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    // Lo tecleado manda: antes se creaba un periodo de todo el año sin avisar.
+    expect(from.value).toBe('2026-07-01');
+    expect(to.value).toBe('2026-12-31');
+    expect(el.textContent).toContain('se respetan las fechas que escribiste');
+
+    const usar = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Usar el rango habitual',
+    ) as HTMLButtonElement;
+    usar.click();
+    fixture.detectChanges();
+    const anio = new Date().getFullYear();
+    expect(from.value).toBe(`${anio}-01-01`);
+  });
+
+  it('el Administrador puede borrar un periodo abierto', () => {
+    const { fixture, el } = setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const borrar = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Borrar',
+    ) as HTMLButtonElement;
+    borrar.click();
+    const req = http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/payroll/periods/4/');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne((r) => r.url === '/api/payroll/periods/').flush(page([]));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('No hay periodos');
+  });
+
+  it('un periodo cerrado no ofrece borrarlo', () => {
+    TestBed.configureTestingModule({
+      imports: [PeriodList],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    signInAs('Administrador');
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PeriodList);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/projects/').flush(page([]));
+    http.expectOne((r) => r.url === '/api/billing/status/').flush({
+      has_plan: true, company: 'demo',
+      plan: { code: 'p', name: 'P', description: '', regimes: ['informal'], features: {} },
+      limits: [],
+    });
+    http.expectOne((r) => r.url === '/api/payroll/periods/')
+      .flush(page([{ ...PERIOD, status: 'CLOSED' }]));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    // Es el soporte de lo que se pagó: no hay botón que lo borre.
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Borrar'),
+    ).toBe(false);
+  });
+
   it('muestra el error del servidor al duplicar un periodo', () => {
     const { fixture, el } = setup();
     const [from, to] = Array.from(el.querySelectorAll('input[type="date"]')) as HTMLInputElement[];

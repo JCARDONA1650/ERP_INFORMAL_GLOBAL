@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -9,8 +10,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from billing.services import assert_regime_allowed, check_payrolls_in_month
-from payroll.models import REGIME_INFORMAL, PayrollLine, PayrollLineConcept, PayrollPeriod
+from payroll.models import (
+    REGIME_INFORMAL,
+    PayrollLine,
+    PayrollLineConcept,
+    PayrollPeriod,
+    regimenes_en_conflicto,
+)
 from payroll.services import (
+    cruces_de_periodo,
     PayrollError,
     BelowMinimumWage,
     close_period,
@@ -89,11 +97,103 @@ class PayrollPeriodSerializer(serializers.ModelSerializer):
         start, end = attrs.get("start_date"), attrs.get("end_date")
         if start and end and end < start:
             raise serializers.ValidationError({"end_date": "La fecha final no puede ser menor que la inicial."})
+        self._sin_repetir(attrs)
+        self._sin_solape(attrs)
         return attrs
+
+    @staticmethod
+    def _sin_solape(attrs) -> None:
+        """Dos liquidaciones que se pisan y cubren a la misma gente.
+
+        Una de «todos los proyectos» y otra de una obra, con las mismas fechas,
+        meten al mismo trabajador en las dos y cada una le paga la prestación
+        entera. No lo avisaba nadie: quedaban dos papeles diciendo que se le
+        pagó la prima, y quien liquida puede pagar las dos.
+
+        Se bloquea solo cuando **no puede ser legítimo**: cuando una de las dos
+        abarca todos los proyectos, o cuando son del mismo proyecto. Dos obras
+        distintas sí se liquidan por separado a propósito, y ese caso lo avisa
+        el cálculo si comparten a alguien.
+        """
+        start, end = attrs.get("start_date"), attrs.get("end_date")
+        regime = attrs.get("regime") or REGIME_INFORMAL
+        if not (start and end):
+            return
+        project = attrs.get("project")
+        solapados = PayrollPeriod.objects.filter(
+            regime__in=regimenes_en_conflicto(regime),
+            start_date__lte=end,
+            end_date__gte=start,
+        # Si hay varios, se nombra primero el cerrado: es el que no se puede
+        # quitar de en medio, así que es la verdad más útil («CLOSED» ordena
+        # antes que «OPEN»).
+        ).order_by("status", "-start_date")
+        if project is not None:
+            solapados = solapados.filter(Q(project__isnull=True) | Q(project=project))
+        otro = solapados.first()
+        if otro is None:
+            return
+        alcance = f"la obra «{otro.project.name}»" if otro.project_id else "todos los proyectos"
+        # Una cerrada no se puede borrar —es el soporte de un pago—, así que
+        # mandar a borrarla sería mandar a hacer algo que no se puede.
+        salida = (
+            "Está cerrada: si hay que rehacerla, reábrela."
+            if not otro.is_open
+            else "Usa esa, o bórrala antes si estaba mal."
+        )
+        raise serializers.ValidationError(
+            f"Se cruza con la liquidación de «{otro.get_regime_display()}» "
+            f"del {otro.start_date:%d/%m/%Y} al {otro.end_date:%d/%m/%Y} para {alcance}: "
+            f"las dos cubrirían a la misma gente y cada una pagaría entero. {salida}"
+        )
+
+    @staticmethod
+    def _sin_repetir(attrs) -> None:
+        """Ya existe esa liquidación, dicho como lo diría una persona.
+
+        El choque lo cazaba la restricción de la base y la respuesta decía «No
+        se cumple la restricción "uniq_period_all_projects"», que no le dice
+        nada a quien está creando una nómina. Casi siempre es el mismo periodo
+        que ya está en la lista: lo que hace falta es que lo abra, no otro.
+        """
+        start, end = attrs.get("start_date"), attrs.get("end_date")
+        # El régimen puede no venir: lo pone el modelo por defecto, y la
+        # restricción de la base cuenta con el valor final, no con el que se
+        # tecleó. Sin esto, el choque más común —el informal— seguía saliendo
+        # con el nombre de la restricción.
+        regime = attrs.get("regime") or REGIME_INFORMAL
+        if not (start and end):
+            return
+        project = attrs.get("project")
+        existente = PayrollPeriod.objects.filter(
+            start_date=start, end_date=end, regime=regime, project=project
+        ).first()
+        if existente is None:
+            return
+        alcance = f"la obra «{project.name}»" if project else "todos los proyectos"
+        raise serializers.ValidationError(
+            f"Ya hay una liquidación de «{existente.get_regime_display()}» "
+            f"del {start:%d/%m/%Y} al {end:%d/%m/%Y} para {alcance}. "
+            "Ábrela en vez de crear otra."
+        )
 
 
 class PayrollPeriodDetailSerializer(PayrollPeriodSerializer):
     lines = PayrollLineSerializer(many=True, read_only=True)
+
+    def to_representation(self, period):
+        datos = super().to_representation(period)
+        # El cruce con otra liquidación se consulta aquí, al mostrar, y no se
+        # guarda en la línea: no es un resultado del cálculo, es una relación
+        # entre dos periodos que cambia cuando aparece o desaparece el otro.
+        avisos = cruces_de_periodo(period, (line.employee_id for line in period.lines.all()))
+        if not avisos:
+            return datos
+        for linea, fila in zip(period.lines.all(), datos.get("lines", []), strict=False):
+            aviso = avisos.get(linea.employee_id)
+            if aviso:
+                fila["warnings"] = [*fila["warnings"], aviso]
+        return datos
     totals = serializers.SerializerMethodField()
 
     class Meta(PayrollPeriodSerializer.Meta):
@@ -117,9 +217,16 @@ class PayrollPeriodViewSet(
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Periodos de nómina. Sin borrado. Solo Admin/RRHH; el cierre, solo Administrador."""
+    """Periodos de nómina. Solo Admin/RRHH; el cierre y el borrado, solo Administrador.
+
+    Un periodo **cerrado** no se borra nunca: es el papel que dice lo que se
+    pagó, y tiene gastos colgando en Finanzas. Uno **abierto** sí, porque no
+    es más que un cálculo en borrador y crear uno con el régimen o las fechas
+    equivocadas es fácil. Sin esto se quedaba ahí para siempre.
+    """
 
     permission_classes = [IsBackoffice]
 
@@ -156,6 +263,25 @@ class PayrollPeriodViewSet(
         # El modo de liquidación tiene que estar incluido en el plan contratado.
         assert_regime_allowed(company, regime)
         serializer.save(created_by=self.request.user)
+
+    def get_permissions(self):
+        # Borrar es del Administrador, como cerrar y reabrir.
+        if self.action == "destroy":
+            return [IsAdministrador()]
+        return super().get_permissions()
+
+    def destroy(self, request, *args, **kwargs):
+        period = self.get_object()
+        if not period.is_open:
+            return Response(
+                {
+                    "detail": "Un periodo cerrado no se borra: es el soporte de lo que se "
+                    "pagó. Si hay que rehacerlo, reábrelo."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        period.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _detail(self, period):
         fresh = (

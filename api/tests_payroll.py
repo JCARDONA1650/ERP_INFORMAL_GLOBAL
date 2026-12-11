@@ -9,7 +9,13 @@ from accounts.models import AuditLog
 from accounts.roles import ADMINISTRADOR, RRHH, SUPERVISOR, assign_role
 from attendance.models import Attendance
 from legal.models import LegalParameterSet
-from payroll.models import REGIME_CO_FORMAL, PayrollLine, PayrollPeriod
+from payroll.models import (
+    REGIME_CO_FORMAL,
+    REGIME_INFORMAL,
+    REGIME_US_HOURLY,
+    PayrollLine,
+    PayrollPeriod,
+)
 from projects.models import Project
 from workers.models import PAY_MONTHLY, Employee
 from .testing import TenantAPITestCase
@@ -69,10 +75,78 @@ class PayrollApiTests(TenantAPITestCase):
         r = self.create_period(status="CLOSED")
         self.assertEqual(r.data["status"], "OPEN")
 
-    def test_no_hay_delete_ni_put(self):
+    def test_no_hay_put(self):
         pid = self.create_period().data["id"]
-        self.assertEqual(self.client.delete(f"{URL}{pid}/").status_code, 405)
         self.assertEqual(self.client.put(f"{URL}{pid}/", {}, format="json").status_code, 405)
+
+    def test_un_periodo_abierto_lo_borra_el_administrador(self):
+        """Crear uno con el régimen o las fechas equivocadas es fácil; antes se
+        quedaba en la lista para siempre."""
+        pid = self.create_period().data["id"]
+        self.client.force_authenticate(self.adm)
+        self.assertEqual(self.client.delete(f"{URL}{pid}/").status_code, 204)
+        self.assertEqual(self.client.get(f"{URL}{pid}/").status_code, 404)
+
+    def test_borrar_un_periodo_no_lo_hace_recursos_humanos(self):
+        """Como cerrar y reabrir: lo decide el Administrador."""
+        pid = self.create_period().data["id"]  # autenticado como RRHH
+        self.assertEqual(self.client.delete(f"{URL}{pid}/").status_code, 403)
+
+    def test_un_periodo_cerrado_no_se_borra(self):
+        """Es el soporte de lo que se pagó, y tiene gastos colgando en Finanzas."""
+        pid = self.create_period().data["id"]
+        self.client.force_authenticate(self.adm)
+        self.client.post(f"{URL}{pid}/close/")
+        r = self.client.delete(f"{URL}{pid}/")
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("cerrado no se borra", r.data["detail"])
+
+    def test_no_se_liquida_la_misma_gente_dos_veces(self):
+        """Una de «todos los proyectos» y otra de una obra se pisan.
+
+        Cada una pagaría la prestación entera al mismo trabajador, y quedarían
+        dos papeles diciendo que se le pagó.
+        """
+        self.create_period()  # todos los proyectos
+        r = self.create_period(project=self.project.pk)
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Se cruza con la liquidación", str(r.data))
+        self.assertIn("cada una pagaría entero", str(r.data))
+
+    def test_dos_obras_distintas_sí_se_liquidan_por_separado(self):
+        otra = Project.objects.create(name="Otra obra")
+        self.assertEqual(self.create_period(project=self.project.pk).status_code, 201)
+        self.assertEqual(self.create_period(project=otra.pk).status_code, 201)
+
+    def test_dos_modos_distintos_tampoco_liquidan_la_misma_semana(self):
+        """Informal y «Estados Unidos por hora» calculan distinto, pero pagan
+        el mismo tiempo trabajado: la misma semana en los dos se paga dos
+        veces."""
+        self.create_period(regime=REGIME_INFORMAL)
+        r = self.create_period(regime=REGIME_US_HOURLY)
+        self.assertEqual(r.status_code, 400, r.data)
+        self.assertIn("Se cruza con la liquidación", str(r.data))
+
+    def test_una_prestacion_sí_convive_con_la_nomina_del_mismo_rango(self):
+        """La prima del semestre no es la nómina del semestre: son dos pagos."""
+        self.create_period(regime=REGIME_INFORMAL)
+        from payroll.models import REGIME_CO_PRIMA
+
+        periodo = PayrollPeriod.objects.create(
+            company=self.company, start_date=dt.date(2026, 11, 2),
+            end_date=dt.date(2026, 11, 8), regime=REGIME_CO_PRIMA, created_by=self.adm,
+        )
+        self.assertIsNotNone(periodo.pk)
+
+    def test_el_periodo_repetido_se_explica_sin_hablar_de_la_base_de_datos(self):
+        """Antes respondía «No se cumple la restricción "uniq_period_all_projects"»."""
+        self.create_period()
+        r = self.create_period()
+        self.assertEqual(r.status_code, 400, r.data)
+        mensaje = str(r.data)
+        self.assertIn("Ya hay una liquidación", mensaje)
+        self.assertIn("todos los proyectos", mensaje)
+        self.assertNotIn("uniq_period", mensaje)
 
     # ── recalcular ──
     def test_recalcular_y_totales_por_moneda(self):

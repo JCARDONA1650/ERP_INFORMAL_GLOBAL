@@ -182,6 +182,16 @@ export class PayrollService {
     return this.http.post<PayrollPeriodDetail>(`${this.base}/periods/${id}/reopen/`, {});
   }
 
+  /**
+   * Borra un periodo **abierto**. Uno cerrado no: el servidor responde 409.
+   *
+   * Crear un periodo con el régimen o las fechas equivocadas es fácil, y hasta
+   * ahora se quedaba en la lista para siempre.
+   */
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/periods/${id}/`);
+  }
+
   adjust(lineId: number, amount: string, reason: string): Observable<PayrollLine> {
     return this.http.post<PayrollLine>(`${this.base}/lines/${lineId}/adjust/`, { amount, reason });
   }
