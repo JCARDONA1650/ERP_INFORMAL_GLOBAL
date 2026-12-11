@@ -53,6 +53,10 @@
   }
 
   @if (canPayroll()) {
+    <!-- Las prestaciones sociales son colombianas: prima, cesantías e
+         intereses no existen en Estados Unidos. La certificación laboral sí,
+         y por eso queda fuera de esta condición. -->
+    @if (esColombia()) {
     <section class="panel" aria-labelledby="rep-ben">
       <h2 id="rep-ben">Prestaciones: provisionado y liquidado</h2>
       <form class="form-row" [formGroup]="benefits">
@@ -80,6 +84,7 @@
         <p class="alert" role="alert">{{ message }}</p>
       }
     </section>
+    }
 
     <section class="panel" aria-labelledby="rep-cer">
       <h2 id="rep-cer">Certificación laboral</h2>

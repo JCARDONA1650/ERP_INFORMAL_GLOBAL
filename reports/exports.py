@@ -7,11 +7,13 @@ del formato de archivo.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
 
 from django.utils import timezone
+
+from tenants.models import document_label
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -134,14 +136,37 @@ def attendance_table(rows: list[dict], date_from, date_to) -> Table:
     )
 
 
+def _importe(valor) -> str:
+    """Un importe como se lee en un papel: 310.000 y no 310000.00."""
+    numero = Decimal(valor or 0)
+    entero = numero.quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    texto = f"{entero:,}".replace(",", ".")
+    return texto
+
+
+def _porcentaje(valor) -> str:
+    """«12,5 %» o «0 %»: sin ceros de relleno y con el espacio delante del signo."""
+    numero = Decimal(str(valor or 0)).normalize()
+    if numero == numero.to_integral_value():
+        numero = numero.quantize(Decimal(1))
+    return f"{numero:f}".replace(".", ",") + " %"
+
+
 def finance_table(project, summary: dict, by_category: dict, date_from=None, date_to=None) -> Table:
     ctx = [f"Proyecto: {project.name}"]
     if date_from or date_to:
         ctx.append(f"Rango: {date_from or '…'} a {date_to or '…'}")
-    contract = f"{summary['contract_value']} {summary['contract_currency']}"
+    # Con separadores de miles y sin decimales de relleno: «310.000 USD» y no
+    # «310000.00 USD», que es como lo guarda la base, no como se lee un
+    # contrato. Lo mismo con el porcentaje: «0 %» y no «0.0%».
+    contract = f"{_importe(summary['contract_value'])} {summary['contract_currency']}"
     ctx.append(
         f"Contrato: {contract}"
-        + (f" · Facturado: {summary['billed_pct']}%" if summary["billed_pct"] is not None else "")
+        + (
+            f" · Facturado: {_porcentaje(summary['billed_pct'])}"
+            if summary["billed_pct"] is not None
+            else ""
+        )
     )
     currencies = sorted(set(summary["incomes"]) | set(summary["expenses"]))
     rows: list[list] = [
@@ -291,7 +316,11 @@ def employment_certificate(employee, *, include_salary: bool, today=None) -> Let
 
     emisor = company.name if company else ""
     if company and company.tax_id:
-        emisor += f", identificada con NIT {company.tax_id},"
+        # «NIT» es colombiano. En Estados Unidos el número de la empresa es el
+        # EIN, y una certificación que diga NIT allí no la acepta nadie.
+        etiqueta = document_label(company.country)
+        identificacion = f"{etiqueta} {company.tax_id}".strip()
+        emisor += f", identificada con {identificacion},"
 
     hechos = [("Documento", documento)]
     if employee.position:
@@ -323,9 +352,17 @@ def employment_certificate(employee, *, include_salary: bool, today=None) -> Let
 # ───────────────────────────── Renderizadores ─────────────────────────────
 
 def _sheet_name(title: str) -> str:
-    """Excel no admite : \ / ? * [ ] en el nombre de la hoja, ni más de 31 letras."""
-    limpio = "".join(" " if c in r':\/?*[]' else c for c in title)
-    return limpio.strip()[:31] or "Reporte"
+    """Excel no admite : \ / ? * [ ] en el nombre de la hoja, ni más de 31 letras.
+
+    Se corta por palabras, no a mitad de una: «Prestaciones  provisionado y li»
+    —con dos espacios y la última palabra partida— se lee como un error de la
+    aplicación en la pestaña de un archivo que alguien va a mandar por correo.
+    """
+    limpio = " ".join("".join(" " if c in r':\/?*[]' else c for c in title).split())
+    if len(limpio) <= 31:
+        return limpio or "Reporte"
+    recortado = limpio[:31].rsplit(" ", 1)[0].rstrip(" ,;·-")
+    return recortado or limpio[:31] or "Reporte"
 
 
 def to_xlsx(table: Table) -> bytes:

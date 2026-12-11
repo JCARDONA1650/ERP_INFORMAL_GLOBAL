@@ -63,7 +63,9 @@ class TableContentTests(ExportBase):
         t = finance_table(self.project, project_summary(self.project), expenses_by_category(self.project))
         self.assertEqual(t.rows[0], ["USD", Decimal("400.00"), Decimal("150.00"), Decimal("250.00")])
         self.assertEqual(t.rows[1][0], "Gasto · materials")
-        self.assertIn("Facturado: 40.0%", t.context[1])
+        # Como se lee en un papel, no como lo guarda la base.
+        self.assertIn("Contrato: 1.000 USD", t.context[1])
+        self.assertIn("Facturado: 40 %", t.context[1])
 
 
 class RenderTests(ExportBase):

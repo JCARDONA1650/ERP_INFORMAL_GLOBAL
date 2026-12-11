@@ -44,9 +44,15 @@ def sample_payroll_table() -> Table:
     moneda = empresa.currency if empresa else "USD"
     gente = GENTE_CO if moneda == "COP" else GENTE_US
 
-    filas = [[nombre, documento, horas, dias, tarifa, base, ajuste, total, moneda, ""]
-             for nombre, documento, horas, dias, tarifa, base, ajuste, total in gente]
-    total = sum(Decimal(f[7]) for f in filas)
+    # Las cifras van como números, no como texto: así las formatea el mismo
+    # renderizador que el documento de verdad. Como texto salían «1760.00» en
+    # una muestra cuyo objetivo es precisamente ver cómo queda el documento.
+    filas = [
+        [nombre, documento, horas, dias, Decimal(tarifa), Decimal(base),
+         Decimal(ajuste), Decimal(total), moneda, ""]
+        for nombre, documento, horas, dias, tarifa, base, ajuste, total in gente
+    ]
+    total = sum(f[7] for f in filas)
 
     return Table(
         title="Nómina",
@@ -62,7 +68,7 @@ def sample_payroll_table() -> Table:
         ],
         rows=filas,
         money_cols={4, 5, 6, 7},
-        totals=[["", "", "", "", "", "", f"Total a pagar ({moneda})", str(total), moneda, ""]],
+        totals=[["", "", "", "", "", "", f"Total a pagar ({moneda})", total, moneda, ""]],
         filename="membrete_muestra",
         currency=moneda,
         signed=True,

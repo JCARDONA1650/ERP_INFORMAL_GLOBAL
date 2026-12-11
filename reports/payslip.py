@@ -136,11 +136,20 @@ def payslip_for(line: PayrollLine) -> Payslip:
         adjustment=line.adjustment,
         adjustment_reason=line.notes,
         net=line.total,
+        # El nombre del archivo sigue el idioma de la empresa. El contenido
+        # del desprendible va en español a propósito, pero el nombre se ve en
+        # la carpeta de descargas, junto a los demás, y ahí ya decía «payslip»
+        # el que se baja suelto y «desprendible» el que venía dentro del zip.
         filename=(
-            f"desprendible_{slugify(empleado.full_name) or empleado.pk}"
+            f"{_prefijo_desprendible(period.company)}"
+            f"_{slugify(empleado.full_name) or empleado.pk}"
             f"_{period.start_date:%Y%m%d}_{period.end_date:%Y%m%d}"
         ),
     )
+
+
+def _prefijo_desprendible(company) -> str:
+    return "payslip" if getattr(company, "language", "") == "en" else "desprendible"
 
 
 def _dinero(valor: Decimal, moneda: str) -> str:

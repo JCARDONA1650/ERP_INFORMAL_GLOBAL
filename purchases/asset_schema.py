@@ -9,6 +9,7 @@ La aplicación **registra y avisa**. No calcula impuestos ni decide si algo es
 deducible: eso lo dice el contador.
 """
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 
 TEXT = "text"
 DATE = "date"
@@ -100,6 +101,24 @@ def groups_for(country: str) -> list[str]:
     return vistos
 
 
+def _numero(crudo) -> str:
+    """El número tal como se escribió, sin decimales de adorno.
+
+    `float` devolvía «10.0» para un 10 que se tecleó entero, y así volvía al
+    formulario cada vez que se abría la ficha: la depreciación del 10 % se leía
+    como si alguien hubiera escrito un decimal. Con `Decimal` se guarda «10» y
+    «7,5» se guarda «7.5», que es lo que se escribió en los dos casos.
+    """
+    try:
+        valor = Decimal(str(crudo).replace(",", ".").strip())
+    except InvalidOperation as exc:
+        raise ValueError(str(crudo)) from exc
+    if not valor.is_finite():
+        raise ValueError(str(crudo))
+    # `normalize()` deja 1E+1 para los enteros redondos: se vuelve a fijo.
+    return format(valor.normalize(), "f")
+
+
 def clean_country_data(country: str, datos: dict) -> tuple[dict, dict]:
     """Devuelve `(valores, errores)`.
 
@@ -121,8 +140,8 @@ def clean_country_data(country: str, datos: dict) -> tuple[dict, dict]:
             valores[clave] = bool(crudo)
         elif campo.kind == NUMBER:
             try:
-                valores[clave] = str(float(str(crudo).replace(",", ".")))
-            except ValueError:
+                valores[clave] = _numero(crudo)
+            except (ArithmeticError, ValueError):
                 errores[clave] = (
                     "Escribe un número, con coma o con punto. Por ejemplo: 7,5."
                 )

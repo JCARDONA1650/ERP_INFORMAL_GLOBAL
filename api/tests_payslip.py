@@ -79,6 +79,15 @@ class DesprendibleApiTests(TenantAPITestCase):
     def test_una_línea_que_no_existe_da_404(self):
         self.assertEqual(self.client.get(self.ruta(99999)).status_code, 404)
 
+    def test_el_nombre_del_archivo_sigue_el_idioma_de_la_empresa(self):
+        """El contenido va en español a propósito; el nombre se ve en la
+        carpeta de descargas, junto a los demás."""
+        self.company.language = "en"
+        self.company.save(update_fields=["language"])
+        r = self.client.get(self.ruta())
+        self.assertIn("payslip_ana-gomez_", r["Content-Disposition"])
+        self.assertNotIn("desprendible_", r["Content-Disposition"])
+
     def test_no_se_alcanza_el_desprendible_de_otra_empresa(self):
         """El número de la línea se adivina en un segundo: lo que lo impide es
         el filtro de empresa, no que la URL sea difícil."""

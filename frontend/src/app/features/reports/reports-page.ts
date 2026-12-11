@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { I18n } from '../../core/i18n/i18n.service';
+import { nombreArchivo } from '../../core/util/nombre-archivo';
 import { Employee, EmployeesService } from '../../core/employees/employees.service';
 import { PayrollPeriod, PayrollService } from '../../core/payroll/payroll.service';
 import { ProjectSummary, ProjectsService } from '../../core/projects/projects.service';
@@ -31,6 +32,15 @@ export class ReportsPage implements OnInit {
 
   protected readonly canPayroll = computed(() => this.companies.hasAnyRole(['Administrador', 'RRHH']));
   protected readonly canFinance = computed(() => this.companies.hasAnyRole(['Administrador']));
+  /**
+   * Las prestaciones sociales son colombianas.
+   *
+   * Prima, cesantías e intereses no existen en Estados Unidos: el reporte
+   * salía igual, siempre vacío, y su explicación hablaba de «la prima» y «el
+   * semestre» a una empresa de Florida. No era un texto sin traducir: era un
+   * reporte que allí no significa nada.
+   */
+  protected readonly esColombia = computed(() => this.companies.current()?.country === 'CO');
 
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly periods = signal<PayrollPeriod[]>([]);
@@ -142,7 +152,9 @@ export class ReportsPage implements OnInit {
     request.subscribe({
       next: (blob) => {
         this.busy.set(null);
-        saveBlob(blob, `${baseName}.${fmt}`);
+        // El nombre del archivo también es pantalla: quien lo guarda lo ve
+        // en su carpeta de descargas, no dentro del documento.
+        saveBlob(blob, `${nombreArchivo(baseName, this.i18n.lang() === 'en')}.${fmt}`);
       },
       error: (err: unknown) => {
         this.busy.set(null);

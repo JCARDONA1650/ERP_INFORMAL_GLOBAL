@@ -26,6 +26,16 @@ COUNTRY_DEFAULTS = {
     COUNTRY_US: {"currency": "USD", "timezone": "America/New_York", "language": "en"},
 }
 
+# Cómo se llama el número con el que se identifica una empresa en cada país.
+# No es traducir: en Estados Unidos no hay NIT, hay EIN, y una certificación
+# laboral que diga «identificada con NIT» allí no sirve de nada.
+DOCUMENT_LABELS = {COUNTRY_CO: "NIT", COUNTRY_US: "EIN"}
+
+
+def document_label(country: str) -> str:
+    return DOCUMENT_LABELS.get((country or "").upper(), "")
+
+
 ROLE_ADMINISTRADOR = "Administrador"
 ROLE_RRHH = "RRHH"
 ROLE_SUPERVISOR = "Supervisor"

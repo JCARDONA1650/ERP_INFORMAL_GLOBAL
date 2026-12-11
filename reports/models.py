@@ -12,7 +12,7 @@ from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 
-from tenants.models import TenantModel
+from tenants.models import TenantModel, document_label
 
 # Lo que cabe en una cabecera sin empujar la tabla a la página siguiente.
 MAX_BYTES = 2 * 1024 * 1024
@@ -93,7 +93,8 @@ class Letterhead(TenantModel):
         empresa = self.company
         if empresa is None:
             return []
-        documento = f"NIT {empresa.tax_id}" if empresa.country == "CO" else empresa.tax_id
+        etiqueta = document_label(empresa.country)
+        documento = f"{etiqueta} {empresa.tax_id}".strip() if empresa.tax_id else ""
         contacto = " · ".join(
             x for x in (empresa.contact_phone, empresa.contact_email) if x
         )
