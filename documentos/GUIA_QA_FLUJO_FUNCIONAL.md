@@ -1,50 +1,82 @@
 # Guía de QA — revisión del flujo funcional
 
-**Séptima vuelta.** Esta vez **no hay módulo nuevo**: lo que hay son **los
-arreglos de los fallos que reportaste** en la vuelta anterior, incluidos **los
-dos graves que dejaban la aplicación fuera de producción**, más una decisión de
-negocio que sí cambia una pantalla: **los planes ya tienen precio**.
+**Decimotercera vuelta.** La más grande en mucho tiempo, y es toda tuya: los
+dos MEDIO y los dos MENOR que encontraste, **más el inventario completo de
+inglés** que levantaste pantalla por pantalla.
 
-Las vueltas anteriores revisaban cosas que se estrenaban. Esta revisa cosas que
-**ya existían y estaban mal**, que es un trabajo distinto y en algún sentido más
-difícil: un arreglo puede dejar el fallo a medio tapar, o puede arreglar el
-fallo y romper lo que funcionaba al lado. Las dos cosas se ven usando la
-aplicación, no leyendo el código.
+Ese inventario era el trabajo que faltaba. Lo tienes aquí entero, hecho.
 
-**Lo que se tocó, en una línea cada uno:**
+## Lo que se tocó
 
-1. El Supervisor ya no recibe el valor del contrato de su obra.
-2. Se puede crear el primer administrador de una empresa desde el panel.
-3. El ingreso tiene tope de intentos y el usuario desactivado ya no entra.
-4. La salida por QR ya no dice «registrada» cuando no registró nada.
-5. La ficha del trabajador avisa si el salario queda por debajo del mínimo.
-6. Los planes salen con su tarifa, mensual y anual, y con WhatsApp y correo.
-7. El identificador de una empresa nueva ya no se recorta a dos palabras.
+**Los dos MEDIO**
 
-**Para quien revisa:** esto se recorre **desde el navegador**. No necesitas el
-repositorio ni tocar la consola, salvo los comandos de la sección 1, que deja
-corriendo el dueño del proyecto. Tu trabajo es **usar la aplicación como la
-usaría una persona** y anotar lo que no cuadre.
+1. **«Marcar por trabajador» ya funciona para el Administrador.** La causa era
+   fina: el selector guardaba el identificador interno de Angular («1: 3») y
+   el código lo leía como si fuera el número de la obra. Salía `NaN`, el
+   formulario se quedaba sin obra y la pantalla no pintaba nada más. Al
+   Supervisor con una sola obra no le pasaba **porque su obra se elige sola,
+   sin tocar el selector**: por eso llevaba vueltas escondido.
+2. **Dos modos de nómina ya no cubren la misma semana.** Informal y «Estados
+   Unidos por hora» calculan distinto pero pagan el mismo tiempo trabajado, así
+   que ahora cuentan como un solo modo al comprobar que dos periodos no se
+   pisen. Las prestaciones no: la prima y las cesantías del mismo semestre son
+   dos pagos distintos y conviven.
 
-**Reglas:**
+**Los dos MENOR**
 
-1. **No arregles nada.** Anota y sigue.
-2. **La sección 5 es la que decide esta vuelta.** Es la que se hace con F12
-   abierto. Si algo va a bloquear producción otra vez, está ahí.
-3. **No inventes cifras esperadas.** Donde esta guía dice un número,
-   compáralo; donde no, juzga si lo que ves es coherente y explicable.
-4. **Antes de reportar un fallo, lee la sección 10.** Ahí está lo que ya
-   sabemos —incluido **lo que reportaste y todavía no se ha arreglado**—, para
-   que no gastes la vuelta en escribirlo dos veces.
-5. Usa el **formato de reporte de la sección 11**.
-6. **Haz también los pasos que modifican datos.** Es una máquina local: se
-   puede romper y se vuelve a crear con un comando.
+3. **El aviso de cruce ya no espera a que la otra tenga líneas.** Una
+   liquidación recién creada no ha pagado nada, pero va a cubrir a la misma
+   gente en cuanto alguien pulse «Recalcular»: eso es justo lo que hay que
+   avisar antes, no después.
+4. **Un evento de equipo vacío ya no se guarda**, y uno mal apuntado **se puede
+   quitar**, con su gasto si lo tenía. El tuyo del Backhoe loader ya no está.
+
+**El inglés**
+
+5. **Las preguntas de confirmación se traducen.** No lo hacían *por diseño del
+   traductor*: trabaja sobre lo que Angular pinta, y el cuadro del navegador no
+   es parte del DOM. Ahora pasan por el diccionario antes de preguntarse, y son
+   las que más importan: las que desactivan a alguien o se llevan un gasto.
+6. **Unas cincuenta frases más** del inventario: parámetros legales casi
+   entero, compras, dotación, equipos, proveedores, reportes, membrete, los
+   mensajes del servidor que listaste y el pie de página.
+7. **Los meses ya salen en el idioma de la pantalla.** «7 dic — 13 dic 2026»
+   tomaba el idioma del navegador, no el de la aplicación.
+8. **Los nombres de las descargas también.** `attendance_…xlsx`,
+   `payroll_38.pdf`, `payslip_Maria Lopez.pdf`. El nombre de la persona no se
+   traduce, claro.
+9. **«Falta el proveedor, la categoría y la obra»** ya no sale a medias: las
+   piezas se traducen una a una y la frase se arma después, porque depende de
+   qué falte.
+
+**Lo que no era idioma, sino país** — esto lo encontraste tú de paso y es lo
+que más valor tenía de la lista:
+
+10. **El SOAT ya no se ofrece fuera de Colombia**, ni por pantalla ni por la
+    API. Allí ese trámite no existe.
+11. **La certificación laboral dice EIN en Estados Unidos**, no NIT. Una
+    certificación que diga «identificada con NIT» allí no la acepta nadie.
+12. **El balance de prestaciones no se ofrece en Estados Unidos.** Prima,
+    cesantías e intereses no existen allí: el reporte salía siempre vacío y su
+    explicación hablaba de «la prima» y «el semestre».
+
+**Y tres cosas de formato que listaste**
+
+13. La hoja del Excel ya no se llama «Prestaciones  provisionado y li».
+14. «Contrato: 310000.00 USD · Facturado: 0.0%» ahora es «Contrato: 310.000 USD
+    · Facturado: 0 %».
+15. Las cifras de la muestra del membrete salen formateadas, como en el
+    documento de verdad.
+
+> **Lo que sigue en español a propósito:** el **contenido** de los documentos
+> (desprendible, nómina, asistencia, prestaciones, certificación, finanzas).
+> Es la decisión de siempre y no ha cambiado. Lo que sí se arregló es el
+> **nombre del archivo**, que no es contenido: se ve en la carpeta de
+> descargas, no dentro del papel.
 
 ---
 
 ## 1. Antes de empezar
-
-El dueño del proyecto deja esto corriendo:
 
 ```bash
 docker compose up -d
@@ -54,338 +86,167 @@ docker compose exec web python manage.py seed_demo --reset
 cd frontend && npm start
 ```
 
-Abre **http://localhost:4300**. Tiene que cargar el ingreso con el nombre
-**ERP INFORMAL GLOBAL**.
-
-- **El puerto 4300 es la aplicación.** El **9010** es el servidor: ahí solo
-  verás una página mínima de Django. No sirve para esta revisión.
-- **Vacía la caché o usa una ventana nueva** (Ctrl+Shift+R).
-- El `--reset` **borra y vuelve a crear** las dos empresas de demostración. Sin
-  él, las cifras de esta guía no cuadrarán. También **carga la tarifa de los
-  planes**, que es nueva: sin el reset, los precios salen en cero y la
-  sección 6 no se puede revisar.
-
-**Los usuarios** son los nueve de siempre. Los tres que más vas a usar:
-
-| Usuario | Contraseña | Quién es |
-|---|---|---|
-| `superadmin` | `SuperAdmin.Demo-2026` | La plataforma. Panel en `/_admin` |
-| `co.admin` | `Andinas.Demo-2026` | Administrador de Construcciones Andinas (CO) |
-| `co.sup1` | `Andinas.Demo-2026` | Supervisor de *Torre Chapinero*, y de nada más |
-
-El resto está en `USUARIOS_DEMO.md`.
-
-> **Lo que desapareció con el reset.** La empresa «Constructora QA Global», el
-> usuario `co.rrhh.qa` y la «Obra QA Global» que dejaste la vuelta pasada ya no
-> están: el reset recrea solo las dos empresas de demostración. Si los
-> necesitas, los vuelves a crear, que además es parte de lo que hay que probar.
-
-**Una advertencia sobre las fechas.** La demo tiene asistencia de días futuros
-(14 y 15 de diciembre): la quincena va del 1 al 15. No es un fallo.
+**El entorno está como lo dejaste, y limpio:** Construandinas con 12
+trabajadores y 3 periodos (la prima es ahora la id 58, la que volviste a
+crear); AmbuGroup con 10 y su semana cerrada; **ningún evento vacío**. El
+servidor está reiniciado con el código de hoy.
 
 ---
 
-## 2. Lo que se arregló de tu vuelta anterior
+## 2. «Marcar por trabajador», con el Administrador
 
-Esto primero: es lo que reportaste. Cada fila dice **qué pasaba antes**, porque
-sin eso no se sabe qué se está mirando.
-
-| # | Qué comprobar | Qué pasaba antes |
+| # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 0.1 | El Supervisor y el valor del contrato — **sección 5** | Era el GRAVE 1 |
-| 0.2 | Crear el administrador de una empresa nueva — **sección 3** | Era el GRAVE 2 |
-| 0.3 | Marcar salida dos veces a quien ya la tenía — **sección 7** | Decía «Salida registrada … a las 08:10» y el registro seguía con las 16:00 |
-| 0.4 | Doce contraseñas malas seguidas — **sección 4** | Doce veces 401 y nunca 429 |
-| 0.5 | Un usuario desactivado intentando entrar — **sección 4** | Entraba, sin empresas y sin que nada le dijera por qué |
-| 0.6 | Bajar el salario por debajo del mínimo — **sección 8** | Se guardaba en silencio; el error aparecía quince días después, al cerrar |
-| 0.7 | **Nueva empresa** → escribe «Constructora QA Global» y mira el identificador | Proponía `constructora-qa`, que no es la empresa. Ahora propone `constructora-qa-global` |
-| 0.8 | `/planes` sin entrar — **sección 6** | No tenía precios ni forma de contactarnos |
+| 1.1 | Como **`us.admin`** (o `co.admin`), ir a **Marcar por trabajador** | Sale el selector de obra, vacío |
+| 1.2 | Elegir una obra | **Aparece todo**: el buscador, la lista de trabajadores de esa obra, la acción y el botón |
+| 1.3 | Mirar el selector | **Sigue mostrando la obra elegida**. Antes se quedaba en blanco |
+| 1.4 | Elegir un trabajador y cambiar de obra | El trabajador **se olvida**: no se puede mandar a alguien de otra obra |
+| 1.5 | Marcar de verdad a alguien, con foto si la obra la pide | Se registra, con su mensaje |
+| 1.6 | Con **`us.sup1`** (una sola obra) | Como siempre: la obra viene elegida y el formulario está listo |
 
 ---
 
-## 3. Dar de alta un cliente de cero — **el GRAVE 2**
-
-Entra como **`superadmin`** y ve a **`/_admin/empresas`**.
-
-> **La idea:** una empresa recién creada no tiene a nadie dentro. Su primer
-> Administrador no se lo puede crear ella misma, porque no hay nadie que pueda
-> entrar a crearlo. Lo crea la plataforma, y **de ahí en adelante esa persona
-> crea al resto** desde «Usuarios», dentro de su empresa. Lo que se revisa aquí
-> es que ese arranque exista y funcione de punta a punta.
-
-### 3.1 La empresa nueva
+## 3. Dos modos de nómina en la misma semana
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 1.1 | «Nueva empresa» → nombre «Constructora QA Global», país Colombia | El identificador propuesto es **`constructora-qa-global`** |
-| 1.2 | Guarda y mira la fila en la tabla | Sale **«Sin administrador: nadie puede entrar»** en rojo, debajo del nombre |
-| 1.3 | Mira los botones de esa fila | El primero dice **«Crear administrador»** y está resaltado. Compáralo con la fila de Construandinas: ahí dice **«Administradores»** y no está resaltado |
-| 1.4 | «Asignar plan» → Colombia Básico, fechas por defecto | Queda con plan. **La fila sigue avisando** que no tiene administrador: tener plan no es tener a nadie dentro |
-
-### 3.2 El primer administrador
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 2.1 | «Crear administrador» en esa fila | Se abre un panel que dice que la empresa no tiene ninguno y explica por qué importa |
-| 2.2 | Usuario `qa.admin`, nombre, apellido y correo | Se crea |
-| 2.3 | Mira la contraseña temporal | Sale **una sola vez**, en grande, con botón **«Copiar»** y **«Listo, ya la anoté»**. **Anótala**: la necesitas en 2.6 |
-| 2.4 | Pulsa «Listo, ya la anoté» y vuelve a abrir «Administradores» | **No se vuelve a ver.** Si se vuelve a ver, es un fallo |
-| 2.5 | Mira la fila de la empresa | Ya **no** avisa en rojo |
-| 2.6 | **Cierra sesión.** Entra como `qa.admin` con la clave temporal | Entra, y **obliga a cambiar la contraseña** antes de dejarle hacer nada |
-| 2.7 | Intenta poner `12345678` | La rechaza y dice por qué |
-| 2.8 | Cambia la clave y entra | Llega a **su empresa**, vacía: sin obras, sin trabajadores. Y **solo la suya**: no puede abrir Construandinas |
-| 2.9 | Como `qa.admin`, ve a **Usuarios** y crea un RRHH | Funciona. Esto es lo que tiene que pasar de aquí en adelante: los usuarios los crea él, no la plataforma |
-
-### 3.3 La contraseña perdida
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 3.1 | Como `superadmin`, «Administradores» de Constructora QA Global | Aparece `qa.admin` en la lista |
-| 3.2 | «Restablecer contraseña» | Pregunta antes. Da una clave temporal nueva, también una sola vez |
-| 3.3 | Entra con `qa.admin` y la clave **vieja** | **No entra** |
-| 3.4 | Entra con la nueva | Entra, y vuelve a obligar a cambiarla |
-
-### 3.4 Lo que no debería dejar hacer
-
-**Todo esto, sobre «Constructora QA Global»**, que es la empresa de prueba que
-acabas de crear. **No lo hagas sobre Construandinas**: es la empresa con datos,
-y el resto de la guía liquida nómina sobre ella.
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 4.1 | En Constructora QA Global, crea un administrador con el usuario `co.admin`, que ya existe en la plataforma | Lo rechaza y **dice por qué**. La empresa no queda a medias y `co.admin` **sigue siendo solo de Construandinas** |
-| 4.2 | En Constructora QA Global, crea un **segundo** administrador | El plan Colombia Básico admite **uno**, y `qa.admin` ya lo ocupa. Avisa del tope, **no crea el usuario** y no enseña ninguna contraseña |
-| 4.3 | Cámbiale el plan a Colombia Empresarial y vuelve a intentarlo | Ahora **sí** lo crea: ese plan admite 2. El tope es del plan, no del panel |
-| 4.4 | Entra como `co.admin` y escribe a mano `/_admin/empresas` | **No entra**: el panel es solo de la plataforma |
+| 2.1 | En **AmbuGroup**, con la semana 07–13/12 cerrada en «United States hourly», crear una **Informal** de esas mismas fechas | **No la crea**: «It overlaps the «United States hourly» settlement from 07/12/2026 to 13/12/2026 for all projects…» |
+| 2.2 | Leer el final del mensaje | Como está cerrada: «**It is closed: if it has to be redone, reopen it.**» |
+| 2.3 | En **Construandinas**, con la prima del semestre creada, crear unas **cesantías** del mismo rango | **Sí la crea**: son dos pagos distintos |
+| 2.4 | Y la quincena de nómina conviviendo con la prima | Como siempre |
+| 2.5 | **Borra las cesantías de prueba** | — |
 
 ---
 
-## 4. La puerta de entrada
-
-Todo esto es en la pantalla de ingreso, **sin sesión**.
+## 4. El aviso de cruce, sin recalcular la otra
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 5.1 | Entra con `co.sup1` y una contraseña mala, **seis veces seguidas** | Las cinco primeras dicen que las credenciales no son válidas. **De la sexta en adelante deja de intentarlo y pide que esperes**. En F12 → Red, el `login/` responde **429** |
-| 5.2 | Sin esperar, intenta entrar con `co.sup1` y **la contraseña buena** | **Tampoco entra**: el tope no se esquiva acertando |
-| 5.3 | Sin esperar, entra con **`co.admin`** y su contraseña buena | **Sí entra.** El tope es del usuario que se está aporreando, no de todos |
-| 5.4 | Espera un minuto y vuelve con `co.sup1` | Entra normal |
-| 5.5 | Como `co.admin` → **Usuarios** → desactiva a `co.rrhh` | Queda desactivado |
-| 5.6 | Cierra sesión e intenta entrar como `co.rrhh` | **No entra**, y el mensaje dice que está desactivado o no pertenece a ninguna empresa activa |
-| 5.7 | Vuelve a activarlo como `co.admin` y entra como `co.rrhh` | Entra con normalidad, con su empresa |
-| 5.8 | Entra como `superadmin` | **Entra**, aunque no sea miembro de ninguna empresa: es el acceso de soporte |
-
-> **Si 5.1 no da 429 nunca**, repórtalo como GRAVE: significa que se pueden
-> probar contraseñas sin freno, que es justo lo que había que cerrar.
+| 3.1 | En Construandinas, mete a alguien en dos obras. Borra la prima de todos los proyectos y crea una por obra, las dos del 01/07 al 31/12 | Las crea |
+| 3.2 | Recalcula **solo la primera** | Esa persona sale con su prima |
+| 3.3 | Ábrela y mira su línea | **Ya avisa**, aunque la otra esté vacía y nunca se haya recalculado. Esto es lo que antes no pasaba |
+| 3.4 | Recalcula también la segunda y ábrela | También avisa, nombrando la otra obra |
+| 3.5 | Borra una de las dos y abre la que queda | El aviso **desaparece** |
+| 3.6 | **Deja todo como estaba** | — |
 
 ---
 
-## 5. El Supervisor y el dinero — **el GRAVE 1, con F12**
-
-**Esta es la sección que decide la vuelta.** La anterior se perdió por aquí: la
-pantalla estaba bien y la respuesta del servidor traía de más.
-
-Entra como **`co.sup1`**, abre **F12 → Red**, filtra por `projects` y recarga
-una pantalla que cargue obras («QR de obra» sirve).
-
-> ### Cómo pedir una dirección «a mano»
->
-> La sesión va en una cabecera, no en una cookie: **pegar la dirección en la
-> barra del navegador no sirve**, siempre da 401. Se hace desde **F12 →
-> Consola**, con la sesión que ya tienes abierta. Pega esto y cambia la última
-> línea por la dirección que quieras probar:
->
-> ```js
-> const s = await (await fetch('/api/auth/refresh/', {
->   method: 'POST',
->   headers: { 'Content-Type': 'application/json' },
->   body: JSON.stringify({ refresh: localStorage.getItem('informal.refresh') }),
-> })).json();
-> const pedir = (url) =>
->   fetch(url, { headers: { Authorization: 'Bearer ' + s.access } })
->     .then(async (r) => console.log(r.status, await r.text()));
->
-> pedir('/api/t/construandinas/projects/');
-> ```
->
-> Imprime **el código** (200, 403, 401…) y **el texto completo** de la
-> respuesta, que es lo que hay que mirar y lo que hay que pegar si reportas.
-> No te cierra la sesión.
+## 5. Los eventos de un equipo
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 6.1 | Abre la respuesta de `projects/` y busca `contract_value` | **No está.** Tampoco `contract_currency`. Antes traía `2400000000.00` |
-| 6.2 | Busca en esa misma respuesta `2400000000`, `2.400` o cualquier importe | **No aparece nada** |
-| 6.3 | Con la receta de arriba, pide `/api/t/construandinas/projects/` | **200** y su obra **sin importes** |
-| 6.4 | Lo mismo con `/api/t/construandinas/employees/` | Sin `hourly_rate`, `daily_rate` ni `monthly_salary` |
-| 6.5 | Lo mismo con `/api/t/construandinas/assets/` | Sin `cost` |
-| 6.6 | Ahora entra como **`co.admin`** y repite 6.1 | **Sí trae** `contract_value` y `contract_currency`. Quitarlo de más también sería un fallo |
-| 6.7 | Como **`co.rrhh`**, repite 6.1 | **También los trae**: RRHH tiene la pantalla de Proyectos |
-| 6.8 | Como `co.sup1`, intenta abrir `/construandinas/proyectos` escribiéndolo a mano | No entra |
-| 6.9 | Entra como **`us.admin`** y, con la misma receta, pide `/api/t/construandinas/projects/` | **403**, nunca los proyectos de Andinas |
-| 6.10 | **Cierra sesión** y pide esa misma dirección sin la cabecera | **401** |
-
-> **La regla que se está comprobando** es una sola: **el Supervisor no ve
-> dinero**. Ni tarifas, ni salarios, ni el costo de una máquina, ni el valor del
-> contrato de su obra. Si encuentras **cualquier otro** importe en **cualquier**
-> respuesta que reciba un Supervisor, es GRAVE aunque la pantalla no lo pinte.
+| 4.1 | **Equipment** → History → «Record» sin llenar nada | «Escribe al menos el detalle, el costo o la lectura: el tipo y la fecha solos no dicen qué pasó.» (en inglés, si la empresa lo es) |
+| 4.2 | Un evento de **horómetro** sin lectura | Pide la lectura |
+| 4.3 | Una **cuota** sin costo | Pide el costo |
+| 4.4 | Una **póliza** sin fecha de vencimiento | Pide hasta cuándo cubre |
+| 4.5 | Un **mantenimiento con detalle** | Se guarda |
+| 4.6 | En la tabla de History, un evento cualquiera | Tiene «**Quitar**» (solo el Administrador) |
+| 4.7 | Quitar uno **con costo** | Avisa de que su gasto en Finanzas se va con él, y al aceptar **desaparecen los dos** |
+| 4.8 | Como **Supervisor**, mirar History | **No ve «Quitar»** |
 
 ---
 
-## 6. Los planes, con precio
-
-Es lo único que cambia de cara al público. **Sin entrar**, desde el enlace
-debajo del botón «Ingresar», o directo en `/planes`.
-
-> **La idea:** no hay pasarela de pago. La pantalla existe para que alguien
-> decida si le sirve **antes** de escribirnos, así que tiene que terminar en una
-> conversación: WhatsApp o correo.
+## 6. El país, no el idioma
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 7.1 | Abre `/planes` sin sesión | Carga. Agrupa por país y dice en qué moneda factura cada uno |
-| 7.2 | Mira los tres planes de Colombia | **$139.000**, **$399.000** y **$840.000** al mes. Con punto de miles y **sin centavos** |
-| 7.3 | Mira los dos de Estados Unidos | **US$199** y **US$449** al mes, estos **con** centavos |
-| 7.4 | Debajo de cada precio mensual | Dice el del año y que son **dos meses de regalo** |
-| 7.5 | Pulsa **«Pago anual»** | Los precios cambian al del año (**$1.390.000**, **$3.990.000**, **$8.400.000**) **sin recargar la página** |
-| 7.6 | Con el anual puesto, mira la línea de debajo | Dice a cuánto sale el mes y **cuánto te ahorras**. Para el Básico: equivale a **$115.833** al mes y te ahorras **$278.000** |
-| 7.7 | Haz la cuenta tú | El anual tiene que ser **exactamente diez veces** el mensual. Si no lo es, es un fallo |
-| 7.8 | «Escribir por WhatsApp» | Abre WhatsApp al **320 282 8836** con un mensaje ya escrito |
-| 7.9 | «Escribir un correo» | Abre el correo a **admin@rolia.co**, con asunto y un cuerpo con los datos que nos interesa que nos cuenten |
-| 7.10 | Cambia el idioma a **EN** arriba a la derecha | La pantalla queda en inglés: «Pay monthly», «Pay yearly», «2 months free», «per month», «How to sign up». **Los precios no cambian de moneda**: cada país cobra en la suya |
-| 7.11 | Entra como `co.admin` → **Mi plan** | Enseña el plan Empresarial con su precio, **$399.000 al mes**. Antes salía en cero |
-
-> **Si ves un precio en cero** o un plan que dice «Consultar», lo más probable
-> es que falte el `seed_demo --reset` de la sección 1. Compruébalo antes de
-> reportarlo.
+| 5.1 | **AmbuGroup** → Equipment → History → tipos de evento | **No está «SOAT»**. Sí «Maintenance», «Hour meter reading», «Instalment»… |
+| 5.2 | **Construandinas** → lo mismo | **Sí está el SOAT**: allí existe |
+| 5.3 | AmbuGroup → **Reports** | **No está el balance de prestaciones.** Sí la certificación laboral, que existe en los dos países |
+| 5.4 | Construandinas → Reportes | El balance de prestaciones sigue ahí |
+| 5.5 | AmbuGroup → bajar una **certificación laboral** y abrirla | Dice «**EIN** 00-0000000», no NIT |
+| 5.6 | Construandinas → lo mismo | Dice «NIT …» |
 
 ---
 
-## 7. La marcación repetida
+## 7. El inglés, otra vez entero
+
+Este es el recorrido que hiciste tú. **Repítelo igual**, porque lo que se
+tradujo es largo y pudo quedar algo a medias o traducido de forma rara. El
+texto que te sobre, cópialo tal cual.
+
+| # | Qué mirar | Qué debería pasar |
+|---|---|---|
+| 6.1 | **Las preguntas de confirmación**: desactivar una obra, un trabajador, un usuario, un proveedor; quitar una compra, una entrega, un evento, una novedad; borrar un periodo; dar de baja un equipo | **Todas en inglés**, pregunta y consecuencia |
+| 6.2 | **Parámetros legales** entero | En inglés: títulos, ayudas, «In force from» y la explicación larga del final |
+| 6.3 | **Compras**: el filtro «Kind», el distintivo «Receipt», «Choose…», las categorías, el placeholder de unidad | En inglés |
+| 6.4 | Guardar una compra vacía | «Missing the supplier, the category and the jobsite.» **entera** en inglés, sin mezclar |
+| 6.5 | **Dotación**: «Choose…», el placeholder, la validación | En inglés |
+| 6.6 | **Equipos**: «Details», el placeholder del nombre | En inglés |
+| 6.7 | **Finanzas**: el título del formulario al editar un gasto | «Edit expense» |
+| 6.8 | **Nómina**: la cabecera del periodo | «Dec 7 — Dec 13, 2026», con los meses en inglés |
+| 6.9 | El paginador de cualquier lista | «Page 1 of 2» |
+| 6.10 | **Mi plan** | «USD 449.00 / month» |
+| 6.11 | El **pie de página** en el ingreso y en «Change password» | «Systems Engineer» |
+| 6.12 | Los **nombres de las descargas** | `attendance_…`, `payroll_38.pdf`, `payslip_Maria Lopez.pdf`, `benefits_…`, `certificate_…`, `finance_global.xlsx`, `ledger_…` |
+| 6.13 | Los **mensajes del servidor** que listaste: ajuste sin motivo, fechas al revés, compra sin líneas, proveedor sin documento, reporte sin fechas, usuario repetido | En inglés |
+| 6.14 | Recorre **todo** AmbuGroup otra vez | Lo que siga en español, cópialo. Lo de **dentro** de los documentos no cuenta: eso sigue en español a propósito |
+
+---
+
+## 8. Repaso corto
 
 | # | Qué hacer | Qué debería pasar |
 |---|---|---|
-| 8.1 | Como `co.sup1`, **QR de obra** → copia el enlace del día | Se copia |
-| 8.2 | Ábrelo en una pestaña nueva, simula estar en la obra y marca **ingreso** de alguien que no haya marcado | «Ingreso registrado: *nombre* a las HH:MM» |
-| 8.3 | Marca **ingreso otra vez** al mismo | «*Nombre* **ya tenía ingreso registrado a las HH:MM**», con la hora de la primera |
-| 8.4 | Marca **salida** | «Salida registrada: … Tiempo neto trabajado: HH:MM» |
-| 8.5 | Marca **salida otra vez** | «*Nombre* **ya tenía salida registrada a las HH:MM**», con **la hora de la primera salida**, no la de ahora |
-| 8.6 | Ve a **Asistencia** y mira esa jornada | La salida es **la primera**. Si cambió, es GRAVE: la marcación repetida no puede pisar la buena |
-| 8.7 | Repite 8.5 con **Diana Restrepo**, que viene con la jornada del día cerrada de 07:00 a 16:00 | Dice **16:00**. Esto es exactamente el fallo que reportaste |
-| 8.8 | En AmbuGroup, en inglés, repite 8.3 y 8.5 | Los dos mensajes salen **en inglés** |
+| 7.1 | Construandinas: recalcular y cerrar la quincena 01–15/12 | Carlos **1.090.665** · 3 gastos · **36.215.151** |
+| 7.2 | El integral inválido en quincena, prima y cesantías | Como en las dos vueltas anteriores |
+| 7.3 | Los bloqueos de cruce de la vuelta pasada | Siguen |
+| 7.4 | Borrar un periodo abierto; el cerrado sin botón | Sigue |
+| 7.5 | El Excel de prestaciones: el nombre de la hoja | «Prestaciones provisionado y», sin cortar una palabra a la mitad |
+| 7.6 | El **Resumen financiero** en PDF | «Contrato: 310.000 USD · Facturado: 0 %» |
+| 7.7 | La **muestra del membrete** | Las cifras con separador de miles, como el documento de verdad |
 
 ---
 
-## 8. La ficha del trabajador y el salario mínimo
+## 9. Lo que ya sabemos (no lo reportes otra vez)
 
-Como **`co.admin`** o **`co.rrhh`**, en **Trabajadores** de Construandinas.
+### Pendiente, para después del piloto
 
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 9.1 | Edita a **Carlos Mejía** y mira el salario | Está en el mínimo: **1.750.905**. Sin aviso |
-| 9.2 | Bájalo a **1.500.000** | Aparece **un aviso ámbar** debajo del campo: por debajo del mínimo, solo vale si es de tiempo parcial, y que se puede guardar pero la nómina no se podrá cerrar sin confirmarlo |
-| 9.3 | Con el aviso puesto, mira el botón «Guardar» | **Sigue activo.** Avisa, no bloquea: el tiempo parcial es legal |
-| 9.4 | Sube el salario a 1.750.905 | El aviso **desaparece** |
-| 9.5 | Bájalo otra vez y cambia el contrato a **«Aprendizaje (SENA)»** | El aviso **desaparece sin tocar el salario**: el aprendiz tiene su propia tabla |
-| 9.6 | Vuelve a «Término indefinido» | El aviso **vuelve** |
-| 9.7 | Marca **«Salario integral»** con un salario bajo | No avisa: el integral va muy por encima del mínimo y no se compara |
-| 9.8 | Guarda con 1.500.000, ve a **Nómina**, recalcula la quincena e intenta **cerrar** | Sigue frenando al cerrar, con los nombres, como la vuelta pasada. **Las dos cosas tienen que convivir**: el aviso en la ficha no reemplaza el freno al cerrar |
-| 9.9 | **Deja a Carlos como estaba**: 1.750.905, término indefinido | Para no arrastrar el cambio al resto de la revisión |
-
----
-
-## 9. Repaso de lo de antes
-
-Corto, para ver si algo se rompió por el camino. Lo de abajo ya funcionaba.
-
-| # | Qué hacer | Qué debería pasar |
-|---|---|---|
-| 10.1 | **Nómina** → recalcular la quincena del 1 al 15 de diciembre | Carlos Mejía vuelve a quedar en **1.090.665** de neto |
-| 10.2 | Cerrar el periodo y mirar **Finanzas** | Llega **un** gasto de nómina por obra, y el total de nómina queda en **36.215.151** |
-| 10.3 | Reabrir ese periodo | Desaparecen los gastos que creó el cierre y **se quedan los de compras** |
-| 10.4 | Crear una **novedad de vacaciones** de 3 días a alguien y recalcular | Paga los días de salario y los de vacaciones, y **sin auxilio de transporte** esos días |
-| 10.5 | **Quitar** la novedad y recalcular | Vuelve **exactamente** a la cifra de 10.1 |
-| 10.6 | Como **`co.rrhh`**, mira el periodo | Puede recalcular. **No ve «Cerrar»** |
-| 10.7 | **Membrete** → sube un logo y baja un desprendible | El logo **sale dibujado** en el PDF |
-| 10.8 | Un **desprendible** de un trabajador | Lleva a **ese** trabajador y a nadie más |
-| 10.9 | **Compras** → FE-2041 → «Ver» el adjunto | Abre el archivo |
-| 10.10 | **Parámetros legales** → recargo nocturno a 36 y «volver al oficial» | Guarda, y vuelve a «heredado 35» |
-| 10.11 | **Equipos**, **Dotación**, **Tablero** | Se abren y las cifras son coherentes |
-| 10.12 | **Panel** → suspender Construandinas y reactivarla | Toda la empresa se bloquea y vuelve, con sus datos intactos |
-| 10.13 | Toda AmbuGroup **en inglés** | Como la vuelta pasada, con lo que ya sabemos que falta (sección 10) |
-| 10.14 | **Móvil, 390 px** | Las mismas pantallas que ya iban bien siguen yendo bien |
-
----
-
-## 10. Lo que ya sabemos (no lo reportes otra vez)
-
-### Lo que reportaste y **todavía no se ha arreglado**
-
-Está en la lista y entra después del piloto. **No lo vuelvas a escribir**; si
-acaso, dime si alguno te parece más grave de lo que pensamos.
-
-- **La campana de «Avisos» está siempre vacía**, aunque Equipos avise del SOAT
-  y el plan esté por vencer. La campana existe y nada la alimenta.
-- **Idioma mezclado en Estados Unidos**: Finanzas dice «Nómina 07/12/2026 –
-  13/12/2026» y «Recibo o cuenta de cobro»; el Excel se descarga como
-  `nomina_33.xlsx`; varios mensajes del servidor salen en español aunque se
-  pida inglés; los `confirm()` de desactivar también.
-- **Las fechas en inglés salen dd/mm/aaaa.**
+- **La campana de «Avisos» está siempre vacía.** Es el pendiente con más
+  sustancia que queda.
+- **Las fechas en inglés salen dd/mm/aaaa** en vez de mm/dd/aaaa. Los **meses
+  abreviados** ya se arreglaron; el orden de las cifras, no.
 - **«Guardado: 1 valor(es), vigentes desde 2026-07-16.»**
-- **«Volver al oficial» se aplica sin pulsar «Guardar»**, a diferencia del
-  resto de esa pantalla.
+- **«Volver al oficial» se aplica sin pulsar «Guardar».**
 - **El salario en la ficha se ve como «1750905.00»**, sin formato.
 - **«My plan» enseña claves crudas**: «projects», «human resources users».
-- **En móvil (390 px), Finanzas se desborda** y la barra superior tiene scroll
-  horizontal.
-- **La página pública de marcación lista los nombres** de los trabajadores de
-  la obra a quien tenga el enlace del día.
-- **El aviso de lectura menor del horómetro** y el **mensaje de la depreciación
-  con texto**, que no volviste a probar la vuelta pasada: si te queda tiempo,
-  míralos; si no, quedan para la siguiente.
+- **En móvil (390 px), Finanzas se desborda.**
+- **La página pública de marcación lista los nombres** de los trabajadores.
+- **`PATCH` de `active` en un trabajador responde 200 y no cambia nada.**
 
-### Lo que es una decisión, no un fallo
+### Para el montaje del servidor (no lo reportes)
 
-- **El tope de intentos de ingreso se cuenta en la memoria del servidor.** En
-  local funciona porque hay un solo proceso. En producción hay que apuntarlo a
-  Redis, o cada proceso llevaría su propia cuenta. Está anotado para el montaje
-  del servidor.
-- **El precio que ves es la tarifa de lista.** El de un cliente concreto se
-  fija al contratar, desde el panel, y puede ser otro.
-- **No hay pasarela de pago**, y no va a haberla por ahora: se contrata
-  escribiendo por WhatsApp o por correo, y el alta la hacemos nosotros.
-- **Un plan sin tarifa cargada dice «Consultar».** No inventa un número.
-- **El trabajador no tiene usuario**: marca con QR. No consulta su desprendible
-  ni le llega solo.
-- **El desprendible se baja y se reparte a mano.** Los lotes van en ZIP, con un
-  tope de 200.
-- **Los textos de los documentos salen en español** también con la interfaz en
-  inglés: los escribe el servidor.
+- **Dominio con HTTPS**, **copias de seguridad probadas** y **el tope de
+  intentos en Redis**.
+
+### Decisiones, no fallos
+
+- **El contenido de los documentos sale en español** también con la interfaz en
+  inglés. El nombre del archivo, no: ese ya va en inglés.
+- **El precio que ves es la tarifa de lista**, y no hay pasarela de pago.
+- **Un plan sin tarifa dice «Consultar».**
+- **El trabajador no tiene usuario**: marca con QR.
+- **El desprendible se baja y se reparte a mano.**
 - **Los avisos del cálculo salen siempre en español** y quedan guardados.
 - **Hay asistencia de días futuros** (14 y 15 de diciembre).
-- **No calcula retención en la fuente**, ni nómina electrónica de la DIAN, ni
-  archivos PILA, ni la indemnización por despido.
+- **El tope de nóminas al mes es del plan.**
+- **No calcula retención en la fuente**, ni nómina electrónica, ni PILA, ni la
+  indemnización por despido.
 - Los **trabajadores por hora** salen en prestaciones con un aviso y sin cifra.
 - Las **vacaciones** se calculan en dinero, no en días hábiles.
 - Un periodo de **prestaciones no carga su costo a Finanzas**.
 - **No calcula depreciación** ni decide si algo es deducible.
-- Las **referencias legales de equipos** (RUNT, SOAT, artículo 137, DR-405,
-  MACRS) hay que confirmarlas con el contador.
-- Las **cifras legales colombianas son de demostración**, aunque sean las de
-  2026 (SMMLV **1.750.905**, auxilio **249.095**). Ese mínimo viene del Decreto
-  1469 de 2025, estuvo suspendido, lo sostuvo el Decreto 0159 de 2026 de forma
-  transitoria y la nulidad **sigue en trámite**: hay que confirmarlo con el
-  contador antes de liquidar de verdad.
-- **El Super Admin puede operar dentro de una empresa**: es soporte, queda
-  registrado y la pantalla lo advierte con una franja.
-- **El Supervisor no puede crear una solicitud de compra.**
-- Los avisos de vencimiento **se imprimen en la consola** en vez de enviarse.
+- Las **cifras legales colombianas son de demostración** (SMMLV **1.750.905**,
+  auxilio **249.095**, integral **13 SMMLV**): confirmarlas con el contador.
+- **El Super Admin puede operar dentro de una empresa**: es soporte y queda
+  registrado.
+- **El Supervisor no puede crear una solicitud de compra**, ni tiene la
+  pantalla de Trabajadores.
+- Los avisos de vencimiento **se imprimen en la consola**.
 
 ---
 
-## 11. Cómo reportar
-
-Un hallazgo por bloque, de más grave a menos.
+## 10. Cómo reportar
 
 ```
 ### [GRAVE | MEDIO | MENOR] Título corto de una línea
@@ -400,30 +261,19 @@ Un hallazgo por bloque, de más grave a menos.
 **¿Se repite?:** sí / no / a veces
 ```
 
-**Si el hallazgo es de la sección 5, pega la respuesta de F12.** El texto
-completo, no una descripción: ahí lo que importa es qué campos venían.
-
 | Gravedad | Cuándo |
 |---|---|
-| **GRAVE** | Paga mal, deja ver dinero a quien no le corresponde, deja ver datos de otra empresa, deja hacer algo que el rol no debería, o **deja una empresa en la que no puede entrar nadie** |
+| **GRAVE** | Paga mal, deja ver dinero a quien no le corresponde, deja ver datos de otra empresa, deja hacer algo que el rol no debería, o deja una empresa en la que no puede entrar nadie |
 | **MEDIO** | Funciona pero confunde, da un mensaje incomprensible u obliga a un rodeo |
 | **MENOR** | Estética, redacción, alineación, un texto sin traducir |
 
-Al final, **di qué dejaste creado** (empresas, usuarios, obras, periodos
-reabiertos) para poder limpiarlo, y cierra con **una frase**: con lo que viste
-hoy, ¿se le puede entregar esta aplicación a una constructora de verdad, sí o
-no, y por qué.
+Al final, **di qué dejaste creado** y cierra con **una frase**.
 
-> **Lo más importante de esta vuelta son tres cosas.**
->
-> **Una:** que **al Supervisor no le llegue un solo peso** en ninguna respuesta
-> (sección 5). Es el fallo que dejó la aplicación fuera de producción, y es el
-> que hay que dar por cerrado con F12 abierto, no con la pantalla.
->
-> **Dos:** que **una empresa nueva se pueda poner a funcionar de cero** sin que
-> nadie toque la consola (sección 3). Si en algún punto de esos pasos hace falta
-> un comando, no está arreglado.
->
-> **Tres:** que **ningún mensaje diga que pasó algo que no pasó** (sección 7).
-> Un mensaje que miente es peor que un error: el error se corrige, y la mentira
-> se cree.
+> **Dos cosas más, por si te sobra tiempo.** Una: el inventario de inglés que
+> hiciste es el tipo de trabajo que más ha rendido en trece vueltas —una lista
+> completa en vez de un hallazgo suelto por vuelta—. Si al terminar esta te
+> queda hueco, **haz lo mismo con la campana de «Avisos»**: qué debería avisar
+> y cuándo, según lo que ya existe en la aplicación (vencimientos de equipos,
+> plan por vencer, marcaciones fuera de zona, salarios bajo el mínimo). Dos: si
+> algo de lo traducido suena raro en inglés, dilo aunque esté «traducido»; que
+> esté en el idioma no quiere decir que esté bien escrito.
