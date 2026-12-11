@@ -18,7 +18,7 @@
   <form class="assisted" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <label>
       Proyecto
-      <select formControlName="project" (change)="onProject($event)">
+      <select formControlName="project">
         <option [ngValue]="null" disabled>Selecciona…</option>
         @for (p of projects(); track p.id) {
           <option [ngValue]="p.id">{{ p.name }}</option>

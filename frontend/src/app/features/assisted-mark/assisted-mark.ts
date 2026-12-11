@@ -53,22 +53,26 @@ export class AssistedMark implements OnInit {
   });
 
   ngOnInit(): void {
+    // La obra se lee **del formulario**, no del evento del `<select>`.
+    //
+    // Las opciones usan `[ngValue]`, que no pone el id en el DOM sino un
+    // identificador interno de Angular («1: 3»). Leyendo `event.target.value`
+    // salía `NaN`, el formulario se quedaba sin obra y la pantalla no pintaba
+    // nada más: el Administrador, que es el único con varias obras, no podía
+    // usar esta pantalla. Al Supervisor con una sola obra no le pasaba porque
+    // su obra se elige sola, sin tocar el selector.
+    this.form.controls.project.valueChanges.subscribe((id) => this.obraElegida(id));
     this.api.projects().subscribe({
       next: (list) => {
         this.projects.set(list);
         this.loading.set(false);
-        if (list.length === 1) this.pickProject(list[0].id);
+        if (list.length === 1) this.form.controls.project.setValue(list[0].id);
       },
       error: () => {
         this.loading.set(false);
         this.error.set('No se pudieron cargar los proyectos.');
       },
     });
-  }
-
-  protected onProject(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.pickProject(value ? Number(value) : null);
   }
 
   protected onPhoto(file: File | null): void {
@@ -146,9 +150,10 @@ export class AssistedMark implements OnInit {
       });
   }
 
-  private pickProject(id: number | null): void {
+  /** Al cambiar de obra se empieza de cero: otra obra, otra gente y otra zona. */
+  private obraElegida(id: number | null): void {
     this.projectId.set(id);
-    this.form.patchValue({ project: id, employee: null });
+    this.form.controls.employee.setValue(null, { emitEvent: false });
     this.zoneMessage.set(null);
     this.filter.set('');
   }

@@ -14,6 +14,17 @@ const PROJECTS = [
   },
 ];
 
+// Una segunda obra: el Administrador las tiene todas, y es el caso que la
+// pantalla no soportaba.
+const DOS_OBRAS = [
+  ...PROJECTS,
+  {
+    id: 2, name: 'Doral Warehouse', photo_required: false,
+    site: { latitude: 25.8, longitude: -80.3, radius_m: 100, out_of_zone_policy: 'warn', address: 'Doral, FL' },
+    employees: [{ id: 9, full_name: 'Carla Diaz' }],
+  },
+];
+
 describe('AssistedMark', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<AssistedMark>;
@@ -55,6 +66,32 @@ describe('AssistedMark', () => {
     expect(el.textContent).toContain('Ana Gomez');
     expect(el.textContent).toContain('Orlando, FL');
     expect(el.querySelector('input[type="file"]')).toBeNull(); // la foto solo sale de la cámara
+  });
+
+  it('con varias obras, elegir una enseña a su gente', () => {
+    setup(DOS_OBRAS);
+    // Nadie elegido todavía: no hay a quién marcar.
+    expect(el.querySelector('select[formControlName="employee"]')).toBeNull();
+
+    choose('select[formControlName="project"]', 'Doral Warehouse');
+    const nombres = Array.from(
+      el.querySelectorAll('select[formControlName="employee"] option'),
+    ).map((o) => o.textContent?.trim());
+    expect(nombres).toContain('Carla Diaz');
+    expect(nombres).not.toContain('Ana Gomez');
+  });
+
+  it('al cambiar de obra se olvida el trabajador de la anterior', () => {
+    setup(DOS_OBRAS);
+    choose('select[formControlName="project"]', 'Montego');
+    choose('select[formControlName="employee"]', 'Ana');
+    choose('select[formControlName="project"]', 'Doral Warehouse');
+    const empleado = el.querySelector(
+      'select[formControlName="employee"]',
+    ) as HTMLSelectElement;
+    // Ana no trabaja en Doral: dejarla elegida mandaría la marcación a la obra
+    // equivocada.
+    expect(empleado.selectedIndex).toBeLessThanOrEqual(0);
   });
 
   it('avisa si no hay proyectos asignados', () => {
